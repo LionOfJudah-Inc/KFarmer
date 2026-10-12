@@ -1,0 +1,127 @@
+/* c:\Users\BLUEWAVE COMP\Desktop\KFarmer\static\css\review.css */
+
+.kf-review-panel {
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 30px;
+    background: white;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lift);
+    border: 1px solid var(--line);
+}
+
+.kf-review-panel h2 {
+    color: var(--ink-900);
+    margin-bottom: 10px;
+}
+
+.kf-review-panel p {
+    color: var(--ink-700);
+    margin-bottom: 20px;
+}
+
+.kf-form-section {
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+}
+
+.kf-form-section:last-of-type {
+    border-bottom: none;
+    margin-bottom: 10px;
+    padding-bottom: 0;
+}
+
+.kf-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink-900);
+    margin-bottom: 15px;
+}
+
+.kf-section-num {
+    background: var(--green-600);
+    color: white;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.kf-input-row {
+    margin-bottom: 15px;
+}
+
+.kf-input-row label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+    color: var(--ink-900);
+}
+
+.kf-input-row input,
+.kf-input-row select,
+.kf-input-row textarea {
+    width: 100%;
+    max-width: 320px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 14px;
+    background: white;
+}
+
+.kf-input-row textarea {
+    resize: vertical;
+    max-width: 100%;
+}
+
+.kf-input-row input:focus,
+.kf-input-row select:focus,
+.kf-input-row textarea:focus {
+    outline: none;
+    border-color: var(--green-500);
+    box-shadow: var(--ring);
+}
+
+.kf-btn-review {
+    background: var(--gold-500);
+    color: var(--ink-900);
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: bold;
+    width: 100%;
+    max-width: 320px;
+    margin-top: 10px;
+}
+
+.kf-btn-review:hover {
+    filter: brightness(0.95);
+}
+
+.kf-msg {
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--green-600);
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}

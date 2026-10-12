@@ -1,0 +1,160 @@
+/* c:\Users\BLUEWAVE COMP\Desktop\KFarmer\static\css\orders.css */
+
+.kf-orders-panel {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.kf-orders-panel h2 {
+    color: var(--ink-900);
+    margin-bottom: 5px;
+}
+
+.kf-orders-panel p {
+    color: var(--ink-700);
+}
+
+.kf-orders-split {
+    display: flex;
+    gap: 40px;
+    margin-top: 20px;
+}
+
+.kf-orders-col {
+    flex: 1;
+    padding: 15px;
+    background: var(--green-50);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+}
+
+.kf-orders-col h3 {
+    margin-bottom: 10px;
+}
+
+.kf-title-purchases {
+    color: var(--blue-500);
+}
+
+.kf-title-sales {
+    color: var(--green-600);
+}
+
+.kf-error-msg {
+    color: var(--red-600);
+    display: none;
+    margin-top: 10px;
+}
+
+.kf-modal {
+    display: none;
+    position: fixed;
+    top: 30%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    padding: 25px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lift);
+    z-index: 100;
+    width: 400px;
+}
+
+.kf-modal-danger {
+    border: 2px solid var(--red-600);
+}
+
+.kf-modal h3 {
+    margin-top: 0;
+    color: var(--red-600);
+}
+
+.kf-modal p {
+    color: var(--ink-700);
+    margin-bottom: 15px;
+}
+
+.kf-modal textarea {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    resize: vertical;
+}
+
+.kf-btn-danger {
+    background: var(--red-600);
+    color: white;
+    padding: 8px 12px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.kf-btn-danger:hover {
+    background: var(--red-50); 
+    color: var(--red-600);
+}
+
+.kf-btn-cancel {
+    background: var(--ink-500);
+    color: white;
+    padding: 8px 12px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.kf-btn-cancel:hover {
+    background: var(--ink-700);
+}
+
+.kf-order-card {
+    border: 1px solid var(--line);
+    padding: 10px;
+    margin-bottom: 10px;
+    background: white;
+    border-radius: var(--radius-sm);
+    color: var(--ink-900);
+}
+
+.kf-status {
+    font-weight: bold;
+    color: var(--blue-500);
+}
+
+.kf-btn-success {
+    background: var(--green-600);
+    color: white;
+    padding: 5px 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.kf-btn-success:hover {
+    background: var(--green-700);
+}
+
+.kf-order-actions {
+    margin-top: 10px;
+    display: flex;
+    gap: 10px;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--green-600);
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}

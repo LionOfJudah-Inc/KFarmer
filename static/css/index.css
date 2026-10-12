@@ -1,0 +1,287 @@
+/* ==========================================================================
+   index.css  -  styles for templates/index.html (Catalog & Flash Deals)
+   ========================================================================== */
+
+.kf-catalog-header { margin-bottom: 26px; }
+.kf-catalog-header h2 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.02em; }
+.kf-catalog-header p  { margin: 8px 0 0; font-size: 13px; color: var(--ink-500); }
+
+/* Category Navigation Bar */
+.category-bar {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    padding: 1rem 0;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+}
+.category-bar::-webkit-scrollbar { display: none; }
+
+.category-btn {
+    padding: 0.5rem 1.1rem;
+    border: 1.5px solid var(--green-600);
+    background: transparent;
+    color: var(--green-600);
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+.category-btn:hover, .category-btn.active {
+    background: var(--green-600);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+}
+.category-btn.deals-btn {
+    border-color: var(--red-600);
+    color: var(--red-600);
+}
+.category-btn.deals-btn:hover, .category-btn.deals-btn.active {
+    background: var(--red-600);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+}
+
+/* Home Flash Deals Hero Banner */
+.home-deals-banner {
+    background: linear-gradient(135deg, #e74c3c 0%, #c0392b 60%, #d35400 100%);
+    color: white;
+    padding: 1.25rem 1.75rem;
+    border-radius: var(--radius-md);
+    margin-top: 1.5rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(231, 76, 60, 0.22);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.home-deals-banner:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(231, 76, 60, 0.32);
+}
+.deals-banner-badge {
+    background: rgba(255, 255, 255, 0.25);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    display: inline-block;
+    margin-bottom: 0.35rem;
+}
+.deals-banner-title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: white !important;
+}
+.deals-banner-subtitle {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.9rem;
+    opacity: 0.95;
+    color: #fff;
+}
+.deals-banner-cta {
+    background: white;
+    color: #c0392b;
+    font-weight: 700;
+    padding: 0.6rem 1.2rem;
+    border-radius: var(--radius-full);
+    font-size: 0.9rem;
+    white-space: nowrap;
+    margin-left: 1rem;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+}
+
+/* Home Categories Grid */
+.home-categories-grid { 
+    display: grid; 
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); 
+    gap: 1.5rem; 
+    margin-top: 2rem; 
+}
+.home-category-card { 
+    background: white; 
+    padding: 2rem; 
+    text-align: center; 
+    border-radius: var(--radius-md); 
+    border: 1px solid var(--line); 
+    cursor: pointer; 
+    transition: all 0.25s ease; 
+    box-shadow: var(--shadow-soft); 
+}
+.home-category-card:hover { 
+    transform: translateY(-4px); 
+    border-color: var(--green-600); 
+    box-shadow: var(--shadow-float); 
+}
+.home-category-card h3 { 
+    color: var(--green-700); 
+    margin: 0; 
+    font-size: 1.2rem; 
+}
+.home-category-card.deals-card {
+    background: linear-gradient(135deg, #fff5f5 0%, #ffe8e6 100%);
+    border-color: #ffb8b8;
+}
+.home-category-card.deals-card h3 {
+    color: var(--red-600);
+    font-weight: 800;
+}
+
+/* Catalog Sections */
+.catalog-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+}
+.catalog-section h2 {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--line);
+    font-size: 1.35rem;
+    font-weight: 800;
+}
+
+/* Product grid */
+.kf-product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 22px;
+}
+
+/* Product card */
+.kf-product-card {
+    display: flex;
+    flex-direction: column;
+    padding: 22px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.kf-product-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(22, 163, 74, .4);
+    box-shadow: var(--shadow-float);
+}
+.kf-product-card h3 {
+    margin: 0 0 10px;
+    padding-bottom: 8px;
+    font-size: 18px;
+    font-weight: 800;
+    border-bottom: 2px solid var(--green-100);
+}
+.kf-product-card p { margin: 0 0 8px; font-size: 13px; color: var(--ink-700); }
+.kf-product-card .price {
+    margin: 8px 0 8px;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--green-700);
+}
+.kf-product-card .btn-block { margin-top: 6px; }
+
+/* Pricing & Discount Badges */
+.strikethrough {
+    text-decoration: line-through;
+    color: var(--ink-500);
+    font-size: 0.85em;
+    margin-right: 0.5rem;
+}
+.discount-price {
+    color: var(--red-600);
+    font-weight: 800;
+    font-size: 1.15em;
+}
+.timer {
+    color: var(--red-600);
+    font-size: 0.85em;
+    font-weight: 800;
+    margin: 4px 0 10px 0;
+}
+.kf-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+.kf-actions button {
+    flex: 1;
+}
+.badge {
+    background: var(--green-50);
+    border: 1px solid var(--green-100);
+    padding: 3px 8px;
+    border-radius: var(--radius-full);
+    font-size: 0.8em;
+    font-weight: 700;
+    color: var(--ink-700);
+}
+
+.deals-empty-box {
+    background: #fff;
+    border: 2px dashed #ffb8b8;
+    border-radius: var(--radius-md);
+    padding: 2.5rem;
+    text-align: center;
+    color: var(--ink-500);
+    grid-column: 1 / -1;
+}
+.deals-empty-box h3 {
+    color: var(--red-600);
+    margin-top: 0;
+}
+
+.description-box {
+    margin: 4px 0 14px !important;
+    padding: 10px 12px;
+    background: var(--green-50);
+    border-left: 3px solid var(--green-500);
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--ink-700);
+}
+
+.seller-link { font-weight: 700; color: var(--green-700); text-decoration: none; }
+.seller-link:hover { text-decoration: underline; }
+
+.badge-warehouse { margin-left: 4px; font-size: 16px; color: var(--gold-500); }
+.badge-farmer    { margin-left: 4px; font-size: 16px; color: var(--blue-600); }
+
+.btn-own { cursor: not-allowed; }
+
+/* Modals (chat + report) */
+.kf-modal {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2000;
+    width: 92%;
+    max-width: 460px;
+    padding: 28px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 100vmax rgba(17, 24, 39, .45), 0 24px 60px rgba(0, 0, 0, .25);
+}
+.kf-modal h3 { margin: 0 0 14px; font-size: 18px; }
+.kf-modal textarea {
+    width: 100%;
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-md);
+    outline: none;
+    font-family: inherit;
+}
+.kf-modal textarea:focus { border-color: var(--green-600); box-shadow: var(--ring); }
+.kf-modal-actions { display: flex; gap: 8px; }
+.kf-modal-danger { border-top: 5px solid var(--red-600); }
+.kf-modal-danger h3 { color: var(--red-600); }
+.kf-modal-status { margin: 10px 0 0; font-weight: 700; }

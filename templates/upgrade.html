@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/upgrade.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-upgrade-panel">
+    <h2>Become a Seller on KFarmer</h2>
+    <p>Upgrade your buyer account to start listing farm produce, tubers, grains & livestock to buyers across Ghana.</p>
+    
+    <form id="kfarmer-upgrade-form">
+        <!-- 1. BUSINESS DETAILS -->
+        <div class="kf-form-section">
+            <div class="kf-section-title">
+                <span class="kf-section-num">1</span>
+                Business & Farm Identity
+            </div>
+            
+            <div class="kf-input-row">
+                <label for="kf_biz_name">Business or Farm Name *</label>
+                <input type="text" id="kf_biz_name" placeholder="e.g. Kofi Agribusiness, Ejura Farms" required>
+            </div>
+
+            <div class="kf-input-row">
+                <label for="kf_biz_type">Seller Classification *</label>
+                <select id="kf_biz_type" required>
+                    <option value="farmer">Farmer (Producer)</option>
+                    <option value="warehouse">Warehouse (Wholesaler / Aggregate)</option>
+                    <option value="shop">Retail Shop (Input Supplier / Trader)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 2. LOCATION & REGION (GHANA) -->
+        <div class="kf-form-section">
+            <div class="kf-section-title">
+                <span class="kf-section-num">2</span>
+                Base Location & Operating Region
+            </div>
+            
+            <div class="kf-input-row">
+                <label for="kf_biz_region">Operating Region (Ghana) *</label>
+                <select id="kf_biz_region" required>
+                    <option value="">Select Region</option>
+                    <option value="Ashanti">Ashanti</option>
+                    <option value="Greater Accra">Greater Accra</option>
+                    <option value="Eastern">Eastern</option>
+                    <option value="Central">Central</option>
+                    <option value="Western">Western</option>
+                    <option value="Volta">Volta</option>
+                    <option value="Northern">Northern</option>
+                    <option value="Bono">Bono</option>
+                    <option value="Ahafo">Ahafo</option>
+                    <option value="Savannah">Savannah</option>
+                    <option value="Upper East">Upper East</option>
+                    <option value="Upper West">Upper West</option>
+                    <option value="Oti">Oti</option>
+                    <option value="Western North">Western North</option>
+                    <option value="Bono East">Bono East</option>
+                    <option value="North East">North East</option>
+                </select>
+            </div>
+
+            <div class="kf-input-row">
+                <label for="kf_biz_town">Town or Market Center (Optional)</label>
+                <input type="text" id="kf_biz_town" placeholder="e.g. Ejura Market, Techiman Central, Agbogbloshie">
+            </div>
+        </div>
+        
+        <button type="submit" class="kf-btn-upgrade">Open My Seller Account</button>
+        <p id="kf_upgrade_msg" class="kf-msg"></p>
+    </form>
+</section>
+
+<script src="{{ url_for('static', filename='js/upgrade.js') }}"></script>
+{% endblock %}

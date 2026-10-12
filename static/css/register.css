@@ -1,0 +1,58 @@
+/* ==========================================================================
+   register.css  -  styles for templates/register.html
+   ========================================================================== */
+
+.kf-login-panel {
+    max-width: 540px;
+    margin: 24px auto;
+    padding: 36px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+}
+.kf-login-panel .eyebrow { text-align: center; }
+.kf-login-panel h2 { margin: 0 0 6px; text-align: center; font-size: 26px; font-weight: 800; }
+.kf-login-panel .panel-sub { margin: 0 0 24px; text-align: center; font-size: 13px; color: var(--ink-500); }
+
+.kf-input-row { margin-bottom: 16px; }
+.kf-input-row label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-700); margin-bottom: 6px; }
+.kf-input-row input, .kf-input-row select {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s;
+}
+.kf-input-row input:focus, .kf-input-row select:focus {
+    border-color: var(--green-600);
+}
+
+.kf-input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+@media (max-width: 540px) {
+    .kf-input-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.kf-submit-btn { width: 100%; padding: 14px; font-size: 15px; margin-top: 8px; }
+
+/* register.js reveals this by setting display:block */
+.error-msg {
+    display: none;
+    margin-top: 12px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--red-600);
+}
+
+.auth-redirect { margin: 20px 0 0; text-align: center; font-size: 13px; color: var(--ink-500); }
+.auth-redirect a { font-weight: 700; text-decoration: none; }
+.auth-redirect a:hover { text-decoration: underline; }

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/orders.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-orders-panel">
+    <a href="/" class="back-link">&larr; Back to Catalog</a>
+    <h2>Transaction History</h2>
+    <p>View your purchases and manage your sales.</p>
+    
+    <div class="kf-orders-split">
+        <div class="kf-orders-col">
+            <h3 class="kf-title-purchases">My Purchases</h3>
+            <div id="kf-purchases-list">Loading...</div>
+        </div>
+        
+        <div class="kf-orders-col">
+            <h3 class="kf-title-sales">My Sales</h3>
+            <div id="kf-sales-list">Loading...</div>
+        </div>
+    </div>
+    <p id="kf-orders-error" class="kf-error-msg"></p>
+</section>
+
+<div id="kf-cancel-modal" class="kf-modal kf-modal-danger">
+    <h3>Cancel Order</h3>
+    <p>Why are you cancelling this deal?</p>
+    <textarea id="kf-cancel-reason" rows="4" placeholder="e.g., Buyer didn't show up..."></textarea>
+    <br>
+    <button onclick="submitCancel()" class="kf-btn-danger">Confirm Cancellation</button>
+    <button onclick="closeCancelModal()" class="kf-btn-cancel">Keep Order</button>
+</div>
+
+<script src="{{ url_for('static', filename='js/orders.js') }}"></script>
+{% endblock %}

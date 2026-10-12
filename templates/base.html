@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KFarmer Agricultural Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    {% block page_css %}{% endblock %}
+    <script>
+        (function() {
+            try {
+                if (localStorage.getItem('kfarmer_theme') === 'dark') {
+                    document.documentElement.classList.add('dark-mode');
+                    if (document.body) document.body.classList.add('dark-mode');
+                    else document.addEventListener('DOMContentLoaded', function() { document.body.classList.add('dark-mode'); });
+                }
+            } catch(e) {}
+        })();
+    </script>
+</head>
+<body>
+    <!-- TOP RUNNING MARQUEE TICKER (FLASH DEALS & ANNOUNCEMENTS) -->
+    <div id="kf-top-marquee-bar" class="kf-marquee-bar" aria-label="Live Marketplace Alerts">
+        <div class="kf-marquee-label">
+            <span class="kf-marquee-pulse-dot"></span> LIVE ALERTS
+        </div>
+        <div class="kf-marquee-viewport" id="kf-marquee-viewport" title="Tap any deal or announcement to read full details">
+            <div class="kf-marquee-track" id="kf-marquee-track">
+                <span class="kf-marquee-item">
+                    <span class="item-badge item-badge-ann">LIVE</span>
+                    <span class="item-text">Connecting Ghanaian Agriculture • Tap any item to inspect full details</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOP HEADER -->
+    <header class="kf-top-header">
+        <div class="kf-header-inner">
+            <!-- BRAND LOGO -->
+            <a class="kf-brand" href="/" id="kf-brand-header">
+                <span class="kf-brand-icon">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#fff;"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                </span>
+                <span class="kf-brand-text">
+                    <span class="kf-brand-title">KFarmer</span>
+                    <span class="kf-brand-subtitle">Agricultural Hub</span>
+                </span>
+            </a>
+
+            <!-- GLOBAL SEARCH BAR & REGIONAL FILTER -->
+            <div class="kf-search-container">
+                <div class="kf-search-wrap">
+                    <span class="kf-search-icon">
+                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </span>
+                    <input type="search" id="kf_global_search" placeholder="Search yams, grains, farms, warehouses..." aria-label="Search produce">
+                    <select id="kf-region-filter" aria-label="Filter by region">
+                        <option value="">All Regions</option>
+                        <option value="Greater Accra">Greater Accra</option>
+                        <option value="Ashanti">Ashanti</option>
+                        <option value="Eastern">Eastern</option>
+                        <option value="Central">Central</option>
+                        <option value="Western">Western</option>
+                        <option value="Volta">Volta</option>
+                        <option value="Northern">Northern</option>
+                        <option value="Bono">Bono</option>
+                        <option value="Ahafo">Ahafo</option>
+                        <option value="Savannah">Savannah</option>
+                        <option value="Upper East">Upper East</option>
+                        <option value="Upper West">Upper West</option>
+                        <option value="Oti">Oti</option>
+                        <option value="Western North">Western North</option>
+                        <option value="Bono East">Bono East</option>
+                        <option value="North East">North East</option>
+                    </select>
+                    <button type="button" class="btn-primary kf-search-btn" onclick="executeSearch()">Search</button>
+                </div>
+            </div>
+
+            <!-- HEADER ACTIONS (SAVED ITEMS & USER AVATAR) -->
+            <div class="kf-header-actions">
+                <!-- SAVED ITEMS HEART WITH COUNTER -->
+                <a href="/saved" class="kf-header-heart" id="kf-header-saved-btn" title="View Saved Produce" onclick="return checkSavedAuth(event);">
+                    <span class="kf-heart-glyph">
+                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--ink-700);"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                    </span>
+                    <span class="kf-heart-badge" id="kf-saved-count">0</span>
+                </a>
+
+                <!-- GLOBAL THEME TOGGLE BUTTON -->
+                <button type="button" class="kf-header-theme-toggle" id="kf-header-theme-btn" title="Toggle Dark/Light Mode" onclick="toggleGlobalDarkMode()" aria-label="Toggle theme">
+                    <span id="kf-theme-icon-sun" style="display:none;">
+                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:#f59e0b;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    </span>
+                    <span id="kf-theme-icon-moon">
+                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--ink-700);"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    </span>
+                </button>
+
+                <!-- AUTH BUTTONS / USER PROFILE -->
+                <div id="kf-unauth-header" class="kf-auth-group">
+                    <a href="/login" class="kf-btn-login">Sign In</a>
+                    <a href="/register" class="kf-btn-join">Join</a>
+                </div>
+
+                <div id="kf-auth-header" class="kf-user-pill" hidden onclick="toggleMoreDrawer()">
+                    <div class="kf-avatar" id="kf-header-avatar">
+                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <span class="kf-user-name" id="kf-header-name">My Account</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN APP CONTAINER -->
+    <div class="kf-main-wrapper">
+        <!-- UNIVERSAL BACK BUTTON (Visible on all pages except homepage '/') -->
+        {% if request.path != '/' %}
+        <div class="kf-back-bar">
+            <button type="button" onclick="goBackOrHome()" class="kf-back-btn">
+                <span class="kf-back-arrow">←</span>
+                <span>Back</span>
+            </button>
+        </div>
+        {% endif %}
+
+        <!-- PAGE CONTENT -->
+        <main class="kf-content-container">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- HORIZONTAL FIXED BOTTOM DOCK (5 TOUCHPOINTS) -->
+    <nav class="kf-bottom-dock" id="kf-bottom-dock" aria-label="Bottom Navigation">
+        <!-- 1. CATALOG / HOME -->
+        <a href="/" class="dock-btn {{ 'active' if request.path == '/' and not request.args.get('deals') }}" data-tooltip="Catalog: Browse fresh produce by category">
+            <span class="dock-btn-icon">
+                <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </span>
+            <span class="dock-btn-label">Catalog</span>
+        </a>
+
+        <!-- 2. FLASH DEALS -->
+        <a href="/?deals=true" class="dock-btn {{ 'active' if request.args.get('deals') == 'true' }}" data-tooltip="Flash Deals: Today's limited-time discount specials" onclick="return checkDealsAuth(event);">
+            <span class="dock-btn-icon">
+                <svg class="kf-svg-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+            <span class="dock-btn-label">Deals</span>
+        </a>
+
+        <!-- 3. CENTER ELEVATED POST AD BUTTON -->
+        <div class="dock-fab-wrapper">
+            <a href="/dashboard" class="dock-fab {{ 'active' if request.path == '/dashboard' }}" data-tooltip="Post Ad: List produce to the marketplace" onclick="return checkProtectedAuth(event, '/dashboard');">
+                <span class="dock-fab-plus">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#fff; stroke-width:2.5;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </span>
+            </a>
+            <span class="dock-fab-label">Post Ad</span>
+            <div class="dock-tooltip">Post Ad: List produce to market</div>
+        </div>
+
+        <!-- 4. LIVE CHAT -->
+        <a href="/chat" class="dock-btn {{ 'active' if request.path == '/chat' }}" data-tooltip="Messages: Chat live with buyers & sellers" onclick="return checkProtectedAuth(event, '/chat');">
+            <span class="dock-icon-rel">
+                <span class="dock-btn-icon">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </span>
+                <span class="dock-unread-dot" id="kf-chat-unread" hidden></span>
+            </span>
+            <span class="dock-btn-label">Chat</span>
+        </a>
+
+        <!-- 5. MORE DRAWER -->
+        <button type="button" class="dock-btn" onclick="toggleMoreDrawer()" data-tooltip="More: Store settings, orders, account & help">
+            <span class="dock-btn-icon">
+                <svg class="kf-svg-icon" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </span>
+            <span class="dock-btn-label">More</span>
+        </button>
+    </nav>
+
+    <!-- "MORE" HUB DRAWER OVERLAY -->
+    <div id="kf-more-backdrop" class="kf-drawer-backdrop" onclick="closeMoreDrawer()"></div>
+    <div id="kf-more-drawer" class="kf-drawer-panel">
+        <div class="kf-drawer-header">
+            <div class="kf-drawer-title-group">
+                <span class="kf-drawer-icon">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:var(--green-700);"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                </span>
+                <div>
+                    <h3 class="kf-drawer-title">More Options</h3>
+                    <p class="kf-drawer-subtitle">Manage your shop, transactions & account</p>
+                </div>
+            </div>
+            <button type="button" class="kf-drawer-close-btn" onclick="closeMoreDrawer()" aria-label="Close menu">
+                <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+
+        <div class="kf-drawer-body">
+            <!-- SECTION 1: SELLER STOREFRONT SETTINGS -->
+            <div class="kf-drawer-section" id="kf-seller-drawer-section">
+                <div class="kf-drawer-section-tag">
+                    Shop & Storefront Settings
+                </div>
+                <div class="kf-drawer-list">
+                    <a href="/shop-settings" class="kf-drawer-item kf-seller-highlight">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title" id="kf-drawer-shop-title">Shop Settings</span>
+                            <span class="kf-drawer-item-desc" id="kf-drawer-shop-desc">Business name, region, warehouse type & certificate</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <a href="#" id="kf-view-store-link" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title" id="kf-drawer-store-title">View My Public Store</span>
+                            <span class="kf-drawer-item-desc">See how buyers view your farm profile</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- BUYER UPGRADE BANNER (Shown if not yet upgraded to seller) -->
+            <div class="kf-drawer-section" id="kf-upgrade-drawer-section">
+                <div class="kf-drawer-upgrade-card">
+                    <h4>Start Selling Produce</h4>
+                    <p>Upgrade your buyer account to open your store & list harvest directly.</p>
+                    <a href="/upgrade" class="kf-drawer-upgrade-btn">Open My Shop Now</a>
+                </div>
+            </div>
+
+            <!-- SECTION 2: ORDERS & ACTIVITY -->
+            <div class="kf-drawer-section">
+                <div class="kf-drawer-section-tag">
+                    Transactions & Activity
+                </div>
+                <div class="kf-drawer-list">
+                    <a href="/orders" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Orders & Handshakes</span>
+                            <span class="kf-drawer-item-desc">Track purchases, receipts & finalize sales</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <a href="/saved" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Saved Items</span>
+                            <span class="kf-drawer-item-desc">Bookmarked farm produce</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- SECTION 3: PERSONAL SETTINGS & SUPPORT -->
+            <div class="kf-drawer-section">
+                <div class="kf-drawer-section-tag">
+                    Account & System
+                </div>
+                <div class="kf-drawer-list">
+                    <a href="/settings" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Personal Settings</span>
+                            <span class="kf-drawer-item-desc">Name, password & account preferences</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <button type="button" class="kf-drawer-item" onclick="toggleGlobalDarkMode()" style="background:none; border:none; text-align:left; width:100%; cursor:pointer;">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Appearance Theme</span>
+                            <span class="kf-drawer-item-desc">Toggle between Light & Dark interface</span>
+                        </div>
+                        <span id="kf-drawer-theme-status" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:var(--line); color:var(--ink-700);">Light</span>
+                    </button>
+
+                    <a href="/settings?tab=danger" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--red-600);"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title" style="color:var(--red-600);">Account Security & Deactivation</span>
+                            <span class="kf-drawer-item-desc">Pause trading or delete your account</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <a href="/admin" id="kf-admin-drawer-link" class="kf-drawer-item" hidden>
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:#b45309;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title text-gold">Admin Command Center</span>
+                            <span class="kf-drawer-item-desc">Moderation, flags & support management</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <a href="https://wa.me/233000000000" target="_blank" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">WhatsApp Support Hotline</span>
+                            <span class="kf-drawer-item-desc">24/7 direct assistance for farmers & buyers</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <button type="button" onclick="logoutUser()" id="kf-drawer-logout-btn" class="kf-drawer-item kf-drawer-logout" hidden>
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--red-600);"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Sign Out</span>
+                            <span class="kf-drawer-item-desc">Log out of your KFarmer account</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL JAVASCRIPT ENGINE -->
+    <script>
+        // GLOBAL THEME CONTROLLER
+        function applyGlobalTheme(isDark) {
+            if (isDark) {
+                document.documentElement.classList.add('dark-mode');
+                document.body.classList.add('dark-mode');
+                localStorage.setItem('kfarmer_theme', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark-mode');
+                document.body.classList.remove('dark-mode');
+                localStorage.setItem('kfarmer_theme', 'light');
+            }
+
+            // Sync Header icons
+            const sunIcon = document.getElementById('kf-theme-icon-sun');
+            const moonIcon = document.getElementById('kf-theme-icon-moon');
+            if (sunIcon && moonIcon) {
+                sunIcon.style.display = isDark ? 'inline-block' : 'none';
+                moonIcon.style.display = isDark ? 'none' : 'inline-block';
+            }
+
+            // Sync Settings toggle if present on page
+            const settingsToggle = document.getElementById('darkModeToggle');
+            if (settingsToggle) {
+                settingsToggle.checked = isDark;
+            }
+
+            // Sync Drawer status indicator
+            const drawerThemeStatus = document.getElementById('kf-drawer-theme-status');
+            if (drawerThemeStatus) {
+                drawerThemeStatus.innerText = isDark ? 'Dark' : 'Light';
+                drawerThemeStatus.style.background = isDark ? 'var(--green-600)' : 'var(--line)';
+                drawerThemeStatus.style.color = isDark ? '#fff' : 'var(--ink-700)';
+            }
+        }
+
+        function toggleGlobalDarkMode() {
+            const isDark = !(localStorage.getItem('kfarmer_theme') === 'dark');
+            applyGlobalTheme(isDark);
+        }
+
+        // Apply theme immediately
+        (function() {
+            const isDark = localStorage.getItem('kfarmer_theme') === 'dark';
+            if (isDark) {
+                document.documentElement.classList.add('dark-mode');
+                if (document.body) document.body.classList.add('dark-mode');
+            }
+        })();
+
+        // ROUTE GUARD: If unauthenticated user tries to view protected pages or flash deals, redirect to login
+        (function() {
+            const token = localStorage.getItem('kfarmer_access');
+            const path = window.location.pathname;
+            const search = window.location.search;
+            const protectedRoutes = ['/dashboard', '/chat', '/saved', '/settings', '/shop-settings', '/orders', '/inbox', '/upgrade', '/admin'];
+            
+            const isProtected = protectedRoutes.some(p => path === p || path.startsWith(p + '/'));
+            const isDeals = search.includes('deals=true');
+
+            if (!token && (isProtected || isDeals)) {
+                window.location.href = '/login?next=' + encodeURIComponent(path + search);
+            }
+        })();
+
+        function checkProtectedAuth(e, dest) {
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                if (e) e.preventDefault();
+                window.location.href = '/login?next=' + encodeURIComponent(dest);
+                return false;
+            }
+            return true;
+        }
+
+        function checkDealsAuth(e) {
+            return checkProtectedAuth(e, '/?deals=true');
+        }
+
+        function checkSavedAuth(e) {
+            return checkProtectedAuth(e, '/saved');
+        }
+
+        // UNIVERSAL BACK NAVIGATION WITH SAFE FALLBACK
+        function goBackOrHome() {
+            if (window.history.length > 1 && document.referrer && document.referrer.includes(window.location.host)) {
+                window.history.back();
+            } else {
+                window.location.href = '/';
+            }
+        }
+
+        // MORE DRAWER CONTROLS
+        function toggleMoreDrawer() {
+            const drawer = document.getElementById('kf-more-drawer');
+            const backdrop = document.getElementById('kf-more-backdrop');
+            if (drawer.classList.contains('active')) {
+                closeMoreDrawer();
+            } else {
+                drawer.classList.add('active');
+                backdrop.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        function closeMoreDrawer() {
+            const drawer = document.getElementById('kf-more-drawer');
+            const backdrop = document.getElementById('kf-more-backdrop');
+            if (drawer) drawer.classList.remove('active');
+            if (backdrop) backdrop.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // GLOBAL SEARCH EXECUTION
+        function executeSearch() {
+            const q = document.getElementById('kf_global_search').value.trim();
+            const r = document.getElementById('kf-region-filter') ? document.getElementById('kf-region-filter').value : '';
+            if (window.location.pathname !== '/') {
+                window.location.href = `/?q=${encodeURIComponent(q)}&region=${encodeURIComponent(r)}`;
+            } else {
+                if (typeof fetchProducts === 'function') fetchProducts();
+            }
+        }
+
+        document.getElementById('kf_global_search').addEventListener('keydown', e => {
+            if (e.key === 'Enter') executeSearch();
+        });
+
+        // LOGOUT LOGIC
+        async function logoutUser() {
+            const token = localStorage.getItem('kfarmer_access');
+            if (token) {
+                try {
+                    await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+                } catch(e) {}
+            }
+            localStorage.removeItem('kfarmer_access');
+            localStorage.removeItem('kfarmer_refresh');
+            window.location.href = '/login';
+        }
+
+        // INIT AUTH STATUS & SAVED COUNT
+        document.addEventListener('DOMContentLoaded', async () => {
+            const isDark = localStorage.getItem('kfarmer_theme') === 'dark';
+            applyGlobalTheme(isDark);
+
+            const token = localStorage.getItem('kfarmer_access');
+            const unauthGroup = document.getElementById('kf-unauth-header');
+            const authPill = document.getElementById('kf-auth-header');
+            const logoutDrawerBtn = document.getElementById('kf-drawer-logout-btn');
+            const sellerSection = document.getElementById('kf-seller-drawer-section');
+            const upgradeSection = document.getElementById('kf-upgrade-drawer-section');
+            const adminLink = document.getElementById('kf-admin-drawer-link');
+            const storeLink = document.getElementById('kf-view-store-link');
+            const savedBadge = document.getElementById('kf-saved-count');
+
+            if (token) {
+                if (unauthGroup) unauthGroup.hidden = true;
+                if (authPill) authPill.hidden = false;
+                if (logoutDrawerBtn) logoutDrawerBtn.hidden = false;
+
+                // Decode Token for role
+                try {
+                    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+                    const payload = JSON.parse(window.atob(base64));
+                    if (payload.role === 'admin' && adminLink) {
+                        adminLink.hidden = false;
+                    }
+                } catch(e) {}
+
+                // Fetch Saved Items Count
+                try {
+                    const resCount = await fetch('/api/saved_items/count', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (resCount.ok) {
+                        const countData = await resCount.json();
+                        if (savedBadge) savedBadge.innerText = countData.count || 0;
+                    }
+                } catch(e) {}
+
+                // Fetch User & Seller Profile
+                try {
+                    const resMe = await fetch('/api/me', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (resMe.ok) {
+                        const meData = await resMe.json();
+                        if (meData.region) localStorage.setItem('kfarmer_user_region', meData.region);
+                        const nameEl = document.getElementById('kf-header-name');
+                        const avatarEl = document.getElementById('kf-header-avatar');
+                        if (nameEl) nameEl.innerText = meData.full_name || meData.email.split('@')[0];
+                        if (avatarEl && meData.profile_picture) {
+                            avatarEl.innerHTML = `<img src="/static/uploads/${meData.profile_picture}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+                        }
+
+                        // Check Seller status
+                        if (meData.is_seller && meData.seller_id) {
+                            if (sellerSection) sellerSection.hidden = false;
+                            if (upgradeSection) upgradeSection.hidden = true;
+                            if (storeLink) storeLink.href = `/store/${meData.seller_id}`;
+
+                            // Dynamic Shop/Warehouse label in More drawer
+                            const shopTitleEl = document.getElementById('kf-drawer-shop-title');
+                            const storeTitleEl = document.getElementById('kf-drawer-store-title');
+                            const bName = meData.business_name || 'My';
+                            const sType = (meData.seller_type || 'shop').toLowerCase();
+                            
+                            let shopLabel = `${bName} Shop Settings`;
+                            let storeLabel = `View ${bName} Store`;
+                            if (sType === 'warehouse') {
+                                shopLabel = `${bName} Warehouse Settings`;
+                                storeLabel = `View ${bName} Warehouse`;
+                            } else if (sType === 'farmer') {
+                                shopLabel = `${bName} Farm Settings`;
+                                storeLabel = `View ${bName} Farm`;
+                            }
+                            if (shopTitleEl) shopTitleEl.innerText = shopLabel;
+                            if (storeTitleEl) storeTitleEl.innerText = storeLabel;
+                        } else {
+                            if (sellerSection) sellerSection.hidden = true;
+                            if (upgradeSection) upgradeSection.hidden = false;
+                        }
+                    }
+                } catch(e) {}
+            } else {
+                if (unauthGroup) unauthGroup.hidden = false;
+                if (authPill) authPill.hidden = true;
+                if (logoutDrawerBtn) logoutDrawerBtn.hidden = true;
+                if (sellerSection) sellerSection.hidden = true;
+                if (upgradeSection) upgradeSection.hidden = false;
+            }
+        });
+
+        // =========================================================================
+        // MARQUEE TICKER ENGINE (FLASH DEALS & ADMIN ANNOUNCEMENTS)
+        // =========================================================================
+        window.__tickerStore = [];
+
+        document.addEventListener('DOMContentLoaded', loadMarqueeTicker);
+
+        async function loadMarqueeTicker() {
+            try {
+                const userRegion = localStorage.getItem('kfarmer_user_region') || '';
+                const tickerUrl = '/api/ticker' + (userRegion ? `?region=${encodeURIComponent(userRegion)}&_t=${Date.now()}` : `?_t=${Date.now()}`);
+                const res = await fetch(tickerUrl, { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                const items = data.items || [];
+                window.__tickerStore = items;
+
+                const track = document.getElementById('kf-marquee-track');
+                if (!track) return;
+
+                if (items.length === 0) {
+                    track.innerHTML = `
+                        <span class="kf-marquee-item">
+                            <span class="item-badge item-badge-ann">MARKETPLACE</span>
+                            <span class="item-text">KFarmer Direct Agricultural Trading • Safe 3-Step Handshake Deals</span>
+                        </span>
+                    `;
+                    return;
+                }
+
+                const token = localStorage.getItem('kfarmer_access');
+                const isLoggedIn = !!token;
+
+                let html = '';
+                items.forEach((item, index) => {
+                    let badgeClass = item.type === 'deal' ? 'item-badge-deal' : 'item-badge-ann';
+                    let badgeText = item.badge;
+                    let text = item.short_text;
+                    let hint = 'Tap to view';
+
+                    if (item.type === 'deal' && !isLoggedIn) {
+                        badgeText = 'Member Deal';
+                        text = item.teaser_text || `FLASH DEAL: ${item.title} • Limited-Time Offer • Sign in to claim discount & order`;
+                        hint = 'Sign in to unlock';
+                    }
+
+                    html += `
+                        <span class="kf-marquee-item" onclick="openTickerItem(${index})" role="button" tabindex="0">
+                            <span class="item-badge ${badgeClass}">${badgeText}</span>
+                            <span class="item-text">${text}</span>
+                            <span class="item-hint">${hint}</span>
+                        </span>
+                    `;
+                });
+
+                // Duplicate items once to create a seamless infinite scrolling sequence
+                track.innerHTML = html + html;
+
+            } catch(e) {
+                console.error("Ticker load error:", e);
+            }
+        }
+
+        function openTickerItem(index) {
+            const item = window.__tickerStore[index];
+            if (!item) return;
+
+            const token = localStorage.getItem('kfarmer_access');
+            const isLoggedIn = !!token;
+
+            const modal = document.getElementById('kf-ticker-modal');
+            const badgeEl = document.getElementById('ticker-modal-badge');
+            const titleEl = document.getElementById('ticker-modal-title');
+            const timeEl = document.getElementById('ticker-modal-time');
+            const bodyEl = document.getElementById('ticker-modal-body');
+            const actionBtn = document.getElementById('ticker-modal-action-btn');
+
+            if (item.type === 'deal') {
+                if (isLoggedIn) {
+                    badgeEl.className = 'kf-ticker-badge kf-ticker-badge-deal';
+                    badgeEl.innerText = item.badge;
+                    titleEl.innerText = item.title;
+                    timeEl.innerText = 'Limited-Time Flash Deal';
+                    bodyEl.innerText = item.full_text || item.short_text;
+
+                    if (actionBtn && item.link) {
+                        actionBtn.href = item.link;
+                        actionBtn.style.display = 'inline-block';
+                        actionBtn.innerText = 'View Deal in Market';
+                    }
+                } else {
+                    // DUAL TEASER MODE: Logged-out visitor prompt
+                    badgeEl.className = 'kf-ticker-badge kf-ticker-badge-deal';
+                    badgeEl.innerText = 'Exclusive Member Deal';
+                    titleEl.innerText = item.title;
+                    timeEl.innerText = 'Limited-Time Offer • Member-Only Pricing';
+                    bodyEl.innerText = item.teaser_full || `Special Flash Deal on ${item.title}!\n\nThis exclusive discount and supplier pricing are reserved for registered KFarmer members.\n\nSign in or register a free account to view live supplier contact, regional pickup, and lock in your discount before it expires.`;
+
+                    if (actionBtn) {
+                        const targetUrl = item.link || '/?deals=true';
+                        actionBtn.href = '/login?next=' + encodeURIComponent(targetUrl);
+                        actionBtn.style.display = 'inline-block';
+                        actionBtn.innerText = 'Sign In / Register to Unlock Deal';
+                    }
+                }
+            } else {
+                badgeEl.className = 'kf-ticker-badge kf-ticker-badge-ann';
+                badgeEl.innerText = item.badge;
+                titleEl.innerText = item.title;
+                const regDesc = item.region && item.region !== 'All Regions' ? `Target Region: ${item.region} • ` : 'Nationwide • ';
+                timeEl.innerText = regDesc + (item.created_at ? `Published: ${item.created_at}` : 'Official Platform Advisory');
+                bodyEl.innerText = item.full_text || item.short_text;
+                if (actionBtn) {
+                    actionBtn.style.display = 'none';
+                }
+            }
+
+            modal.style.display = 'flex';
+        }
+
+        function closeTickerModal(event) {
+            if (event && event.target && event.target !== document.getElementById('kf-ticker-modal') && !event.target.classList.contains('kf-ticker-close-btn') && event.target.tagName !== 'BUTTON') {
+                return;
+            }
+            const modal = document.getElementById('kf-ticker-modal');
+            if (modal) modal.style.display = 'none';
+        }
+    </script>
+
+    <!-- FULL ANNOUNCEMENT & FLASH DEAL VIEW MODAL -->
+    <div id="kf-ticker-modal" class="kf-ticker-modal-backdrop" onclick="closeTickerModal(event)">
+        <div class="kf-ticker-modal-card" onclick="event.stopPropagation()">
+            <div class="kf-ticker-modal-header">
+                <span id="ticker-modal-badge" class="kf-ticker-badge">Announcement</span>
+                <button type="button" class="kf-ticker-close-btn" onclick="closeTickerModal()" aria-label="Close modal">
+                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <h3 id="ticker-modal-title" class="kf-ticker-modal-title">Announcement Title</h3>
+            <div id="ticker-modal-time" class="kf-ticker-modal-meta">Time details</div>
+            <div id="ticker-modal-body" class="kf-ticker-modal-body">Full message content goes here...</div>
+            <div class="kf-ticker-modal-footer">
+                <a href="#" id="ticker-modal-action-btn" class="btn-primary" style="display:none; text-decoration:none;">View Deal in Market</a>
+                <button type="button" class="btn-secondary" onclick="closeTickerModal()">Close & Return to Browsing</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

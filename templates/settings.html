@@ -1,0 +1,818 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="settings-page-wrapper">
+    
+    <!-- 1. TOP USER HERO BANNER -->
+    <div class="settings-hero-card">
+        <div class="settings-user-info">
+            <div class="settings-avatar-wrap" id="kf-settings-hero-avatar">
+                <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <div class="settings-user-meta">
+                <h2 id="kf-settings-hero-name">Loading Profile...</h2>
+                <p id="kf-settings-hero-email">user@kfarmer.com</p>
+                <span class="settings-role-badge badge-buyer" id="kf-settings-role-badge">Member</span>
+            </div>
+        </div>
+        <div>
+            <button onclick="logoutUser()" class="btn-danger-outline" style="display:flex; align-items:center; gap:6px;">
+                <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Sign Out
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. MODERN HORIZONTAL PILL NAVIGATION TABS -->
+    <div class="settings-nav-bar">
+        <button class="settings-tab-btn active" id="tab-nav-profile" onclick="openSettingsTab('profile')">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Profile Settings
+        </button>
+        <button class="settings-tab-btn" id="tab-nav-store" onclick="openSettingsTab('store')">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg> <span id="tab-nav-store-text">Shop Settings</span>
+        </button>
+        <button class="settings-tab-btn" id="tab-nav-appearance" onclick="openSettingsTab('appearance')">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg> Appearances
+        </button>
+        <button class="settings-tab-btn" id="tab-nav-support" onclick="openSettingsTab('support')">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Help & Contact
+        </button>
+        <button class="settings-tab-btn" id="tab-nav-about" onclick="openSettingsTab('about')">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> About & Legal
+        </button>
+        <button class="settings-tab-btn tab-danger" id="tab-nav-danger" onclick="openSettingsTab('danger')">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Account & Security
+        </button>
+    </div>
+
+    <!-- 3. TAB CONTENT SECTIONS -->
+
+    <!-- TAB 1: USER PROFILE SETTINGS -->
+    <div id="tab-profile" class="settings-section active">
+        <div class="settings-section-header">
+            <h2>Personal Profile Settings</h2>
+            <p>Update your personal information and profile picture visible to trading partners.</p>
+        </div>
+
+        <div class="st-card">
+            <h3>Personal Information</h3>
+            <p class="st-card-desc">Your real name is displayed on agreements, receipts and chat threads.</p>
+            <div class="st-grid-2">
+                <div class="st-form-row">
+                    <label for="kf-update-name">Full Legal Name</label>
+                    <input type="text" id="kf-update-name" placeholder="e.g. Kwame Mensah" class="st-input">
+                </div>
+                <div class="st-form-row">
+                    <label for="kf-display-email">Registered Email Address</label>
+                    <input type="email" id="kf-display-email" class="st-input" disabled>
+                </div>
+            </div>
+            <button onclick="updateProfile()" class="btn-primary" style="margin-top:8px;">Save Profile Details</button>
+            <p id="kf-profile-status" class="st-status-msg"></p>
+        </div>
+
+        <div class="st-card">
+            <h3>Personal Profile Picture</h3>
+            <p class="st-card-desc">Upload a clear photo of yourself for verified buyer and seller recognition.</p>
+            <div class="st-upload-box">
+                <img id="kf-profile-pic-preview" src="/static/uploads/default-avatar.png" onerror="this.src='https://via.placeholder.com/80?text=Avatar'" class="st-preview-avatar" alt="Avatar">
+                <div class="st-file-picker">
+                    <input type="file" id="kf-pic-upload" accept=".png, .jpg, .jpeg" class="st-input">
+                    <p style="font-size:12px; color:var(--ink-500); margin:4px 0 0;">Supported formats: PNG, JPG, JPEG (Max 5MB)</p>
+                </div>
+            </div>
+            <button onclick="uploadProfilePic()" class="btn-secondary">Upload New Photo</button>
+            <p id="kf-pic-status" class="st-status-msg"></p>
+        </div>
+
+        <!-- ACCOUNT ACTIONS & DANGER ZONE (Directly on Profile Tab for immediate access) -->
+        <div class="st-card st-card-danger" style="margin-top: 24px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:var(--red-600);"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <h3 style="color:var(--red-600); margin:0;">Account Status & Danger Zone</h3>
+                </div>
+                <span style="font-size:12px; background:var(--red-50); color:var(--red-600); padding:3px 10px; border-radius:12px; font-weight:700; border:1px solid #fecaca;">Security Controls</span>
+            </div>
+            <p class="st-card-desc">Temporarily pause your marketplace activities or permanently delete your account and all associated data.</p>
+
+            <div class="st-danger-action">
+                <div class="st-danger-meta">
+                    <h4>Pause / Deactivate Account</h4>
+                    <p>Temporarily deactivate your account. Your product listings will be hidden from the public marketplace. You can contact support anytime to reactivate.</p>
+                </div>
+                <button onclick="deactivateAccount()" class="btn-danger-outline">Deactivate Account</button>
+            </div>
+
+            <div class="st-danger-action">
+                <div class="st-danger-meta">
+                    <h4>Permanently Delete Account</h4>
+                    <p>Permanently erase your account, all product listings, orders, messages, and bookmarks. This action is irreversible.</p>
+                </div>
+                <button onclick="deleteAccount()" class="btn-danger-solid">Delete Account</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: STOREFRONT / WAREHOUSE / SHOP SETTINGS -->
+    <div id="tab-store" class="settings-section">
+        
+        <!-- SELLER STOREFRONT SETTINGS (Shown for Sellers) -->
+        <div id="kf-seller-store-container">
+            <div class="settings-section-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h2 id="kf-store-title-heading">Storefront Settings</h2>
+                    <p>Manage your public agribusiness identity, classification, and verified accreditation.</p>
+                </div>
+                <a href="#" id="kf-settings-view-store-link" class="shop-preview-btn" style="text-decoration:none;">
+                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    View My Public Store
+                </a>
+            </div>
+
+            <!-- PENDING REVIEW BANNER FOR SELLERS -->
+            <div id="kf-store-pending-banner" style="display:none; background:#fef3c7; border:1px solid #fde68a; color:#92400e; padding:16px 20px; border-radius:8px; margin-bottom:20px;">
+                <div style="font-weight:700; font-size:15px; margin-bottom:4px;">Seller Upgrade Pending Review</div>
+                <p style="margin:0; font-size:13.5px; line-height:1.5;">Your seller upgrade request is currently under review by Administration. You can configure your storefront information below while waiting for an Administrator to approve your account.</p>
+            </div>
+
+            <div class="st-card">
+                <h3>Storefront Identity & Operations</h3>
+                <p class="st-card-desc">This information is shown to buyers on all your listed products.</p>
+                <div class="st-grid-2">
+                    <div class="st-form-row">
+                        <label for="kf-shop-name">Business / Storefront / Farm Name *</label>
+                        <input type="text" id="kf-shop-name" placeholder="e.g. Accra Harvest Hub" class="st-input" required>
+                    </div>
+                    <div class="st-form-row">
+                        <label for="kf-shop-type">Classification Type *</label>
+                        <select id="kf-shop-type" class="st-select">
+                            <option value="farmer">Farmer (Producer)</option>
+                            <option value="warehouse">Warehouse (Wholesaler)</option>
+                            <option value="shop">Retail Shop</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="st-grid-2">
+                    <div class="st-form-row">
+                        <label for="kf-shop-region">Operating Region (Ghana) *</label>
+                        <select id="kf-shop-region" class="st-select">
+                            <option value="">Select Region</option>
+                            <option value="Ashanti">Ashanti</option>
+                            <option value="Greater Accra">Greater Accra</option>
+                            <option value="Eastern">Eastern</option>
+                            <option value="Central">Central</option>
+                            <option value="Western">Western</option>
+                            <option value="Volta">Volta</option>
+                            <option value="Northern">Northern</option>
+                            <option value="Upper East">Upper East</option>
+                            <option value="Upper West">Upper West</option>
+                            <option value="Bono">Bono</option>
+                            <option value="Bono East">Bono East</option>
+                            <option value="Ahafo">Ahafo</option>
+                            <option value="Oti">Oti</option>
+                            <option value="Savannah">Savannah</option>
+                            <option value="North East">North East</option>
+                            <option value="Western North">Western North</option>
+                        </select>
+                    </div>
+                    <div class="st-form-row">
+                        <label for="kf-shop-town">Town / City / District</label>
+                        <input type="text" id="kf-shop-town" placeholder="e.g. Kumasi, Techiman, Tema..." class="st-input">
+                    </div>
+                </div>
+
+                <button onclick="saveShopSettings()" class="btn-primary" style="margin-top:8px;">Save Storefront Settings</button>
+                <p id="kf-shop-status" class="st-status-msg"></p>
+            </div>
+
+            <div class="st-card">
+                <h3>Business Legitimacy & Accreditation</h3>
+                <p class="st-card-desc">Upload your business registration certificate, MoFA cert, or trade license to unlock the Verified Seller badge.</p>
+                <div style="margin-bottom: 16px;">
+                    <span id="kf-shop-badge-indicator" class="st-badge-unverified">Verification Pending</span>
+                </div>
+                <div class="st-form-row">
+                    <label for="kf-cert-upload">Upload Certificate Document (PDF, PNG, JPG)</label>
+                    <input type="file" id="kf-cert-upload" accept=".pdf, .png, .jpg, .jpeg" class="st-input">
+                </div>
+                <button onclick="uploadShopCert()" class="btn-secondary">Upload Certificate</button>
+                <p id="kf-cert-status" class="st-status-msg"></p>
+            </div>
+        </div>
+
+        <!-- BUYER UPGRADE CARD (Shown if user is NOT a seller yet) -->
+        <div id="kf-buyer-upgrade-container" style="display:none;">
+            <div class="st-upgrade-box">
+                <div style="display:inline-flex; width:56px; height:56px; border-radius:50%; background:var(--green-100); align-items:center; justify-content:center; margin-bottom:14px; color:var(--green-800);">
+                    <svg class="kf-svg-icon-lg" viewBox="0 0 24 24"><path d="M12 2v20"/><path d="m17 5-5-3-5 3"/><path d="m17 19-5 3-5-3"/><path d="M2 12h20"/></svg>
+                </div>
+                <h3>Open Your Storefront on KFarmer</h3>
+                <p>You are currently registered as a Buyer. Upgrade your account in 30 seconds to open your digital store, post produce ads, run flash deals, and wholesale your harvest.</p>
+                <a href="/upgrade" class="btn-primary" style="display:inline-block; text-decoration:none; padding:12px 28px; font-size:15px;">
+                    Become a Seller Today →
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- TAB 3: APPEARANCES & THEME -->
+    <div id="tab-appearance" class="settings-section">
+        <div class="settings-section-header">
+            <h2>Display & Interface Theme</h2>
+            <p>Tailor your viewing experience for bright daylight or low-light farm operations.</p>
+        </div>
+
+        <div class="st-card">
+            <h3>Theme Preference</h3>
+            <p class="st-card-desc">Switch between Light Mode and Dark Mode for optimal readability and reduced battery consumption.</p>
+            <div class="theme-switch-row">
+                <div class="theme-switch-label">Enable Dark Mode</div>
+                <label class="switch-toggle">
+                    <input type="checkbox" id="darkModeToggle" onchange="toggleDarkMode()">
+                    <span class="switch-slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: HELP & SUPPORT -->
+    <div id="tab-support" class="settings-section">
+        <div class="settings-section-header">
+            <h2>Help & Customer Support Hub</h2>
+            <p>Connect 24/7 with our dedicated agricultural support team.</p>
+        </div>
+
+        <div class="support-channels-grid">
+            <a href="https://wa.me/233000000000" target="_blank" class="support-channel-card">
+                <div class="support-icon icon-wa">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#15803d;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </div>
+                <div>
+                    <div>WhatsApp Support</div>
+                    <small style="color:var(--ink-500); font-weight:normal;">Instant chat assistance</small>
+                </div>
+            </a>
+            <a href="tel:+233000000000" class="support-channel-card">
+                <div class="support-icon icon-phone">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#2563eb;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </div>
+                <div>
+                    <div>Call Hotline</div>
+                    <small style="color:var(--ink-500); font-weight:normal;">Toll-free customer care</small>
+                </div>
+            </a>
+            <a href="mailto:support@kfarmer.com" class="support-channel-card">
+                <div class="support-icon icon-mail">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#dc2626;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                </div>
+                <div>
+                    <div>Email Support</div>
+                    <small style="color:var(--ink-500); font-weight:normal;">support@kfarmer.com</small>
+                </div>
+            </a>
+        </div>
+
+        <div class="st-card">
+            <h3>Open an Internal Support Ticket</h3>
+            <p class="st-card-desc">Submit an issue directly to the KFarmer Administration Command Center.</p>
+            <div class="st-form-row">
+                <label for="support-subject">Issue Subject</label>
+                <input type="text" id="support-subject" placeholder="e.g., Payment dispute, Verification inquiry, Technical bug..." class="st-input">
+            </div>
+            <div class="st-form-row">
+                <label for="support-message">Message Details</label>
+                <textarea id="support-message" placeholder="Describe what happened in detail..." class="st-textarea"></textarea>
+            </div>
+            <button onclick="submitSupportTicket()" class="btn-primary">Submit Ticket to Admin</button>
+            <p id="kf-support-status" class="st-status-msg"></p>
+        </div>
+    </div>
+
+    <!-- TAB 5: ABOUT & LEGAL -->
+    <div id="tab-about" class="settings-section">
+        <div class="settings-section-header">
+            <h2>About & Legal Framework</h2>
+            <p>System information and terms governing fair agricultural commerce.</p>
+        </div>
+
+        <div class="st-card">
+            <h3>Platform System Information</h3>
+            <p class="st-card-desc">KFarmer Enterprise Edition - Connecting Ghanaian Agriculture.</p>
+            <p><strong>Version:</strong> KFarmer v4.0 (Enterprise Release)</p>
+            <p><strong>Server Status:</strong> All core services operational.</p>
+            <button class="btn-secondary" onclick="alert('KFarmer is up to date on version 4.0.')">Check for System Updates</button>
+        </div>
+
+        <div class="st-card">
+            <h3>Marketplace Terms of Service & Fair Trade</h3>
+            <div class="st-tos-scroll">
+                <p><strong>1. Fair Trade:</strong> By using KFarmer, you agree to transparent pricing, accurate produce weights, and legitimate harvest disclosures.</p>
+                <p><strong>2. The 3-Strike Rule:</strong> Any seller found delivering spoiled produce or cancelling more than 3 agreed deals will be permanently suspended from the marketplace.</p>
+                <p><strong>3. 3-Step Handshake:</strong> All transactions negotiated on the platform should be completed via the official Handshake agreement to ensure trust.</p>
+                <p><strong>4. Verification Accreditation:</strong> Verification badges are granted upon verification of authentic business registration or farmer cooperative identity.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 6: ACCOUNT ACTIONS & DANGER ZONE -->
+    <div id="tab-danger" class="settings-section">
+        <div class="settings-section-header">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:var(--red-600);"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <h2 style="color:var(--red-600); margin:0;">Account Security & Danger Zone</h2>
+            </div>
+            <p style="margin-top:4px;">Manage your session, temporarily pause trading, or permanently erase your data.</p>
+        </div>
+
+        <div class="st-card st-card-danger">
+            <div class="st-danger-action">
+                <div class="st-danger-meta">
+                    <h4>Sign Out of Session</h4>
+                    <p>Log out of your KFarmer account on this device.</p>
+                </div>
+                <button onclick="logoutUser()" class="btn-danger-outline">Sign Out</button>
+            </div>
+
+            <div class="st-danger-action">
+                <div class="st-danger-meta">
+                    <h4>Deactivate Account</h4>
+                    <p>Temporarily deactivate your account. Your product listings will be hidden from the public marketplace. You can contact support anytime to reactivate.</p>
+                </div>
+                <button onclick="deactivateAccount()" class="btn-danger-outline">Deactivate Account</button>
+            </div>
+
+            <div class="st-danger-action">
+                <div class="st-danger-meta">
+                    <h4>Permanently Delete Account</h4>
+                    <p>Permanently erase your account, all product listings, orders, messages, and bookmarks. This action is irreversible.</p>
+                </div>
+                <button onclick="deleteAccount()" class="btn-danger-solid">Delete Account</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let currentUserData = null;
+
+    // 1. DYNAMIC TAB SWITCHING
+    function openSettingsTab(tabId) {
+        document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active'));
+
+        const targetSection = document.getElementById('tab-' + tabId);
+        const targetBtn = document.getElementById('tab-nav-' + tabId);
+
+        if (targetSection) targetSection.classList.add('active');
+        if (targetBtn) targetBtn.classList.add('active');
+
+        // Update URL query param cleanly without reloading
+        const url = new URL(window.location);
+        url.searchParams.set('tab', tabId);
+        window.history.replaceState({}, '', url);
+    }
+
+    // 2. THEME ENGINE
+    function toggleDarkMode() {
+        const isDark = document.getElementById('darkModeToggle').checked;
+        if (typeof applyGlobalTheme === 'function') {
+            applyGlobalTheme(isDark);
+        } else {
+            if (isDark) {
+                document.documentElement.classList.add('dark-mode');
+                document.body.classList.add('dark-mode');
+                localStorage.setItem('kfarmer_theme', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark-mode');
+                document.body.classList.remove('dark-mode');
+                localStorage.setItem('kfarmer_theme', 'light');
+            }
+        }
+    }
+
+    const isCurrentDark = localStorage.getItem('kfarmer_theme') === 'dark';
+    const darkToggle = document.getElementById('darkModeToggle');
+    if (darkToggle) darkToggle.checked = isCurrentDark;
+
+    // 3. LOAD USER DATA & POPULATE FIELDS
+    document.addEventListener('DOMContentLoaded', async () => {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!token) {
+            window.location.href = '/login?next=/settings';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/me', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!res.ok) {
+                if (res.status === 401 || res.status === 403) {
+                    localStorage.removeItem('kfarmer_access');
+                    window.location.href = '/login';
+                }
+                return;
+            }
+
+            currentUserData = await res.json();
+            populateSettingsUI(currentUserData);
+
+            // Check if tab parameter is specified in URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const activeTab = urlParams.get('tab');
+            if (activeTab && document.getElementById('tab-' + activeTab)) {
+                openSettingsTab(activeTab);
+            }
+
+        } catch (err) {
+            console.error("Error loading settings:", err);
+        }
+    });
+
+    function populateSettingsUI(user) {
+        // Hero Card
+        const heroName = document.getElementById('kf-settings-hero-name');
+        const heroEmail = document.getElementById('kf-settings-hero-email');
+        const heroAvatar = document.getElementById('kf-settings-hero-avatar');
+        const roleBadge = document.getElementById('kf-settings-role-badge');
+        const updateNameInput = document.getElementById('kf-update-name');
+        const displayEmailInput = document.getElementById('kf-display-email');
+        const profilePreview = document.getElementById('kf-profile-pic-preview');
+
+        if (heroName) heroName.innerText = user.full_name || user.email.split('@')[0];
+        if (heroEmail) heroEmail.innerText = user.email;
+        if (updateNameInput) updateNameInput.value = user.full_name || '';
+        if (displayEmailInput) displayEmailInput.value = user.email || '';
+
+        if (user.profile_picture) {
+            const imgSrc = `/static/uploads/${user.profile_picture}`;
+            if (heroAvatar) heroAvatar.innerHTML = `<img src="${imgSrc}" alt="Avatar">`;
+            if (profilePreview) profilePreview.src = imgSrc;
+        }
+
+        // Storefront / Warehouse Personalization
+        const storeTabBtn = document.getElementById('tab-nav-store-text');
+        const storeHeading = document.getElementById('kf-store-title-heading');
+        const sellerContainer = document.getElementById('kf-seller-store-container');
+        const buyerUpgradeContainer = document.getElementById('kf-buyer-upgrade-container');
+
+        if (user.is_seller && user.seller_id) {
+            // User IS a Seller!
+            const bName = user.business_name || 'My';
+            const sType = (user.seller_type || 'shop').toLowerCase();
+
+            let typeLabel = "Shop Settings";
+            let fullTitle = `${bName} Shop Settings`;
+            let badgeClass = "badge-seller";
+            let badgeText = "Retail Shop Owner";
+
+            if (sType === 'warehouse') {
+                typeLabel = "Warehouse Settings";
+                fullTitle = `${bName} Warehouse Settings`;
+                badgeText = "Warehouse Owner";
+            } else if (sType === 'farmer') {
+                typeLabel = "Farm Settings";
+                fullTitle = `${bName} Farm Settings`;
+                badgeText = "Farmer Producer";
+            }
+
+            if (storeTabBtn) storeTabBtn.innerText = fullTitle;
+            if (storeHeading) storeHeading.innerText = fullTitle;
+            if (roleBadge) {
+                roleBadge.className = `settings-role-badge ${badgeClass}`;
+                roleBadge.innerText = badgeText;
+            }
+
+            if (sellerContainer) sellerContainer.style.display = 'block';
+            if (buyerUpgradeContainer) buyerUpgradeContainer.style.display = 'none';
+
+            // Populate seller fields
+            const shopNameInput = document.getElementById('kf-shop-name');
+            const shopTypeSelect = document.getElementById('kf-shop-type');
+            const shopRegionSelect = document.getElementById('kf-shop-region');
+            const shopTownInput = document.getElementById('kf-shop-town');
+            const viewStoreLink = document.getElementById('kf-settings-view-store-link');
+            const badgeIndicator = document.getElementById('kf-shop-badge-indicator');
+
+            if (shopNameInput) shopNameInput.value = user.business_name || '';
+            if (shopTypeSelect) shopTypeSelect.value = sType;
+
+            if (user.region) {
+                if (user.region.includes(' - ')) {
+                    const parts = user.region.split(' - ');
+                    if (shopRegionSelect) shopRegionSelect.value = parts[0].trim();
+                    if (shopTownInput) shopTownInput.value = parts[1].trim();
+                } else {
+                    if (shopRegionSelect) shopRegionSelect.value = user.region;
+                }
+            }
+
+            if (viewStoreLink) viewStoreLink.href = `/store/${user.seller_id}`;
+
+            const pendingBanner = document.getElementById('kf-store-pending-banner');
+            if (pendingBanner) {
+                pendingBanner.style.display = user.is_approved ? 'none' : 'block';
+            }
+
+            if (badgeIndicator) {
+                if (!user.is_approved) {
+                    badgeIndicator.className = 'st-badge-unverified';
+                    badgeIndicator.innerHTML = 'Pending Admin Approval (Application Under Review)';
+                } else if (user.is_verified) {
+                    badgeIndicator.className = 'st-badge-verified';
+                    badgeIndicator.innerHTML = '<span class="kf-badge-verified">VERIFIED SELLER</span> (Legitimacy Approved)';
+                } else {
+                    badgeIndicator.className = 'st-badge-unverified';
+                    badgeIndicator.innerHTML = 'Approved Seller (Certificate Pending Verification)';
+                }
+            }
+
+        } else {
+            // User is a BUYER
+            if (storeTabBtn) storeTabBtn.innerText = "Seller Upgrades";
+            if (roleBadge) {
+                roleBadge.className = "settings-role-badge badge-buyer";
+                roleBadge.innerText = "Member Buyer";
+            }
+            if (sellerContainer) sellerContainer.style.display = 'none';
+            if (buyerUpgradeContainer) buyerUpgradeContainer.style.display = 'block';
+        }
+    }
+
+    // 4. UPDATE USER PROFILE
+    async function updateProfile() {
+        const token = localStorage.getItem('kfarmer_access');
+        const name = document.getElementById('kf-update-name').value.trim();
+        const statusEl = document.getElementById('kf-profile-status');
+
+        if (!name) {
+            alert('Please enter your full name.');
+            return;
+        }
+
+        statusEl.innerText = 'Saving profile...';
+        statusEl.className = 'st-status-msg';
+
+        try {
+            const res = await fetch('/api/profile', {
+                method: 'PUT',
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ full_name: name })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                statusEl.innerText = 'Profile details saved successfully!';
+                statusEl.className = 'st-status-msg st-status-success';
+                document.getElementById('kf-settings-hero-name').innerText = name;
+                const headerName = document.getElementById('kf-header-name');
+                if (headerName) headerName.innerText = name;
+                setTimeout(() => { statusEl.innerText = ''; }, 3500);
+            } else {
+                statusEl.innerText = data.error || 'Failed to save.';
+                statusEl.className = 'st-status-msg st-status-error';
+            }
+        } catch (e) {
+            statusEl.innerText = 'Network error.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    }
+
+    // 5. UPDATE STOREFRONT SETTINGS
+    async function saveShopSettings() {
+        const token = localStorage.getItem('kfarmer_access');
+        const name = document.getElementById('kf-shop-name').value.trim();
+        const sellerType = document.getElementById('kf-shop-type').value;
+        const region = document.getElementById('kf-shop-region').value;
+        const town = document.getElementById('kf-shop-town').value.trim();
+        const statusEl = document.getElementById('kf-shop-status');
+
+        if (!name) {
+            alert('Please enter your Business or Farm name.');
+            return;
+        }
+
+        let fullRegion = region;
+        if (region && town) fullRegion = `${region} - ${town}`;
+
+        statusEl.innerText = 'Saving storefront details...';
+        statusEl.className = 'st-status-msg';
+
+        try {
+            const res = await fetch('/api/shop-settings', {
+                method: 'PUT',
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    business_name: name,
+                    seller_type: sellerType,
+                    region: fullRegion
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                statusEl.innerText = 'Storefront settings updated successfully!';
+                statusEl.className = 'st-status-msg st-status-success';
+
+                // Update tab and headings
+                let typeText = "Shop Settings";
+                if (sellerType === 'warehouse') typeText = "Warehouse Settings";
+                else if (sellerType === 'farmer') typeText = "Farm Settings";
+
+                const newTitle = `${name} ${typeText}`;
+                document.getElementById('tab-nav-store-text').innerText = newTitle;
+                document.getElementById('kf-store-title-heading').innerText = newTitle;
+
+                setTimeout(() => { statusEl.innerText = ''; }, 3500);
+            } else {
+                statusEl.innerText = data.error || 'Failed to save.';
+                statusEl.className = 'st-status-msg st-status-error';
+            }
+        } catch (e) {
+            statusEl.innerText = 'Network error.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    }
+
+    // 6. UPLOAD PROFILE PICTURE
+    async function uploadProfilePic() {
+        const token = localStorage.getItem('kfarmer_access');
+        const fileInput = document.getElementById('kf-pic-upload');
+        const statusEl = document.getElementById('kf-pic-status');
+
+        if (!fileInput.files.length) {
+            alert('Please select a photo file first.');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        statusEl.innerText = 'Uploading photo...';
+        statusEl.className = 'st-status-msg';
+
+        try {
+            const res = await fetch('/api/upload-picture', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
+            });
+            const data = await res.json();
+            if (res.ok) {
+                statusEl.innerText = 'Photo updated successfully!';
+                statusEl.className = 'st-status-msg st-status-success';
+                if (data.filename) {
+                    const newUrl = `/static/uploads/${data.filename}`;
+                    document.getElementById('kf-profile-pic-preview').src = newUrl;
+                    document.getElementById('kf-settings-hero-avatar').innerHTML = `<img src="${newUrl}" alt="Avatar">`;
+                    const headAv = document.getElementById('kf-header-avatar');
+                    if (headAv) headAv.innerHTML = `<img src="${newUrl}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+                }
+            } else {
+                statusEl.innerText = data.error || 'Upload failed.';
+                statusEl.className = 'st-status-msg st-status-error';
+            }
+        } catch (e) {
+            statusEl.innerText = 'Network error.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    }
+
+    // 7. UPLOAD BUSINESS CERTIFICATE
+    async function uploadShopCert() {
+        const token = localStorage.getItem('kfarmer_access');
+        const fileInput = document.getElementById('kf-cert-upload');
+        const statusEl = document.getElementById('kf-cert-status');
+
+        if (!fileInput.files.length) {
+            alert('Please select a certificate file first.');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        statusEl.innerText = 'Submitting document for verification...';
+        statusEl.className = 'st-status-msg';
+
+        try {
+            const res = await fetch('/api/upload-certificate', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
+            });
+            const data = await res.json();
+            if (res.ok) {
+                statusEl.innerText = 'Certificate submitted to Administration for review!';
+                statusEl.className = 'st-status-msg st-status-success';
+            } else {
+                statusEl.innerText = data.error || 'Upload failed.';
+                statusEl.className = 'st-status-msg st-status-error';
+            }
+        } catch (e) {
+            statusEl.innerText = 'Network error.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    }
+
+    // 8. SUBMIT SUPPORT TICKET
+    async function submitSupportTicket() {
+        const token = localStorage.getItem('kfarmer_access');
+        const subject = document.getElementById('support-subject').value.trim();
+        const message = document.getElementById('support-message').value.trim();
+        const statusEl = document.getElementById('kf-support-status');
+
+        if (!subject || !message) {
+            alert('Please fill out both the subject and message.');
+            return;
+        }
+
+        statusEl.innerText = 'Sending ticket...';
+        statusEl.className = 'st-status-msg';
+
+        try {
+            const res = await fetch('/api/support', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subject: subject, message: message })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                statusEl.innerText = 'Ticket submitted to Admin Command Center!';
+                statusEl.className = 'st-status-msg st-status-success';
+                document.getElementById('support-subject').value = '';
+                document.getElementById('support-message').value = '';
+                setTimeout(() => { statusEl.innerText = ''; }, 4000);
+            } else {
+                statusEl.innerText = data.error || 'Failed to submit ticket.';
+                statusEl.className = 'st-status-msg st-status-error';
+            }
+        } catch (e) {
+            statusEl.innerText = 'Network error.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    }
+
+    // 9. DEACTIVATE ACCOUNT
+    async function deactivateAccount() {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!confirm("Are you sure you want to deactivate your account?\n\n• Your product listings will be temporarily hidden from the public marketplace.\n• You will be logged out immediately.\n• You can contact support anytime to reactivate your account.")) {
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/account/deactivate', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert("Account Deactivated: " + data.message);
+                localStorage.removeItem('kfarmer_access');
+                localStorage.removeItem('kfarmer_refresh');
+                window.location.href = '/login';
+            } else {
+                alert(data.error || 'Failed to deactivate account.');
+            }
+        } catch (e) {
+            alert("Network Error");
+        }
+    }
+
+    // 10. DELETE ACCOUNT PERMANENTLY
+    async function deleteAccount() {
+        const token = localStorage.getItem('kfarmer_access');
+        const confirmWord = prompt("DANGER ZONE: This will permanently delete your KFarmer account, including all your produce listings, orders, messages and bookmarks.\n\nType 'DELETE' to confirm:");
+
+        if (confirmWord !== 'DELETE') {
+            if (confirmWord !== null) alert("Confirmation text did not match. Account deletion cancelled.");
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/account', {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert("Account Deleted: " + data.message);
+                localStorage.removeItem('kfarmer_access');
+                localStorage.removeItem('kfarmer_refresh');
+                window.location.href = '/register';
+            } else {
+                alert(data.error || 'Failed to delete account.');
+            }
+        } catch (e) {
+            alert("Network Error");
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,198 @@
+.back-link {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--green-600);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.back-link:hover {
+    color: var(--green-700);
+    text-decoration: underline;
+}
+
+.store-header {
+    text-align: center;
+    background: white;
+    padding: 40px;
+    margin-bottom: 20px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+    border-top: 5px solid var(--green-500);
+}
+
+.store-img {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid var(--green-50);
+    margin-bottom: 15px;
+}
+
+.store-badge {
+    vertical-align: middle;
+}
+
+.store-badge.verified {
+    font-size: 24px;
+    color: var(--gold-500);
+}
+
+.store-badge.unverified {
+    font-size: 14px;
+    color: var(--ink-500);
+}
+
+.store-title {
+    margin: 0;
+    color: var(--ink-900);
+}
+
+.store-location {
+    color: var(--ink-500);
+    font-weight: bold;
+}
+
+.store-actions {
+    margin-top: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.store-actions button,
+.store-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border: none;
+    border-radius: var(--radius-full);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    width: auto !important;
+}
+
+.btn-store-report {
+    background: #fef2f2;
+    color: var(--red-600);
+    border: 1px solid #fecaca !important;
+}
+
+.btn-store-report:hover {
+    background: var(--red-600);
+    color: #fff;
+}
+
+.btn-store-block {
+    background: #f1f5f9;
+    color: var(--ink-700);
+    border: 1px solid var(--line) !important;
+}
+
+.btn-store-block:hover {
+    background: var(--ink-900);
+    color: #fff;
+}
+
+.btn-store-owner {
+    background: var(--green-600);
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
+}
+
+.btn-store-owner:hover {
+    background: var(--green-700);
+}
+
+.btn-store-owner-sec {
+    background: #f1f5f9;
+    color: var(--ink-700) !important;
+    border: 1px solid var(--line) !important;
+}
+
+.btn-store-owner-sec:hover {
+    background: #e2e8f0;
+}
+
+.section-title {
+    text-align: center;
+    margin-top: 40px;
+    color: var(--ink-900);
+}
+
+.product-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+}
+
+.kf-product-card {
+    border: 1px solid var(--line);
+    padding: 20px;
+    width: 250px;
+    background: white;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+}
+
+.product-title {
+    margin-top: 0;
+    color: var(--ink-900);
+}
+
+.product-price {
+    color: var(--ink-700);
+}
+
+.btn-message {
+    width: 100%;
+    padding: 10px;
+    background: var(--green-600);
+    color: white;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    border-radius: var(--radius-sm);
+}
+
+.btn-message:hover {
+    background: var(--green-700);
+}
+
+.btn-own-product {
+    width: 100%;
+    padding: 10px;
+    background: var(--ink-500);
+    color: white;
+    border: none;
+    font-weight: bold;
+    border-radius: var(--radius-sm);
+    cursor: not-allowed;
+}
+
+.kf-product-card-highlight {
+    border: 2px solid var(--green-600) !important;
+    box-shadow: 0 0 16px rgba(46, 125, 50, 0.25) !important;
+    position: relative;
+    background: #fcfdfc;
+}
+
+.highlight-badge {
+    display: inline-block;
+    background: var(--green-600);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+}
+

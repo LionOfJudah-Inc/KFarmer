@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-login-panel">
+    <p class="eyebrow">Get started</p>
+    <h2>Join KFarmer</h2>
+    <p class="panel-sub">Create your account to browse, negotiate produce, or upgrade to a verified seller.</p>
+
+    <form id="kfarmer-register-form">
+        <!-- 1. FULL NAME -->
+        <div class="kf-input-row">
+            <label for="kf_reg_fullname">Full Name *</label>
+            <input type="text" id="kf_reg_fullname" placeholder="e.g. Kwame Mensah" required>
+        </div>
+
+        <!-- 2. DOB & GENDER -->
+        <div class="kf-input-grid">
+            <div class="kf-input-row">
+                <label for="kf_reg_dob">Date of Birth (DOB) *</label>
+                <input type="date" id="kf_reg_dob" required>
+            </div>
+            <div class="kf-input-row">
+                <label for="kf_reg_gender">Gender *</label>
+                <select id="kf_reg_gender" required>
+                    <option value="">Select Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 3. REGION (GHANA) -->
+        <div class="kf-input-row">
+            <label for="kf_reg_region">Region in Ghana *</label>
+            <select id="kf_reg_region" required>
+                <option value="">Select Your Region</option>
+                <option value="Ashanti">Ashanti</option>
+                <option value="Greater Accra">Greater Accra</option>
+                <option value="Eastern">Eastern</option>
+                <option value="Central">Central</option>
+                <option value="Western">Western</option>
+                <option value="Western North">Western North</option>
+                <option value="Volta">Volta</option>
+                <option value="Oti">Oti</option>
+                <option value="Northern">Northern</option>
+                <option value="North East">North East</option>
+                <option value="Savannah">Savannah</option>
+                <option value="Upper East">Upper East</option>
+                <option value="Upper West">Upper West</option>
+                <option value="Bono">Bono</option>
+                <option value="Bono East">Bono East</option>
+                <option value="Ahafo">Ahafo</option>
+            </select>
+        </div>
+
+        <!-- 4. EMAIL ADDRESS -->
+        <div class="kf-input-row">
+            <label for="kf_reg_email">Email Address *</label>
+            <input type="email" id="kf_reg_email" placeholder="you@example.com" required>
+        </div>
+
+        <!-- 5. PASSWORD & CONFIRM -->
+        <div class="kf-input-grid">
+            <div class="kf-input-row">
+                <label for="kf_reg_password">Password (Min 8 chars) *</label>
+                <input type="password" id="kf_reg_password" placeholder="Min 8 chars" minlength="8" required>
+            </div>
+            <div class="kf-input-row">
+                <label for="kf_reg_confirm">Confirm Password *</label>
+                <input type="password" id="kf_reg_confirm" placeholder="Repeat password" minlength="8" required>
+            </div>
+        </div>
+
+        <button type="submit" class="kf-submit-btn btn-primary">Create Account</button>
+        <p id="kf_reg_error_msg" class="error-msg"></p>
+        <p class="auth-redirect">Already have an account? <a href="/login">Log in here</a></p>
+    </form>
+</section>
+
+<!-- Strict separation: external JS only -->
+<script src="{{ url_for('static', filename='js/register.js') }}"></script>
+{% endblock %}

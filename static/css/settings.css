@@ -1,0 +1,581 @@
+/* ==========================================================================
+   settings.css - KFarmer Modern Settings & Storefront Hub
+   ========================================================================== */
+
+.settings-page-wrapper {
+    max-width: 920px;
+    margin: 0 auto;
+    padding-bottom: 40px;
+}
+
+/* 1. TOP USER HERO BANNER */
+.settings-hero-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px 28px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-soft);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+.settings-user-info {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.settings-avatar-wrap {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--green-100);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    border: 2px solid var(--green-500);
+    flex-shrink: 0;
+}
+
+.settings-avatar-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.settings-user-meta h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.settings-user-meta p {
+    margin: 3px 0 6px;
+    font-size: 13px;
+    color: var(--ink-500);
+}
+
+.settings-role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.badge-buyer {
+    background: #e2e8f0;
+    color: var(--ink-700);
+}
+
+.badge-seller {
+    background: var(--green-100);
+    color: var(--green-800);
+}
+
+.badge-admin {
+    background: var(--gold-100);
+    color: #92400e;
+}
+
+/* 2. HORIZONTAL TAB NAVIGATION */
+.settings-nav-bar {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 14px;
+    margin-bottom: 18px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.settings-nav-bar::-webkit-scrollbar { display: none; }
+
+.settings-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink-700);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+
+.settings-tab-btn:hover {
+    border-color: var(--green-500);
+    color: var(--green-700);
+    background: var(--green-50);
+}
+
+.settings-tab-btn.active {
+    background: var(--green-600);
+    color: #fff;
+    border-color: var(--green-600);
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+}
+
+.settings-tab-btn.tab-danger:hover {
+    border-color: var(--red-600);
+    color: var(--red-600);
+    background: var(--red-50);
+}
+
+.settings-tab-btn.tab-danger.active {
+    background: var(--red-600);
+    color: #fff;
+    border-color: var(--red-600);
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+}
+
+/* 3. SETTINGS CONTENT & CARDS */
+.settings-section {
+    display: none;
+}
+
+.settings-section.active {
+    display: block;
+    animation: settingsFadeIn 0.25s ease-out;
+}
+
+@keyframes settingsFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.settings-section-header {
+    margin-bottom: 20px;
+}
+
+.settings-section-header h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.settings-section-header p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--ink-500);
+}
+
+.st-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-soft);
+}
+
+.st-card h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.st-card-desc {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--ink-500);
+}
+
+/* FORMS & INPUTS */
+.st-form-row {
+    margin-bottom: 16px;
+}
+
+.st-form-row label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-700);
+    margin-bottom: 6px;
+}
+
+.st-input, .st-select, .st-textarea {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 14px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--ink-800);
+    background: #fff;
+    transition: all 0.2s;
+    outline: none;
+    font-family: inherit;
+}
+
+.st-input:focus, .st-select:focus, .st-textarea:focus {
+    border-color: var(--green-600);
+    box-shadow: var(--ring);
+}
+
+.st-input:disabled {
+    background: #f1f5f9;
+    color: var(--ink-500);
+    cursor: not-allowed;
+}
+
+.st-textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.st-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+@media (max-width: 640px) {
+    .st-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* AVATAR & FILE UPLOAD AREA */
+.st-upload-box {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-md);
+    margin-bottom: 16px;
+}
+
+.st-preview-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--green-500);
+    background: #fff;
+}
+
+.st-file-picker {
+    flex: 1;
+}
+
+.st-status-msg {
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.st-status-success { color: var(--green-700); }
+.st-status-error { color: var(--red-600); }
+
+/* SELLER UPGRADE PROMO CARD */
+.st-upgrade-box {
+    text-align: center;
+    padding: 36px 20px;
+    background: linear-gradient(135deg, #f0fdf4 0%, #e6f7ec 100%);
+    border: 1px solid #bbf7d0;
+    border-radius: var(--radius-lg);
+}
+
+.st-upgrade-box h3 {
+    font-size: 20px;
+    color: var(--green-800);
+    margin-bottom: 8px;
+}
+
+.st-upgrade-box p {
+    max-width: 500px;
+    margin: 0 auto 20px;
+    color: var(--ink-700);
+    font-size: 14px;
+}
+
+/* BADGES & CHIPS */
+.st-badge-verified {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #dbeafe;
+    color: #1e40af;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 800;
+    border: 1px solid #93c5fd;
+}
+
+.st-badge-unverified {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #fef3c7;
+    color: #92400e;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 800;
+    border: 1px solid #fde68a;
+}
+
+/* SUPPORT CHANNELS */
+.support-channels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.support-channel-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--ink-800);
+    transition: all 0.2s;
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.support-channel-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-float);
+    border-color: var(--green-600);
+}
+
+.support-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.icon-wa { background: #dcfce7; color: #15803d; }
+.icon-phone { background: #eff6ff; color: #2563eb; }
+.icon-mail { background: #fef2f2; color: #dc2626; }
+
+/* DANGER ZONE */
+.st-card-danger {
+    border-color: #fecaca;
+    background: #fff;
+    position: relative;
+}
+
+.st-card-danger::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 100%;
+    background: var(--red-600);
+    border-top-left-radius: var(--radius-lg);
+    border-bottom-left-radius: var(--radius-lg);
+}
+
+.st-danger-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.st-danger-action:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.st-danger-meta h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.st-danger-meta p {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: var(--ink-500);
+}
+
+.btn-danger-outline {
+    background: transparent;
+    border: 1.5px solid var(--red-600);
+    color: var(--red-600);
+    padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-danger-outline:hover {
+    background: var(--red-600);
+    color: #fff;
+}
+
+.btn-danger-solid {
+    background: var(--red-600);
+    border: 1.5px solid var(--red-600);
+    color: #fff;
+    padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-danger-solid:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
+/* THEME TOGGLE */
+.theme-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 0;
+}
+
+.theme-switch-label {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-900);
+}
+
+.switch-toggle {
+    position: relative;
+    display: inline-block;
+    width: 52px;
+    height: 28px;
+}
+
+.switch-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.switch-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #cbd5e1;
+    transition: .3s;
+    border-radius: 34px;
+}
+
+.switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 20px;
+    width: 20px;
+    left: 4px;
+    bottom: 4px;
+    background-color: white;
+    transition: .3s;
+    border-radius: 50%;
+}
+
+input:checked + .switch-slider {
+    background-color: var(--green-600);
+}
+
+input:checked + .switch-slider:before {
+    transform: translateX(24px);
+}
+
+/* TERMS OF SERVICE BOX */
+.st-tos-scroll {
+    max-height: 200px;
+    overflow-y: auto;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink-700);
+}
+
+/* DARK MODE OVERRIDES */
+body.dark-mode {
+    background-color: #0f172a !important;
+    color: #f1f5f9 !important;
+}
+
+body.dark-mode .settings-hero-card,
+body.dark-mode .st-card,
+body.dark-mode .settings-tab-btn {
+    background: #1e293b !important;
+    border-color: #334155 !important;
+    color: #f1f5f9 !important;
+}
+
+body.dark-mode .settings-user-meta h2,
+body.dark-mode .st-card h3,
+body.dark-mode .settings-section-header h2,
+body.dark-mode .st-form-row label,
+body.dark-mode .theme-switch-label,
+body.dark-mode .st-danger-meta h4 {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .settings-user-meta p,
+body.dark-mode .st-card-desc,
+body.dark-mode .settings-section-header p,
+body.dark-mode .st-danger-meta p {
+    color: #94a3b8 !important;
+}
+
+body.dark-mode .st-input,
+body.dark-mode .st-select,
+body.dark-mode .st-textarea,
+body.dark-mode .st-upload-box,
+body.dark-mode .support-channel-card,
+body.dark-mode .st-tos-scroll {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f1f5f9 !important;
+}
+
+body.dark-mode .settings-tab-btn.active {
+    background: var(--green-600) !important;
+    color: #fff !important;
+}
+
+body.dark-mode .settings-tab-btn.tab-danger.active {
+    background: var(--red-600) !important;
+    color: #fff !important;
+}

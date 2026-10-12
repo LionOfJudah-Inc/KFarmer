@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+{% endblock %}
+
+{% block content %}
+<a href="/" class="back-link">← Back to Catalog</a>
+
+<div class="store-header" id="store-data">
+    <p>Loading Store Profile...</p>
+</div>
+
+<h2 class="section-title">Live Inventory</h2>
+<div class="product-list" id="store-products"></div>
+
+<script>
+    const sellerId = {{ seller_id }};
+    const token = localStorage.getItem('kfarmer_access');
+
+    document.addEventListener('DOMContentLoaded', loadStore);
+
+    async function loadStore() {
+        try {
+            const response = await fetch('/api/sellers/' + sellerId);
+            if (!response.ok) { 
+                document.getElementById('store-data').innerHTML = "<h3>Seller not found.</h3>"; 
+                return; 
+            }
+            const data = await response.json();
+            
+            let badge = data.is_verified ? '<span class="store-badge verified" title="Verified Seller">VERIFIED</span>' : '<span class="store-badge unverified">Unverified</span>';
+            let imgSrc = data.profile_picture ? '/static/uploads/' + data.profile_picture : 'https://via.placeholder.com/150?text=No+Photo';
+
+            let myUserId = null;
+            if(token) {
+                try {
+                    let payload = JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                    myUserId = parseInt(payload.sub);
+                } catch(e) {}
+            }
+
+            const isOwner = myUserId && (myUserId === data.user_id);
+            let actionButtons = '';
+            if (isOwner) {
+                actionButtons = `
+                    <a href="/shop-settings" class="btn-store-owner">Edit Storefront Settings</a>
+                    <a href="/dashboard" class="btn-store-owner-sec">Manage Inventory</a>
+                `;
+            } else {
+                actionButtons = `
+                    <button class="btn-store-report" onclick="reportFraud('user', ${data.id})">Report Account</button>
+                    <button class="btn-store-block" onclick="blockUser(${data.user_id})">Block User</button>
+                `;
+            }
+
+            document.getElementById('store-data').innerHTML = `
+                <img src="${imgSrc}" class="store-img" alt="Store Image">
+                <h1 class="store-title">${data.business_name} ${badge}</h1>
+                <p class="store-location">Based in: ${data.region || 'Unknown Location'}</p>
+                <div class="store-actions">
+                    ${actionButtons}
+                </div>
+            `;
+
+            let productHtml = '';
+            if (data.products.length === 0) productHtml = '<p>No products listed yet.</p>';
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const highlightId = parseInt(urlParams.get('highlight'));
+
+            data.products.forEach(p => {
+                let msgBtn = '';
+                if (isOwner) {
+                    msgBtn = `
+                        <div style="display:flex; gap:8px; margin-top:10px;">
+                            <a href="/dashboard" class="btn-store-owner-sec" style="flex:1; justify-content:center; text-decoration:none; padding:8px 12px; font-size:12px;">Edit</a>
+                            <button onclick="deleteProductFromStore(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="btn-store-report" style="flex:1; justify-content:center; padding:8px 12px; font-size:12px;">Delete</button>
+                        </div>
+                    `;
+                } else {
+                    msgBtn = `<button class="btn-message" onclick="startChat(${p.id})">Message Seller</button>`;
+                }
+                
+                const isHighlight = p.id === highlightId;
+                const highlightClass = isHighlight ? ' kf-product-card-highlight' : '';
+                const highlightBadge = isHighlight ? '<span class="highlight-badge">Featured Selection</span><br>' : '';
+                    
+                productHtml += `
+                    <div class="kf-product-card${highlightClass}" id="product-card-${p.id}">
+                        ${highlightBadge}
+                        <h3 class="product-title">${p.name}</h3>
+                        <p class="product-price"><strong>Price:</strong> ${(p.price_pesewas / 100).toFixed(2)} GHS</p>
+                        ${msgBtn}
+                    </div>
+                `;
+            });
+            document.getElementById('store-products').innerHTML = productHtml;
+
+            if (highlightId) {
+                setTimeout(() => {
+                    const el = document.getElementById(`product-card-${highlightId}`);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
+            }
+
+        } catch (err) { console.error(err); }
+    }
+
+    async function deleteProductFromStore(productId, productName) {
+        if(!token) { alert('Login required.'); return; }
+        if(!confirm(`Are you sure you want to remove '${productName}' from the marketplace?\n\nThis will permanently delete your produce listing.`)) {
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/products/${productId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert(data.message || 'Product removed.');
+                loadStore();
+            } else {
+                alert(data.error || 'Failed to remove product.');
+            }
+        } catch(e) {
+            alert('Network error while deleting product.');
+        }
+    }
+
+    async function reportFraud(type, targetId) {
+        if(!token) { alert('Login to report.'); return; }
+        const reason = prompt(`Why are you reporting this ${type}?`);
+        if(!reason) return;
+        
+        await fetch('/api/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ type: type, target_id: targetId, reason: reason })
+        });
+        alert('Account reported securely to the God-Mode Admin.');
+    }
+
+    async function blockUser(userId) {
+        if(!token) { alert('Login to block.'); return; }
+        if (myUserId && myUserId === userId) {
+            alert('You cannot block your own account.');
+            return;
+        }
+        if(!confirm("Are you sure you want to block this user? You will no longer receive their messages.")) return;
+        
+        try {
+            const res = await fetch('/api/block', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ user_id: userId })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert(data.message || 'User successfully blocked.');
+            } else {
+                alert(data.error || 'Failed to block user.');
+            }
+        } catch(e) {
+            alert('Network error while blocking user.');
+        }
+    }
+
+    async function startChat(productId) {
+        if(!token) { alert('You must login to message sellers!'); return; }
+        const response = await fetch('/api/chat/thread', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ product_id: productId })
+        });
+        if(response.ok) {
+            const data = await response.json();
+            window.location.href = `/chat?thread_id=${data.thread_id}`;
+        }
+    }
+</script>
+{% endblock %}

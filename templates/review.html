@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/review.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-review-panel">
+    <a href="/" class="back-link">&larr; Back to Catalog</a>
+    <h2>Leave a Review</h2>
+    <p>Rate your transaction. (You can only review completed orders).</p>
+    
+    <form id="kfarmer-review-form">
+        <div class="kf-form-section">
+            <div class="kf-section-title">
+                <span class="kf-section-num">1</span>
+                Order Details
+            </div>
+            <div class="kf-input-row">
+                <label for="kf_rev_order_id">Order ID Number</label>
+                <input type="number" id="kf_rev_order_id" required>
+            </div>
+        </div>
+
+        <div class="kf-form-section">
+            <div class="kf-section-title">
+                <span class="kf-section-num">2</span>
+                Feedback
+            </div>
+            <div class="kf-input-row">
+                <label for="kf_rev_rating">Rating (1-5 Stars)</label>
+                <select id="kf_rev_rating" required>
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Good</option>
+                    <option value="3">3 - Average</option>
+                    <option value="2">2 - Poor</option>
+                    <option value="1">1 - Terrible</option>
+                </select>
+            </div>
+            
+            <div class="kf-input-row">
+                <label for="kf_rev_comment">Comments (Optional)</label>
+                <textarea id="kf_rev_comment" rows="4"></textarea>
+            </div>
+        </div>
+        
+        <button type="submit" class="kf-btn-review">Submit Review</button>
+        <p id="kf_rev_msg" class="kf-msg"></p>
+    </form>
+</section>
+
+<script src="{{ url_for('static', filename='js/review.js') }}"></script>
+{% endblock %}

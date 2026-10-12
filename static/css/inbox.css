@@ -1,0 +1,88 @@
+/* c:\Users\BLUEWAVE COMP\Desktop\KFarmer\static\css\inbox.css */
+
+.kf-inbox-panel {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.kf-inbox-panel h2 {
+    color: var(--ink-900);
+    margin-bottom: 5px;
+}
+
+.kf-inbox-panel p {
+    color: var(--ink-700);
+}
+
+.kf-error-msg {
+    color: var(--red-600);
+    display: none;
+    margin-top: 10px;
+}
+
+.kf-inbox-card {
+    border: 1px solid var(--line);
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: var(--radius-md);
+    background: white;
+    box-shadow: var(--shadow-soft);
+}
+
+.kf-inbox-card h4 {
+    margin-top: 0;
+    margin-bottom: 5px;
+    color: var(--ink-900);
+}
+
+.kf-inbox-meta {
+    font-size: 14px;
+    color: var(--ink-700);
+    margin-bottom: 10px;
+}
+
+.kf-inbox-date {
+    font-size: 12px;
+    color: var(--ink-500);
+}
+
+.kf-inbox-msg {
+    background: var(--green-50);
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border-left: 4px solid var(--green-500);
+    margin-bottom: 15px;
+    color: var(--ink-900);
+}
+
+.kf-btn-accept {
+    background: var(--green-600);
+    color: white;
+    padding: 8px 12px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.kf-btn-accept:hover {
+    background: var(--green-700);
+}
+
+.kf-status-locked {
+    color: var(--red-600);
+    font-weight: bold;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--green-600);
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}

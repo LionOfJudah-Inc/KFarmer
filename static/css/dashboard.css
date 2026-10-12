@@ -1,0 +1,147 @@
+/* ==========================================================================
+   dashboard.css  -  styles for templates/dashboard.html (Post Ad & Active Inventory)
+   ========================================================================== */
+
+.form-card { max-width: 860px; }
+
+/* Dashboard Tabs */
+.tabs {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    border-bottom: 2px solid var(--line);
+    padding-bottom: 4px;
+}
+.tab {
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-500);
+    padding: 8px 18px;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    transition: all 0.2s ease;
+}
+.tab:hover {
+    color: var(--green-600);
+}
+.tab.active {
+    color: var(--green-700);
+    border-bottom: 3px solid var(--green-600);
+    background: var(--green-50);
+}
+.tab-content {
+    display: none;
+}
+.tab-content.active {
+    display: block;
+    animation: dashFadeIn 0.25s ease-out;
+}
+@keyframes dashFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Numbered Section Cards */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 22px; }
+.form-grid .span-2 { grid-column: 1 / -1; }
+
+.form-section {
+    position: relative;
+    margin-top: 34px;
+    padding: 30px 26px 26px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+.form-section:focus-within {
+    border-color: rgba(22, 163, 74, .55);
+    box-shadow: 0 10px 30px rgba(22, 163, 74, .08);
+}
+
+.section-tag {
+    position: absolute;
+    top: -15px;
+    left: 22px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 10px;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 800;
+}
+.section-num {
+    display: inline-grid;
+    place-items: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--green-700);
+    background: var(--green-100);
+    border: 1px solid #bbf7d0;
+    border-radius: 999px;
+}
+
+.form-actions { margin-top: 28px; }
+
+/* Inventory Grid & Cards */
+.kf-product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px;
+    margin-top: 14px;
+}
+.kf-product-card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    background: #fff;
+    box-shadow: var(--shadow-soft);
+    display: flex;
+    flex-direction: column;
+}
+.kf-product-card h4 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+/* Edit Modal */
+.dashboard-modal-backdrop {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 1000;
+}
+.dashboard-modal {
+    display: none;
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    padding: 24px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-float);
+    z-index: 1001;
+    width: 440px;
+    max-width: 92%;
+    max-height: 90vh;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+}
+.dashboard-modal h3 {
+    margin-top: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+@media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-section { padding: 28px 16px 20px; }
+}

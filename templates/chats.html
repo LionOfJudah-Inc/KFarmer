@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/chats.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Socket.IO library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+
+<div class="chat-container">
+    <!-- SIDEBAR (CONVERSATIONS LIST) -->
+    <div class="chat-sidebar" id="chat-sidebar">
+        <div class="chat-sidebar-header">
+            <h3><svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Conversations</h3>
+            <button class="chat-toggle-sidebar-btn" onclick="toggleChatSidebar()" style="display:none;" id="sidebar-close-btn"><svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Close</button>
+        </div>
+        <div class="chat-thread-list" id="thread-list">
+            <p style="padding: 16px; color: var(--ink-500); font-size: 13px;">Loading conversations...</p>
+        </div>
+    </div>
+
+    <!-- MAIN CHAT WINDOW -->
+    <div class="chat-window">
+        <!-- HEADER -->
+        <div class="chat-header">
+            <div class="chat-header-user">
+                <button type="button" class="chat-toggle-sidebar-btn" id="mobile-threads-btn" onclick="toggleChatSidebar()">
+                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    All Chats
+                </button>
+                <div class="chat-header-avatar" id="chat-header-avatar">
+                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <div>
+                    <div class="chat-header-name" id="chat-header-title">Select or start a chat</div>
+                    <div class="chat-header-status" id="chat-header-status">Online</div>
+                </div>
+            </div>
+            <div id="chat-header-actions"></div>
+        </div>
+
+        <!-- PINNED PRODUCT BANNER (Context for Buyer & Seller) -->
+        <div class="pinned-product-banner" id="pinned-product-banner" style="display: none;">
+            <div class="pinned-product-info">
+                <span class="pinned-product-badge">Product</span>
+                <span class="pinned-product-title" id="pinned-product-name">Fresh Produce</span>
+                <span class="pinned-product-price" id="pinned-product-price">GH₵ 0.00</span>
+            </div>
+            <a href="#" id="pinned-product-link" class="pinned-product-link" target="_blank">View Ad</a>
+        </div>
+
+        <!-- MESSAGES HISTORY -->
+        <div class="chat-messages" id="chat-history">
+            <div style="text-align: center; color: var(--ink-500); padding: 40px 20px; font-size: 13px;">
+                <div style="display: inline-flex; width: 44px; height: 44px; border-radius: 50%; background: var(--green-50); align-items: center; justify-content: center; margin-bottom: 12px; color: var(--green-700);">
+                    <svg class="kf-svg-icon-lg" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                </div>
+                <p style="font-weight: 700; color: var(--ink-800); margin: 0 0 4px;">Welcome to KFarmer Live Negotiation.</p>
+                <p style="font-size: 12px; color: var(--ink-400); margin: 0;">Agree on prices, logistics & delivery terms safely.</p>
+            </div>
+        </div>
+
+        <!-- QUICK REPLY CHIPS -->
+        <div class="chat-quick-chips" id="chat-quick-chips" style="display: none;">
+            <button type="button" class="quick-chip" onclick="sendQuickReply('Is this produce still available?')">Is this still available?</button>
+            <button type="button" class="quick-chip" onclick="sendQuickReply('What is your best / last price?')">What is your last price?</button>
+            <button type="button" class="quick-chip" onclick="sendQuickReply('Can you arrange delivery to my region?')">Can you deliver?</button>
+            <button type="button" class="quick-chip" onclick="sendQuickReply('Where can we meet to inspect?')">Inspection location?</button>
+        </div>
+
+        <!-- INPUT BAR -->
+        <div class="chat-input-area">
+            <input type="text" id="chat-msg-input" placeholder="Type a message to the seller..." disabled autocomplete="off">
+            <button id="chat-send-btn" onclick="sendMessage()" disabled>Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('kfarmer_access');
+    let socket;
+    let currentThreadId = null;
+    let myUserId = null;
+
+    if (!token) {
+        window.location.href = '/login';
+    } else {
+        try {
+            const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(window.atob(base64));
+            myUserId = parseInt(payload.sub);
+        } catch(e) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const threadIdParam = urlParams.get('thread_id');
+        const productIdParam = urlParams.get('product_id');
+
+        await loadThreads();
+
+        // DEEP LINKING: Auto-join thread from URL query param
+        if (threadIdParam) {
+            joinThread(parseInt(threadIdParam));
+        } else if (productIdParam) {
+            // Initiate/fetch thread for product automatically
+            initiateProductChat(parseInt(productIdParam));
+        }
+    });
+
+    // Mobile sidebar toggle
+    function toggleChatSidebar() {
+        const sidebar = document.getElementById('chat-sidebar');
+        const closeBtn = document.getElementById('sidebar-close-btn');
+        if (sidebar) {
+            sidebar.classList.toggle('mobile-open');
+            if (closeBtn) closeBtn.style.display = sidebar.classList.contains('mobile-open') ? 'inline-block' : 'none';
+        }
+    }
+
+    async function initiateProductChat(productId) {
+        try {
+            const res = await fetch('/api/chat/thread', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ product_id: productId })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                joinThread(data.thread_id);
+            }
+        } catch(e) {
+            console.error('Failed to initiate product chat', e);
+        }
+    }
+
+    async function loadThreads() {
+        try {
+            const response = await fetch('/api/chat/threads', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const threads = await response.json();
+            const list = document.getElementById('thread-list');
+            list.innerHTML = '';
+
+            if (!Array.isArray(threads) || threads.length === 0) {
+                list.innerHTML = '<p style="padding: 16px; color: var(--ink-500); font-size: 13px;">No conversations yet. Message sellers from the catalog to start negotiating!</p>';
+                return;
+            }
+
+            threads.forEach(t => {
+                const div = document.createElement('div');
+                div.className = 'thread-box' + (currentThreadId === t.thread_id ? ' active' : '');
+                div.id = `thread-item-${t.thread_id}`;
+                div.innerHTML = `
+                    <span class="thread-product-name">${t.product_name}</span>
+                    <div class="thread-partner-info">
+                        <span>with <strong>${t.partner_name}</strong></span>
+                        <span class="thread-price">${t.product_price_ghs ? 'GH₵ ' + t.product_price_ghs : ''}</span>
+                    </div>
+                `;
+                div.onclick = () => {
+                    joinThread(t.thread_id);
+                    // Close mobile sidebar on select
+                    const sidebar = document.getElementById('chat-sidebar');
+                    if (sidebar) sidebar.classList.remove('mobile-open');
+                };
+                list.appendChild(div);
+            });
+        } catch (e) {
+            document.getElementById('thread-list').innerHTML = '<p style="padding:16px; color:red; font-size:13px;">Error loading conversations.</p>';
+        }
+    }
+
+    async function joinThread(threadId) {
+        if (socket) socket.disconnect();
+        currentThreadId = threadId;
+
+        // Highlight thread in sidebar
+        document.querySelectorAll('.thread-box').forEach(b => b.classList.remove('active'));
+        const activeBox = document.getElementById(`thread-item-${threadId}`);
+        if (activeBox) activeBox.classList.add('active');
+
+        // Unlock UI
+        const input = document.getElementById('chat-msg-input');
+        const sendBtn = document.getElementById('chat-send-btn');
+        const quickChips = document.getElementById('chat-quick-chips');
+        input.disabled = false;
+        sendBtn.disabled = false;
+        quickChips.style.display = 'flex';
+        input.focus();
+
+        const box = document.getElementById('chat-history');
+        box.innerHTML = '<p style="text-align:center; padding: 20px; font-size:13px; color:var(--ink-500);">Loading messages...</p>';
+
+        // Fetch Thread & Product Metadata for Pinned Banner
+        try {
+            const threadRes = await fetch(`/api/chat/thread/${threadId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (threadRes.ok) {
+                const td = await threadRes.json();
+                document.getElementById('chat-header-title').innerText = td.partner_name || 'Market Participant';
+                
+                // Pinned Banner
+                const banner = document.getElementById('pinned-product-banner');
+                banner.style.display = 'flex';
+                document.getElementById('pinned-product-name').innerText = td.product_name;
+                document.getElementById('pinned-product-price').innerText = `GH₵ ${td.product_price_ghs}`;
+                const link = document.getElementById('pinned-product-link');
+                if (td.seller_id) {
+                    link.href = `/store/${td.seller_id}?highlight=${td.product_id}`;
+                } else if (td.product_id) {
+                    link.href = `/product/${td.product_id}`;
+                } else {
+                    link.href = '/';
+                }
+            }
+        } catch(e) {}
+
+        // Fetch Message History
+        try {
+            const response = await fetch(`/api/chat/messages/${threadId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const messages = await response.json();
+            box.innerHTML = '';
+            if (messages.length === 0) {
+                box.innerHTML = `
+                    <div style="text-align: center; color: var(--ink-500); padding: 30px 10px; font-size: 13px;">
+                        <p>This is the start of your conversation.</p>
+                        <p style="font-size: 12px; color: var(--ink-400);">Send a message or pick a suggestion below to start!</p>
+                    </div>
+                `;
+            } else {
+                messages.forEach(m => appendMessage(m.message, parseInt(m.sender_id) === myUserId));
+            }
+        } catch (e) {
+            box.innerHTML = '<p style="text-align:center; color:red; font-size:13px;">Failed to load messages.</p>';
+        }
+
+        // WebSockets Connection
+        socket = io();
+        socket.emit('join', { room: threadId });
+        socket.on('receive_message', function (data) {
+            if (data.thread_id == currentThreadId) {
+                appendMessage(data.message, parseInt(data.sender_id) === myUserId);
+            }
+        });
+        socket.on('error', function (data) {
+            console.error('Socket error:', data);
+        });
+    }
+
+    function sendQuickReply(text) {
+        const input = document.getElementById('chat-msg-input');
+        input.value = text;
+        sendMessage();
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('chat-msg-input');
+        const msgText = input.value.trim();
+        if (!msgText || !currentThreadId) return;
+
+        if (socket && socket.connected) {
+            socket.emit('send_message', {
+                token: token,
+                thread_id: currentThreadId,
+                message: msgText
+            });
+        } else {
+            // Reconnect if needed
+            socket = io();
+            socket.emit('join', { room: currentThreadId });
+            socket.emit('send_message', {
+                token: token,
+                thread_id: currentThreadId,
+                message: msgText
+            });
+        }
+
+        input.value = '';
+        input.focus();
+    }
+
+    function appendMessage(text, isMine) {
+        const historyBox = document.getElementById('chat-history');
+        const div = document.createElement('div');
+        div.className = 'msg-bubble ' + (isMine ? 'msg-mine' : 'msg-theirs');
+        div.innerText = text;
+        historyBox.appendChild(div);
+        historyBox.scrollTop = historyBox.scrollHeight;
+    }
+
+    document.getElementById('chat-msg-input').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') sendMessage();
+    });
+</script>
+{% endblock %}

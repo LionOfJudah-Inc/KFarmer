@@ -1,0 +1,418 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="tabs">
+    <div class="tab active" onclick="switchTab('post-tab', this)">Post a New Product</div>
+    <div class="tab" onclick="switchTab('active-tab', this); fetchMyProducts();">My Active Products</div>
+</div>
+
+<div id="post-tab" class="tab-content active">
+    <section class="kf-dashboard form-card">
+        <p class="eyebrow">Seller Tools</p>
+        <h2 class="page-title">Post a New Product</h2>
+        <p class="page-sub">Complete the form below to publish your product to the KFarmer market.</p>
+
+        <!-- PENDING APPROVAL NOTICE -->
+        <div id="kf-pending-approval-banner" style="display:none; background:#fef3c7; border:1px solid #fde68a; color:#92400e; padding:16px 20px; border-radius:8px; margin-bottom:24px;">
+            <div style="font-weight:700; font-size:15px; margin-bottom:4px;">Seller Upgrade Pending Review</div>
+            <p style="margin:0; font-size:13.5px; line-height:1.5;">Your seller upgrade request is currently under review by Administration. You will be able to publish products to the marketplace once an Administrator approves your account.</p>
+        </div>
+
+        <!-- 01 PRODUCT DETAILS -->
+        <div class="form-section">
+            <div class="section-tag"><span class="section-num">01</span>Product Details</div>
+            <div class="form-grid">
+                <div class="field span-2">
+                    <label for="prod-name">Product Name <span class="req">*</span></label>
+                    <input type="text" id="prod-name" placeholder="e.g. Fresh Pona Yams" required>
+                </div>
+
+                <div class="field span-2">
+                    <label for="prod-cat">Category <span class="req">*</span></label>
+                    <select id="prod-cat" required>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field span-2">
+                    <label for="prod-desc">Description</label>
+                    <textarea id="prod-desc" placeholder="Describe quality, origin, quantity available..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- 02 PRICING & LOGISTICS -->
+        <div class="form-section">
+            <div class="section-tag"><span class="section-num">02</span>Pricing &amp; Logistics</div>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="prod-price">Selling Price (GH₵) <span class="req">*</span></label>
+                    <input type="number" id="prod-price" placeholder="e.g. 50.00" step="0.50" min="0.5" required>
+                    <p class="hint">Enter amount in Ghana Cedis (e.g. 50.00)</p>
+                </div>
+
+                <div class="field">
+                    <label for="prod-weight">Weight (in kg) <span class="optional">- Optional</span></label>
+                    <input type="number" id="prod-weight" placeholder="e.g. 25" step="0.1" min="0">
+                    <p class="hint">Weight in kilograms (e.g. 25 kg bag)</p>
+                </div>
+
+                <div class="field">
+                    <label for="prod-discount-price">Flash Deal Price (GH₵) <span class="optional">- Optional</span></label>
+                    <input type="number" id="prod-discount-price" placeholder="e.g. 38.00" step="0.50" min="0.5">
+                    <p class="hint">Discounted special offer price</p>
+                </div>
+
+                <div class="field">
+                    <label for="prod-discount-duration">Flash Deal Duration</label>
+                    <select id="prod-discount-duration">
+                        <option value="">No Flash Deal (Regular Price)</option>
+                        <option value="2h">2 Hours (Flash Special)</option>
+                        <option value="6h">6 Hours</option>
+                        <option value="12h">12 Hours (Half Day)</option>
+                        <option value="24h">24 Hours (1 Day Deal)</option>
+                        <option value="48h">48 Hours (2 Day Deal)</option>
+                        <option value="1w">1 Week (7 Days)</option>
+                        <option value="1m">1 Month (30 Days)</option>
+                    </select>
+                    <p class="hint">Enables live countdown timer</p>
+                </div>
+
+                <div class="field span-2">
+                    <label for="prod-logistics">Logistics Handled By <span class="req">*</span></label>
+                    <select id="prod-logistics" required>
+                        <option value="seller_delivery">Seller (I will deliver it)</option>
+                        <option value="pickup">Buyer (They must pick it up)</option>
+                        <option value="negotiate">Negotiate (We will decide)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button onclick="postProduct()" class="btn-primary btn-block btn-lg">Publish to Market</button>
+            <p id="post-status" class="form-status"></p>
+        </div>
+    </section>
+</div>
+
+<div id="active-tab" class="tab-content">
+    <section class="kf-dashboard form-card">
+        <p class="eyebrow">Inventory</p>
+        <h2 class="page-title">My Active Products</h2>
+        <div id="my-products-list" class="kf-product-grid">
+            <p>Loading...</p>
+        </div>
+    </section>
+</div>
+
+<!-- EDIT MODAL -->
+<div id="edit-modal" class="kf-modal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#fff; padding:2rem; border-radius:8px; box-shadow:0 0 10px rgba(0,0,0,0.5); z-index:1000; width: 400px; max-width: 90%; max-height: 90vh; overflow-y: auto;">
+    <h3>Edit Product & Flash Deal</h3>
+    <input type="hidden" id="edit-id">
+    <div class="field" style="margin-bottom:1rem;">
+        <label>Name</label>
+        <input type="text" id="edit-name" style="width:100%; padding:0.5rem;">
+    </div>
+    <div class="field" style="margin-bottom:1rem;">
+        <label>Description</label>
+        <textarea id="edit-desc" style="width:100%; padding:0.5rem;"></textarea>
+    </div>
+    <div class="field" style="margin-bottom:1rem;">
+        <label>Selling Price (GH₵) *</label>
+        <input type="number" id="edit-price" step="0.50" min="0.5" placeholder="e.g. 50.00" style="width:100%; padding:0.5rem;">
+    </div>
+    <div class="field" style="margin-bottom:1rem;">
+        <label>Flash Deal Discount Price (GH₵)</label>
+        <input type="number" id="edit-discount-price" placeholder="Optional discount price (e.g. 38.50)" step="0.50" min="0.5" style="width:100%; padding:0.5rem; border:1px solid #ccc; border-radius:4px;">
+    </div>
+    <div class="field" style="margin-bottom:1rem;">
+        <label>Flash Deal Duration</label>
+        <select id="edit-discount-duration" style="width:100%; padding:0.5rem; border:1px solid #ccc; border-radius:4px;">
+            <option value="">No Flash Deal (Regular Price)</option>
+            <option value="2h">2 Hours (Flash Special)</option>
+            <option value="6h">6 Hours</option>
+            <option value="12h">12 Hours (Half Day)</option>
+            <option value="24h">24 Hours (1 Day Deal)</option>
+            <option value="48h">48 Hours (2 Day Deal)</option>
+            <option value="1w">1 Week (7 Days)</option>
+            <option value="1m">1 Month (30 Days)</option>
+        </select>
+        <p style="font-size:12px; color:#666; margin-top:4px;">Creates an active countdown timer on your marketplace listing.</p>
+    </div>
+    <div class="form-actions" style="margin-top: 1.5rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <button onclick="submitEdit()" class="btn-primary" style="flex:1;">Save Changes</button>
+        <button onclick="deleteProductFromModal()" class="btn-danger" style="border:1px solid #fecaca; background:#fee2e2; color:#dc2626; padding:8px 14px; border-radius:4px; font-weight:700; cursor:pointer;">Delete Product</button>
+        <button onclick="closeEditModal()" class="btn-secondary">Cancel</button>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', checkSellerApproval);
+
+    let isSellerApproved = false;
+
+    async function checkSellerApproval() {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!token) return;
+        try {
+            const res = await fetch('/api/me', { headers: { 'Authorization': `Bearer ${token}` } });
+            if (res.ok) {
+                const me = await res.json();
+                if (me.is_seller) {
+                    isSellerApproved = !!me.is_approved;
+                    if (!isSellerApproved) {
+                        const banner = document.getElementById('kf-pending-approval-banner');
+                        if (banner) banner.style.display = 'block';
+                        const postBtn = document.querySelector('#post-tab button.btn-primary');
+                        if (postBtn) {
+                            postBtn.disabled = true;
+                            postBtn.style.opacity = '0.6';
+                            postBtn.style.cursor = 'not-allowed';
+                            postBtn.innerText = 'Posting Disabled (Pending Admin Approval)';
+                        }
+                    }
+                }
+            }
+        } catch(e) {}
+    }
+
+    function switchTab(tabId, el) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        el.classList.add('active');
+    }
+
+    function setPostStatus(text, kind) {
+        const el = document.getElementById('post-status');
+        el.innerText = text;
+        el.classList.remove('is-success', 'is-error');
+        if (kind) el.classList.add(kind);
+    }
+
+    function getUserId() {
+        const token = localStorage.getItem('kfarmer_access');
+        if(!token) return null;
+        try {
+            let payload = JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            return parseInt(payload.sub);
+        } catch(e) { return null; }
+    }
+
+    async function postProduct() {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!token) {
+            alert('You must be logged in as a Seller to post.');
+            return;
+        }
+
+        if (!isSellerApproved) {
+            alert('Your seller account is pending Admin approval. You cannot list products until approved.');
+            return;
+        }
+
+        const priceVal = document.getElementById('prod-price').value;
+        if (!priceVal) {
+            alert('Price is mandatory!');
+            return;
+        }
+
+        const dpVal = document.getElementById('prod-discount-price').value;
+        const durVal = document.getElementById('prod-discount-duration').value;
+
+        const payload = {
+            name: document.getElementById('prod-name').value.trim(),
+            description: document.getElementById('prod-desc').value.trim(),
+            category_id: parseInt(document.getElementById('prod-cat').value),
+            price_ghs: parseFloat(priceVal),
+            weight_kg: document.getElementById('prod-weight').value ? parseFloat(document.getElementById('prod-weight').value) : null,
+            logistics_type: document.getElementById('prod-logistics').value
+        };
+
+        if (dpVal && durVal) {
+            if (parseFloat(dpVal) >= parseFloat(priceVal)) {
+                alert('Flash Deal discount price must be lower than the regular price!');
+                return;
+            }
+            payload.discount_price_ghs = parseFloat(dpVal);
+            payload.discount_duration = durVal;
+        }
+
+        try {
+            const response = await fetch('/api/products', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                setPostStatus('Product Published Successfully!', 'is-success');
+                setTimeout(() => window.location.href = '/', 1800);
+            } else {
+                setPostStatus(data.error || 'Failed to publish product.', 'is-error');
+            }
+        } catch (err) {
+            setPostStatus('Network Error: Server unreachable.', 'is-error');
+        }
+    }
+
+    async function fetchMyProducts() {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!token) return;
+        try {
+            const response = await fetch('/api/my-products', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await response.json();
+            const products = data.products || [];
+            
+            const grid = document.getElementById('my-products-list');
+            grid.innerHTML = '';
+            if (products.length === 0) {
+                grid.innerHTML = '<p>No active products listed yet. Use "Post a New Product" above to publish your first crop!</p>';
+                return;
+            }
+            
+            products.forEach(p => {
+                const el = document.createElement('div');
+                el.className = 'kf-product-card';
+                
+                const safeName = (p.name || '').replace(/'/g, "&#39;");
+                const safeDesc = (p.description || '').replace(/'/g, "&#39;").replace(/\\n/g, " ");
+                const exp = p.discount_expires_at || '';
+                
+                el.innerHTML = `
+                    <h4>${p.name}</h4>
+                    <p>Price: ${(p.price_pesewas / 100).toFixed(2)} GHS</p>
+                    ${p.discount_price_pesewas ? `<p style="color:#d9534f; font-weight:bold;">Flash Deal: ${(p.discount_price_pesewas / 100).toFixed(2)} GHS</p>` : ''}
+                    <div style="display:flex; gap:8px; margin-top:0.75rem;">
+                        <button onclick="openEditModal(${p.id}, '${safeName}', '${safeDesc}', ${p.price_pesewas}, ${p.discount_price_pesewas || "''"}, '${exp}')" class="btn-primary btn-sm" style="flex:1;">Edit / Deal</button>
+                        <button onclick="deleteProduct(${p.id}, '${safeName}')" class="btn-danger btn-sm" style="border: 1px solid #fecaca; background: #fef2f2; color: #dc2626; border-radius: 4px; font-weight: 700; cursor: pointer; padding: 6px 12px;">Delete</button>
+                    </div>
+                `;
+                grid.appendChild(el);
+            });
+        } catch(e) {
+            console.error(e);
+            document.getElementById('my-products-list').innerHTML = '<p>Failed to load products.</p>';
+        }
+    }
+
+    function openEditModal(id, name, desc, pricePesewas, discountPesewas, expires) {
+        document.getElementById('edit-id').value = id;
+        document.getElementById('edit-name').value = name;
+        document.getElementById('edit-desc').value = desc;
+        document.getElementById('edit-price').value = (pricePesewas / 100).toFixed(2);
+        document.getElementById('edit-discount-price').value = discountPesewas ? (discountPesewas / 100).toFixed(2) : '';
+        
+        const durSelect = document.getElementById('edit-discount-duration');
+        if (discountPesewas && expires) {
+            durSelect.value = '24h'; // default duration preset for active deal
+        } else {
+            durSelect.value = '';
+        }
+        document.getElementById('edit-modal').style.display = 'block';
+    }
+
+    function closeEditModal() {
+        document.getElementById('edit-modal').style.display = 'none';
+    }
+
+    async function submitEdit() {
+        const token = localStorage.getItem('kfarmer_access');
+        const id = document.getElementById('edit-id').value;
+        const priceVal = parseFloat(document.getElementById('edit-price').value);
+        if (!priceVal) {
+            alert('Price is required.');
+            return;
+        }
+
+        const payload = {
+            name: document.getElementById('edit-name').value.trim(),
+            description: document.getElementById('edit-desc').value.trim(),
+            price_ghs: priceVal,
+        };
+        
+        const dp = document.getElementById('edit-discount-price').value;
+        const dur = document.getElementById('edit-discount-duration').value;
+        
+        if (dp && dur) {
+            if (parseFloat(dp) >= priceVal) {
+                alert('Flash Deal discount price must be lower than regular selling price!');
+                return;
+            }
+            payload.discount_price_ghs = parseFloat(dp);
+            payload.discount_duration = dur;
+        } else if (dp && !dur) {
+            alert('Please select a Flash Deal duration (e.g. 24 Hours) to activate countdown!');
+            return;
+        } else {
+            payload.discount_price_ghs = null;
+            payload.discount_duration = null;
+        }
+
+        try {
+            const response = await fetch(`/api/products/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+            if (response.ok) {
+                closeEditModal();
+                fetchMyProducts();
+                alert('Product & Flash Deal successfully updated!');
+            } else {
+                const data = await response.json();
+                alert('Update failed: ' + (data.error || 'Unknown error'));
+            }
+        } catch(e) {
+            alert('Update failed.');
+        }
+    }
+
+    async function deleteProduct(id, name) {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!confirm(`Are you sure you want to delete '${name}' from the marketplace?\n\nThis will permanently remove the produce listing.`)) {
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/products/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                alert(data.message || 'Product deleted.');
+                fetchMyProducts();
+            } else {
+                alert(data.error || 'Failed to delete product.');
+            }
+        } catch(e) {
+            alert('Network error while deleting product.');
+        }
+    }
+
+    async function deleteProductFromModal() {
+        const id = document.getElementById('edit-id').value;
+        const name = document.getElementById('edit-name').value;
+        if (!id) return;
+        closeEditModal();
+        await deleteProduct(id, name);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,456 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-catalog-header">
+    <p class="eyebrow">Marketplace</p>
+    <h2>KFarmer Live Catalog</h2>
+    <p>Browse fresh agricultural products directly from approved farms and warehouses.</p>
+</section>
+
+<div class="category-bar" id="category-bar" style="display:none;">
+    <button class="category-btn active" id="btn-cat-all" onclick="setCategory('', this)">All Categories</button>
+    <button class="category-btn deals-btn" id="btn-cat-deals" onclick="showDealsOnly(this)">Flash Deals</button>
+    <button class="category-btn" onclick="setCategory(1, this)">Tubers</button>
+    <button class="category-btn" onclick="setCategory(2, this)">Grains</button>
+    <button class="category-btn" onclick="setCategory(3, this)">Vegetables</button>
+    <button class="category-btn" onclick="setCategory(4, this)">Fruits</button>
+    <button class="category-btn" onclick="setCategory(5, this)">Livestock</button>
+    <button class="category-btn" onclick="setCategory(6, this)">Poultry</button>
+    <button class="category-btn" onclick="setCategory(7, this)">Fertilizers</button>
+</div>
+
+<!-- FLASH DEALS HERO BANNER -->
+<div id="home-deals-banner" class="home-deals-banner" onclick="showDealsOnly()">
+    <div class="deals-banner-content">
+        <span class="deals-banner-badge">LIMITED TIME</span>
+        <h3 class="deals-banner-title">Daily Flash Deals & Special Discounts</h3>
+        <p class="deals-banner-subtitle">Save up to 30% on fresh farm produce directly from verified farmers & warehouses</p>
+    </div>
+    <span class="deals-banner-cta">Explore Deals →</span>
+</div>
+
+<div id="home-categories">
+    <div class="home-categories-grid">
+        <div class="home-category-card deals-card" onclick="showDealsOnly()"><h3>Flash Deals</h3></div>
+        <div class="home-category-card" onclick="setCategory(1, null)"><h3>Tubers</h3></div>
+        <div class="home-category-card" onclick="setCategory(2, null)"><h3>Grains</h3></div>
+        <div class="home-category-card" onclick="setCategory(3, null)"><h3>Vegetables</h3></div>
+        <div class="home-category-card" onclick="setCategory(4, null)"><h3>Fruits</h3></div>
+        <div class="home-category-card" onclick="setCategory(5, null)"><h3>Livestock</h3></div>
+        <div class="home-category-card" onclick="setCategory(6, null)"><h3>Poultry</h3></div>
+        <div class="home-category-card" onclick="setCategory(7, null)"><h3>Fertilizers</h3></div>
+    </div>
+</div>
+
+<div class="catalog-sections" id="catalog-sections" style="display:none;">
+    <!-- Flash Deals -->
+    <div class="catalog-section" id="section-flash-deals" style="display: none;">
+        <h2>Flash Deals</h2>
+        <div class="kf-product-grid" id="grid-flash-deals"></div>
+    </div>
+
+    <!-- Top Rated -->
+    <div class="catalog-section" id="section-top-rated" style="display: none;">
+        <h2>Top Rated Produce</h2>
+        <div class="kf-product-grid" id="grid-top-rated"></div>
+    </div>
+
+    <!-- All Products -->
+    <div class="catalog-section" id="section-all-products">
+        <h2>All Products</h2>
+        <div class="kf-product-grid" id="grid-all-products">
+            <p>Loading market data...</p>
+        </div>
+    </div>
+</div>
+
+<!-- THE HIDDEN CHAT MODAL -->
+<div id="kf-chat-modal" class="kf-modal">
+    <h3>Contact Seller</h3>
+    <textarea id="kf-chat-message" rows="5" placeholder="I want to negotiate for this product..."></textarea>
+    <div class="kf-modal-actions">
+        <button onclick="submitInquiry()" class="btn-primary">Send Message</button>
+        <button onclick="closeChatModal()" class="btn-danger">Cancel</button>
+    </div>
+    <p id="kf-chat-status" class="kf-modal-status"></p>
+</div>
+
+<!-- THE HIDDEN REPORT MODAL -->
+<div id="kf-report-modal" class="kf-modal kf-modal-danger">
+    <h3>Report Suspicious Product</h3>
+    <p>Why are you flagging this item?</p>
+    <textarea id="kf-report-reason" rows="4" placeholder="e.g., Fake product, scam, unrealistic price..."></textarea>
+    <div class="kf-modal-actions">
+        <button onclick="submitReport()" class="btn-danger">Submit Flag</button>
+        <button onclick="closeReportModal()" class="btn-secondary">Cancel</button>
+    </div>
+    <p id="kf-report-status" class="kf-modal-status"></p>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('deals') === 'true') {
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+            showDealsOnly();
+            return;
+        }
+        if(params.get('q')) document.getElementById('kf_global_search').value = params.get('q');
+        if(params.get('region') && document.getElementById('kf-region-filter')) document.getElementById('kf-region-filter').value = params.get('region');
+        if(params.has('q') || params.has('region')) fetchProducts();
+    });
+
+    function getUserId() {
+        const token = localStorage.getItem('kfarmer_access');
+        if(!token) return null;
+        try {
+            let payload = JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            return parseInt(payload.sub);
+        } catch(e) { return null; }
+    }
+
+    async function toggleSave(productId, btn) {
+        const token = localStorage.getItem('kfarmer_access');
+        if(!token) { window.location.href = '/login'; return; }
+        try {
+            const response = await fetch('/api/saved_items', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ product_id: productId })
+            });
+            const data = await response.json();
+            if(response.ok) {
+                const isSaved = data.is_saved;
+                btn.innerText = isSaved ? 'Saved' : 'Save';
+                // UPDATE HEART BADGE IMMEDIATELY
+                const badge = document.getElementById('kf-saved-count');
+                if (badge && data.count !== undefined) {
+                    badge.innerText = data.count;
+                }
+            } else {
+                alert(data.error || 'Failed to save item');
+            }
+        } catch(err) { console.error(err); }
+    }
+
+    function shareProduct(productId) {
+        const url = window.location.origin + '/product/' + productId;
+        if (navigator.share) {
+            navigator.share({
+                title: 'KFarmer Product',
+                text: 'Check out this fresh agricultural product on KFarmer!',
+                url: url
+            }).catch((err) => console.error('Share failed:', err));
+        } else {
+            navigator.clipboard.writeText(url).then(() => {
+                alert('Product link copied to clipboard!');
+            });
+        }
+    }
+
+    async function startChat(productId) {
+        const token = localStorage.getItem('kfarmer_access');
+        if(!token) { alert('You must login to message sellers!'); return; }
+        try {
+            const response = await fetch('/api/chat/thread', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ product_id: productId })
+            });
+            if(response.ok) { 
+                const data = await response.json();
+                window.location.href = `/chat?thread_id=${data.thread_id}`; 
+            }
+            else { alert((await response.json()).error); }
+        } catch(err) { alert('Network error starting chat.'); }
+    }
+
+    async function reportFraud(type, targetId) {
+        const token = localStorage.getItem('kfarmer_access');
+        if(!token) { alert('Login to report.'); return; }
+        const reason = prompt(`Why are you reporting this ${type}?`);
+        if(!reason) return;
+        await fetch('/api/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ type: type, target_id: targetId, reason: reason })
+        });
+        alert('Report submitted securely to Administration.');
+    }
+
+    function renderCard(product, myUserId) {
+        const card = document.createElement('div');
+        card.className = 'kf-product-card';
+        
+        let badge = '';
+        if (product.is_verified) {
+            badge = product.seller_type === 'warehouse' 
+                ? '<span title="Verified Warehouse" class="badge-warehouse">Verified Warehouse</span>' 
+                : '<span title="Verified Shop/Farmer" class="badge-farmer">Verified Seller</span>';
+        }
+        
+        let messageBtn = '';
+        if (myUserId !== product.seller_user_id) {
+            messageBtn = `<button onclick="startChat(${product.id})" class="btn-primary">Message</button>`;
+        } else {
+            messageBtn = `<button disabled class="btn-secondary btn-own">Your Product</button>`;
+        }
+        
+        const now = Date.now();
+        let priceHtml = `<p class="price">${(product.price_pesewas / 100).toFixed(2)} GHS</p>`;
+        let timerHtml = '';
+        
+        let hasDiscount = (product.discount_price_pesewas && product.discount_price_pesewas < product.price_pesewas);
+        let isFlashDeal = false;
+
+        if (hasDiscount) {
+            if (product.discount_expires_at) {
+                let expStr = product.discount_expires_at;
+                if (!expStr.endsWith('Z') && !expStr.includes('+')) expStr += 'Z';
+                const expTime = new Date(expStr).getTime();
+                if (isNaN(expTime) || expTime > now) {
+                    isFlashDeal = true;
+                }
+            } else {
+                isFlashDeal = true;
+            }
+        }
+        
+        if (isFlashDeal) {
+            const original = (product.price_pesewas / 100).toFixed(2);
+            const discounted = (product.discount_price_pesewas / 100).toFixed(2);
+            priceHtml = `<p class="price"><span class="strikethrough">${original} GHS</span> <span class="discount-price">${discounted} GHS</span></p>`;
+            
+            if (product.discount_expires_at) {
+                let expStr = product.discount_expires_at;
+                if (!expStr.endsWith('Z') && !expStr.includes('+')) expStr += 'Z';
+                const target = new Date(expStr).getTime();
+                const timerId = `timer-${product.id}`;
+                
+                const diff = target - Date.now();
+                if (diff > 0) {
+                    const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                    const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                    const s = Math.floor((diff % (1000 * 60)) / 1000);
+                    const initText = d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${s}s`;
+                    timerHtml = `<p class="timer" id="${timerId}">Ends in ${initText}</p>`;
+                } else {
+                    timerHtml = `<p class="timer" id="${timerId}">Deal Ended</p>`;
+                }
+                
+                setTimeout(() => {
+                    const timerEl = document.getElementById(timerId);
+                    if (!timerEl) return;
+                    const updateCountdown = () => {
+                        const curDiff = target - Date.now();
+                        if (curDiff <= 0) {
+                            timerEl.innerText = 'Deal Ended';
+                            return;
+                        }
+                        const cd = Math.floor(curDiff / (1000 * 60 * 60 * 24));
+                        const ch = Math.floor((curDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                        const cm = Math.floor((curDiff % (1000 * 60 * 60)) / (1000 * 60));
+                        const cs = Math.floor((curDiff % (1000 * 60)) / 1000);
+                        timerEl.innerText = cd > 0 ? `Ends in ${cd}d ${ch}h ${cm}m` : `Ends in ${ch}h ${cm}m ${cs}s`;
+                    };
+                    setInterval(updateCountdown, 1000);
+                }, 50);
+            }
+        }
+
+        const ratingNum = product.rating ? Number(product.rating).toFixed(1) : null;
+        const ratingStr = ratingNum ? `${ratingNum} / 5.0` : 'New Listing';
+
+        card.innerHTML = `
+            <h3>${product.name}</h3>
+            <p><strong>Seller:</strong> <a href="/store/${product.seller_id}" class="seller-link">${product.seller || 'Unknown'}</a> ${badge}</p>
+            <p><strong>Rating:</strong> ${ratingStr}</p>
+            <p><strong>Category:</strong> ${product.category}</p>
+            <p><strong>Region:</strong> ${product.region || 'Any'}</p>
+            ${priceHtml}
+            ${timerHtml}
+            <p><strong>Weight:</strong> ${product.weight_grams ? product.weight_grams + ' g' : 'N/A'}</p>
+            <p><strong>Logistics:</strong> <span class="badge">${(product.logistics || product.logistics_type || '').toUpperCase()}</span></p>
+            <p class="description-box">${product.description}</p>
+            <div class="kf-actions">
+                ${messageBtn}
+                <button onclick="toggleSave(${product.id}, this)" class="btn-secondary">Save</button>
+                <button onclick="shareProduct(${product.id})" class="btn-secondary">Share</button>
+            </div>
+            <button onclick="reportFraud('product', ${product.id})" class="btn-danger btn-block btn-sm" style="margin-top:0.5rem;">Report Product</button>
+        `;
+        return card;
+    }
+
+    let currentCategoryId = '';
+    let dealsOnly = false;
+
+    function showDealsOnly(btn) {
+        const token = localStorage.getItem('kfarmer_access');
+        if (!token) {
+            window.location.href = '/login';
+            return;
+        }
+
+        dealsOnly = true;
+        currentCategoryId = '';
+        document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+        const dealBtn = document.getElementById('btn-cat-deals');
+        if (btn) btn.classList.add('active');
+        else if (dealBtn) dealBtn.classList.add('active');
+
+        document.getElementById('home-categories').style.display = 'none';
+        const dealsBanner = document.getElementById('home-deals-banner');
+        if (dealsBanner) dealsBanner.style.display = 'none';
+        document.getElementById('catalog-sections').style.display = 'block';
+        document.getElementById('category-bar').style.display = 'flex';
+        fetchProducts();
+    }
+
+    function setCategory(id, btn) {
+        dealsOnly = false;
+        currentCategoryId = id;
+        document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        else {
+            // Find corresponding button to make active
+            const btns = document.querySelectorAll('.category-btn');
+            for(let b of btns) {
+                if(b.getAttribute('onclick') && b.getAttribute('onclick').includes(`setCategory(${id}`)) b.classList.add('active');
+            }
+        }
+        
+        const dealsBanner = document.getElementById('home-deals-banner');
+        if (id) {
+            document.getElementById('home-categories').style.display = 'none';
+            if (dealsBanner) dealsBanner.style.display = 'none';
+            document.getElementById('catalog-sections').style.display = 'block';
+            document.getElementById('category-bar').style.display = 'flex';
+        } else {
+            document.getElementById('home-categories').style.display = 'block';
+            if (dealsBanner) dealsBanner.style.display = 'flex';
+            document.getElementById('catalog-sections').style.display = 'none';
+            document.getElementById('category-bar').style.display = 'none';
+        }
+        
+        fetchProducts();
+    }
+
+    async function fetchProducts() {
+        try {
+            const searchInput = document.getElementById('kf_global_search');
+            const regionSelect = document.getElementById('kf-region-filter');
+            
+            let queryParams = [];
+            if (searchInput && searchInput.value) queryParams.push(`q=${encodeURIComponent(searchInput.value)}`);
+            if (regionSelect && regionSelect.value) queryParams.push(`region=${encodeURIComponent(regionSelect.value)}`);
+            if (currentCategoryId) queryParams.push(`category_id=${encodeURIComponent(currentCategoryId)}`);
+            
+            // If searching by text or region, switch from grid to catalog view
+            if ((searchInput && searchInput.value) || (regionSelect && regionSelect.value)) {
+                dealsOnly = false;
+                document.getElementById('home-categories').style.display = 'none';
+                const dealsBanner = document.getElementById('home-deals-banner');
+                if (dealsBanner) dealsBanner.style.display = 'none';
+                document.getElementById('catalog-sections').style.display = 'block';
+                document.getElementById('category-bar').style.display = 'flex';
+            }
+            
+            let url = '/api/products';
+            if (queryParams.length > 0) url += '?' + queryParams.join('&');
+            
+            const response = await fetch(url);
+            let data = await response.json();
+            let products = data.products || data; // handle both shapes
+
+            const gridAll = document.getElementById('grid-all-products');
+            const gridFlash = document.getElementById('grid-flash-deals');
+            const gridTop = document.getElementById('grid-top-rated');
+            const sectionFlash = document.getElementById('section-flash-deals');
+            const sectionTop = document.getElementById('section-top-rated');
+            const sectionAll = document.getElementById('section-all-products');
+            
+            gridAll.innerHTML = '';
+            gridFlash.innerHTML = '';
+            gridTop.innerHTML = '';
+            
+            if (!Array.isArray(products) || products.length === 0) {
+                gridAll.innerHTML = '<p>No products available.</p>';
+                sectionFlash.style.display = 'none';
+                sectionTop.style.display = 'none';
+                return;
+            }
+            
+            const myUserId = getUserId();
+            const now = new Date();
+            
+            let hasFlash = false;
+            let hasTop = false;
+
+            products.forEach(product => {
+                let hasDiscount = (product.discount_price_pesewas && product.discount_price_pesewas < product.price_pesewas);
+                let isFlashDeal = false;
+                if (hasDiscount) {
+                    if (product.discount_expires_at) {
+                        let expStr = product.discount_expires_at;
+                        if (!expStr.endsWith('Z') && !expStr.includes('+')) expStr += 'Z';
+                        const expTime = new Date(expStr).getTime();
+                        if (isNaN(expTime) || expTime > Date.now()) {
+                            isFlashDeal = true;
+                        }
+                    } else {
+                        isFlashDeal = true;
+                    }
+                }
+                const isTopRated = product.rating && product.rating >= 4.5;
+                
+                if (isFlashDeal) {
+                    gridFlash.appendChild(renderCard(product, myUserId));
+                    hasFlash = true;
+                } else if (isTopRated) {
+                    gridTop.appendChild(renderCard(product, myUserId));
+                    hasTop = true;
+                } else {
+                    gridAll.appendChild(renderCard(product, myUserId));
+                }
+            });
+
+            if (dealsOnly) {
+                sectionFlash.style.display = 'block';
+                sectionTop.style.display = 'none';
+                sectionAll.style.display = 'none';
+                if (!hasFlash) {
+                    gridFlash.innerHTML = `
+                        <div class="deals-empty-box">
+                            <h3>No Active Flash Deals</h3>
+                            <p>There are currently no active limited-time discount specials.</p>
+                            <button class="btn-primary" onclick="setCategory('', document.getElementById('btn-cat-all'))" style="margin-top:1rem; padding: 0.6rem 1.2rem; border-radius: 8px;">Browse All Produce</button>
+                        </div>
+                    `;
+                }
+            } else {
+                sectionFlash.style.display = hasFlash ? 'block' : 'none';
+                sectionTop.style.display = hasTop ? 'block' : 'none';
+                sectionAll.style.display = 'block';
+                
+                if (gridAll.children.length === 0) {
+                    gridAll.innerHTML = '<p>No other products.</p>';
+                }
+            }
+
+        } catch (error) {
+            console.error("Failed to fetch products", error);
+            document.getElementById('grid-all-products').innerText = error.stack || error.toString();
+        }
+    }
+</script>
+{% endblock %}
