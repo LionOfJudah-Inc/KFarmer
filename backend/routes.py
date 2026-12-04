@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, render_template, redirect, current_app
+from flask import Blueprint, request, jsonify, render_template, redirect, current_app, Response, send_file
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import (
     db,
@@ -9,6 +9,7 @@ from models import (
     TokenBlocklist,
     PasswordResetOTP,
     EmailVerificationOTP,
+    UploadedDocument,
     Product,
     Category,
     LogisticsType,
@@ -73,6 +74,22 @@ REPORT_CATEGORIES = {
 
 def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def _store_uploaded_document(filename, raw_bytes, content_type):
+    """Persist uploaded binary files in the database so ephemeral hosting never loses docs."""
+    doc = UploadedDocument.query.filter_by(filename=filename).first()
+    if doc:
+        doc.data = raw_bytes
+        doc.content_type = content_type
+    else:
+        db.session.add(
+            UploadedDocument(
+                filename=filename,
+                content_type=content_type,
+                data=raw_bytes,
+            )
+        )
 
 
 def _issue_user_otp(otp_model, user, subject, heading, body_intro, expiry_minutes=15):
@@ -547,13 +564,25 @@ def upload_picture(current_user):
 @main_bp.route("/api/upload-certificate", methods=["POST"])
 @token_required
 def upload_certificate(current_user):
-    if not current_user.seller_profile: return jsonify({"error": "Only sellers can upload certificates."}), 403
-    if "file" not in request.files: return jsonify({"error": "No file part"}), 400
+    if not current_user.seller_profile:
+        return jsonify({"error": "Only sellers can upload certificates."}), 403
+    if "file" not in request.files:
+        return jsonify({"error": "No file part"}), 400
     file = request.files["file"]
-    if file.filename == "": return jsonify({"error": "No selected file"}), 400
+    if file.filename == "":
+        return jsonify({"error": "No selected file"}), 400
     if file and allowed_file(file.filename):
+        raw_bytes = file.read()
+        if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+            return jsonify({"error": "Certificate must be non-empty and under 5 MB."}), 400
         filename = secure_filename(f"cert_{current_user.seller_profile.id}_{file.filename}")
-        file.save(os.path.join(UPLOAD_FOLDER, filename))
+        _store_uploaded_document(filename, raw_bytes, file.mimetype or "application/octet-stream")
+        try:
+            os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+            with open(os.path.join(UPLOAD_FOLDER, filename), "wb") as fp:
+                fp.write(raw_bytes)
+        except Exception as exc:
+            logger.warning(f"Local certificate disk cache skipped: {exc}")
         current_user.seller_profile.business_certificate = filename
         db.session.commit()
         return jsonify({"message": "Certificate uploaded! Pending Admin Verification.", "filename": filename}), 200
@@ -1227,6 +1256,12 @@ def report_target(current_user):
         target_product = Product.query.get(target_id)
         if not target_product:
             return jsonify({"error": "Reported product listing does not exist."}), 404
+    elif flag_target == FlagTarget.SELLER:
+        target_seller = SellerProfile.query.get(target_id)
+        if not target_seller:
+            return jsonify({"error": "Reported seller account does not exist."}), 404
+        if target_seller.user_id == current_user.id:
+            return jsonify({"error": "You cannot file a moderation report against yourself."}), 400
     elif flag_target == FlagTarget.USER:
         if current_user.id == target_id:
             return jsonify({"error": "You cannot file a moderation report against yourself."}), 400
@@ -1242,11 +1277,19 @@ def report_target(current_user):
         if ext not in ALLOWED_EVIDENCE_EXTENSIONS:
             return jsonify({"error": f"Invalid evidence file type. Allowed: {', '.join(ALLOWED_EVIDENCE_EXTENSIONS)}"}), 400
 
+        raw_bytes = evidence_file_obj.read()
+        if not raw_bytes or len(raw_bytes) > 10 * 1024 * 1024:
+            return jsonify({"error": "Evidence file must be non-empty and under 10 MB."}), 400
+
         import time
-        os.makedirs(EVIDENCE_FOLDER, exist_ok=True)
         unique_name = f"flag_{current_user.id}_{int(time.time())}_{filename}"
-        save_path = os.path.join(EVIDENCE_FOLDER, unique_name)
-        evidence_file_obj.save(save_path)
+        _store_uploaded_document(unique_name, raw_bytes, evidence_file_obj.mimetype or "application/octet-stream")
+        try:
+            os.makedirs(EVIDENCE_FOLDER, exist_ok=True)
+            with open(os.path.join(EVIDENCE_FOLDER, unique_name), "wb") as fp:
+                fp.write(raw_bytes)
+        except Exception as exc:
+            logger.warning(f"Local evidence disk cache skipped: {exc}")
         saved_evidence_name = unique_name
 
     new_flag = ModerationFlag(
@@ -1406,30 +1449,84 @@ def admin_delete_review(current_user, review_id):
     return jsonify({"message": "Review deleted."}), 200
 
 
+@main_bp.route("/api/admin/documents/<path:filename>", methods=["GET"])
+@token_required
+def admin_view_document(current_user, filename):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+    safe_name = os.path.basename(filename or "").strip()
+    if not safe_name:
+        return jsonify({"error": "Invalid document name."}), 400
+
+    doc = UploadedDocument.query.filter_by(filename=safe_name).first()
+    if doc:
+        return Response(
+            doc.data,
+            mimetype=doc.content_type or "application/octet-stream",
+            headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
+        )
+
+    for folder in (UPLOAD_FOLDER, EVIDENCE_FOLDER):
+        candidate = os.path.join(folder, safe_name)
+        if os.path.isfile(candidate):
+            return send_file(candidate)
+
+    return jsonify({"error": "Document file not found. Ask the user to re-upload."}), 404
+
+
 @main_bp.route("/api/admin/flags", methods=["GET"])
 @token_required
 def admin_get_flags(current_user):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
     flags = ModerationFlag.query.order_by(ModerationFlag.created_at.desc()).all()
-    return (
-        jsonify(
-            [
-                {
-                    "id": f.id,
-                    "target": f.target_type.value,
-                    "target_id": f.target_id,
-                    "category": f.category,
-                    "reason": f.reason,
-                    "evidence_file": f.evidence_file,
-                    "resolved": f.is_resolved,
-                    "created_at": f.created_at.strftime("%Y-%m-%d %H:%M") if f.created_at else "Recent",
-                }
-                for f in flags
-            ]
-        ),
-        200,
-    )
+    results = []
+    for f in flags:
+        reporter = User.query.get(f.reporter_id)
+        t_type = f.target_type.value if hasattr(f.target_type, "value") else str(f.target_type)
+        target_name = f"ID #{f.target_id}"
+        target_email = None
+        target_user_id = None
+
+        if t_type == "user":
+            tu = User.query.get(f.target_id)
+            if tu:
+                target_name = tu.full_name or tu.email
+                target_email = tu.email
+                target_user_id = tu.id
+        elif t_type == "seller":
+            sp = SellerProfile.query.get(f.target_id)
+            if sp:
+                target_name = sp.business_name
+                if sp.user:
+                    target_email = sp.user.email
+                    target_user_id = sp.user.id
+        elif t_type == "product":
+            prod = Product.query.get(f.target_id)
+            if prod:
+                target_name = prod.name
+                sp = SellerProfile.query.get(prod.seller_id)
+                if sp and sp.user:
+                    target_email = sp.user.email
+                    target_user_id = sp.user.id
+
+        results.append({
+            "id": f.id,
+            "target": t_type,
+            "target_id": f.target_id,
+            "target_name": target_name,
+            "target_email": target_email,
+            "target_user_id": target_user_id,
+            "reporter_name": (reporter.full_name or reporter.email) if reporter else "Unknown",
+            "reporter_email": reporter.email if reporter else None,
+            "category": f.category,
+            "category_label": REPORT_CATEGORIES.get(f.category, f.category or "General"),
+            "reason": f.reason,
+            "evidence_file": f.evidence_file,
+            "resolved": f.is_resolved,
+            "created_at": f.created_at.strftime("%Y-%m-%d %H:%M") if f.created_at else "Recent",
+        })
+    return jsonify(results), 200
 
 
 @main_bp.route("/api/support", methods=["POST"])
@@ -1461,33 +1558,6 @@ def admin_get_support(current_user):
             "email": u.email if u else "Unknown"
         })
     return jsonify(res), 200
-
-
-@main_bp.route("/api/admin/chats", methods=["GET"])
-@token_required
-def admin_get_chats(current_user):
-    if current_user.role != UserRole.ADMIN:
-        return jsonify({"error": "Admin only."}), 403
-    threads = ChatThread.query.all()
-    result = []
-    for t in threads:
-        p = Product.query.get(t.product_id)
-        product_name = p.name if p else "Unknown Product"
-        buyer = User.query.get(t.buyer_id)
-        seller = SellerProfile.query.get(t.seller_id)
-        seller_user = User.query.get(seller.user_id) if seller else None
-        
-        messages = ChatMessage.query.filter_by(thread_id=t.id).order_by(ChatMessage.created_at.asc()).all()
-        msg_list = [{"sender_id": m.sender_id, "content": m.message, "created_at": m.created_at.isoformat()} for m in messages]
-        
-        result.append({
-            "thread_id": t.id,
-            "product_name": product_name,
-            "buyer_email": buyer.email if buyer else "Unknown",
-            "seller_email": seller_user.email if seller_user else "Unknown",
-            "messages": msg_list
-        })
-    return jsonify(result), 200
 
 @main_bp.route("/api/admin/support/<int:ticket_id>/reply", methods=["POST"])
 @token_required

@@ -1,7 +1,7 @@
 // ==========================================================================
-// admin.js - KFarmer Admin Center Logic
-// Handles admin dashboard tabs, user management, seller verification,
-// moderation flags, support tickets, chat monitor, and announcements.
+// admin.js - KFarmer Admin Center Logic (Tailwind Edition)
+// Handles admin tabs, user management, seller verification & documents,
+// reported accounts, moderation flags, support tickets, and announcements.
 // ==========================================================================
 
 let allUsersData = [];
@@ -11,6 +11,22 @@ let currentSellerSegment = 'all';
 let targetMsgUserId = null;
 let selectedUserIds = new Set();
 let selectedSellerIds = new Set();
+let activeDocObjectUrl = null;
+
+const TW_BTN_OUTLINE = 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer';
+const TW_BTN_PRIMARY = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors cursor-pointer';
+const TW_BTN_SUCCESS = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer';
+const TW_BTN_WARNING = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors cursor-pointer';
+const TW_BTN_DANGER = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer';
+
+function escHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // Initialize admin dashboard panels when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
@@ -19,43 +35,136 @@ document.addEventListener('DOMContentLoaded', () => {
     loadAdminSellers();
     loadAdminFlags();
     loadSupportTickets();
-    loadAdminChats();
     loadAdminAnnouncements();
 });
 
-// Initialize dark mode from localStorage
+// Initialize dark mode state
 function initAdminTheme() {
     try {
         if (localStorage.getItem('kfarmer_theme') === 'dark') {
             document.documentElement.classList.add('dark-mode');
             if (document.body) document.body.classList.add('dark-mode');
         }
-    } catch(e) {}
+    } catch (e) {}
 }
 
 // Switch between sidebar navigation tabs
 function switchTab(tabId) {
     document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
-    document.querySelectorAll('.sidebar-nav a').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.sidebar-nav a').forEach(el => {
+        el.classList.remove('active', 'bg-emerald-700', 'text-white');
+        el.classList.add('text-emerald-100/80', 'hover:bg-emerald-900/70', 'hover:text-white');
+    });
 
     const targetSection = document.getElementById('section-' + tabId);
     const targetNav = document.getElementById('nav-' + tabId);
 
     if (targetSection) targetSection.classList.remove('hidden');
-    if (targetNav) targetNav.classList.add('active');
+    if (targetNav) {
+        targetNav.classList.add('active', 'bg-emerald-700', 'text-white');
+        targetNav.classList.remove('text-emerald-100/80', 'hover:bg-emerald-900/70');
+    }
 
     const titleMap = {
         'users': ['User Directory & Controls', 'Manage all registered platform accounts, suspensions, direct messages, and removals.'],
-        'verification': ['Seller Approvals & Badges', 'Review seller upgrade applications, approve or revoke marketplace selling access, and grant verified credentials.'],
-        'moderation': ['Moderation & Ban Center', 'Investigate user complaints and resolve community flags.'],
+        'verification': ['Seller Approvals & Badges', 'Review seller upgrade applications, inspect business certificates, approve selling access, and grant verified badges.'],
+        'moderation': ['Moderation & Flags', 'Investigate all produce and marketplace flags alongside attached evidence documents.'],
+        'reported-accounts': ['Reported Accounts', 'Review user and seller accounts reported for misconduct, inspect reasons & documents, and take action.'],
         'support': ['Support Desk', 'Review and resolve support tickets submitted by buyers and farmers.'],
-        'chats': ['Live Chat Monitoring', 'Supervise marketplace transaction communications and safeguard fair trade.'],
-        'announcements': ['Broadcast Alerts', 'Send instant platform notifications to all registered users.']
+        'announcements': ['Broadcast Alerts', 'Send instant platform ticker announcements nationwide or per region.']
     };
 
     if (titleMap[tabId]) {
         document.getElementById('panel-title').innerText = titleMap[tabId][0];
         document.getElementById('panel-desc').innerText = titleMap[tabId][1];
+    }
+}
+
+// Securely fetch and preview a certificate or evidence document inside Admin modal
+async function openAdminDocument(filename, titleLabel) {
+    if (!filename) return;
+    const token = localStorage.getItem('kfarmer_access');
+    if (!token) {
+        window.location.href = '/login';
+        return;
+    }
+
+    const modal = document.getElementById('kf-doc-modal');
+    const titleEl = document.getElementById('kf-doc-title');
+    const bodyEl = document.getElementById('kf-doc-body');
+    const dlBtn = document.getElementById('kf-doc-download-btn');
+
+    if (activeDocObjectUrl) {
+        URL.revokeObjectURL(activeDocObjectUrl);
+        activeDocObjectUrl = null;
+    }
+
+    titleEl.innerText = titleLabel || filename;
+    bodyEl.innerHTML = '<p class="text-sm text-slate-500 font-medium">Loading document...</p>';
+    if (dlBtn) dlBtn.classList.add('hidden');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    try {
+        const res = await fetch(`/api/admin/documents/${encodeURIComponent(filename)}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+            let errMsg = 'Document could not be loaded.';
+            try {
+                const errJson = await res.json();
+                errMsg = errJson.error || errMsg;
+            } catch (e) {}
+            bodyEl.innerHTML = `<div class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm font-semibold max-w-md text-center">${escHtml(errMsg)}</div>`;
+            return;
+        }
+
+        const blob = await res.blob();
+        activeDocObjectUrl = URL.createObjectURL(blob);
+        const contentType = (res.headers.get('Content-Type') || blob.type || '').toLowerCase();
+
+        if (dlBtn) {
+            dlBtn.href = activeDocObjectUrl;
+            dlBtn.download = filename;
+            dlBtn.classList.remove('hidden');
+        }
+
+        if (contentType.includes('pdf') || filename.toLowerCase().endsWith('.pdf')) {
+            bodyEl.innerHTML = `<iframe src="${activeDocObjectUrl}" class="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"></iframe>`;
+        } else if (contentType.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(filename)) {
+            bodyEl.innerHTML = `<img src="${activeDocObjectUrl}" alt="${escHtml(titleLabel || filename)}" class="max-h-[68vh] w-auto rounded-lg shadow border border-slate-200 object-contain">`;
+        } else {
+            bodyEl.innerHTML = `<p class="text-sm text-slate-600">Preview not available for this file type. Use the Download button above.</p>`;
+        }
+    } catch (err) {
+        bodyEl.innerHTML = '<div class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm font-semibold">Network error loading document.</div>';
+    }
+}
+
+function closeDocModal() {
+    const modal = document.getElementById('kf-doc-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    const bodyEl = document.getElementById('kf-doc-body');
+    if (bodyEl) bodyEl.innerHTML = '';
+    if (activeDocObjectUrl) {
+        URL.revokeObjectURL(activeDocObjectUrl);
+        activeDocObjectUrl = null;
+    }
+}
+
+function setSegmentButtonClasses(containerSelector, activeId) {
+    document.querySelectorAll(containerSelector).forEach(btn => {
+        btn.classList.remove('bg-emerald-700', 'text-white', 'border-emerald-700');
+        btn.classList.add('bg-white', 'text-slate-700', 'border-slate-300', 'hover:bg-slate-100');
+    });
+    const activeBtn = document.getElementById(activeId);
+    if (activeBtn) {
+        activeBtn.classList.remove('bg-white', 'text-slate-700', 'border-slate-300', 'hover:bg-slate-100');
+        activeBtn.classList.add('bg-emerald-700', 'text-white', 'border-emerald-700');
     }
 }
 
@@ -72,7 +181,7 @@ async function loadAdminUsers() {
             headers: { 'Authorization': `Bearer ${token}` }
         });
 
-        if (response.status === 403) {
+        if (response.status === 403 || response.status === 401) {
             alert("Unauthorized: You must have Administrator privileges.");
             window.location.href = '/';
             return;
@@ -89,9 +198,7 @@ async function loadAdminUsers() {
 // Switch user table segment filter
 function switchUserSegment(segment) {
     currentUserSegment = segment;
-    document.querySelectorAll('#section-users .user-tab-btn').forEach(btn => btn.classList.remove('active'));
-    const activeBtn = document.getElementById('tab-pill-' + segment);
-    if (activeBtn) activeBtn.classList.add('active');
+    setSegmentButtonClasses('#section-users .user-tab-btn', 'tab-pill-' + segment);
     filterUsersTable();
 }
 
@@ -133,7 +240,7 @@ function filterUsersTable() {
     });
 
     if (query) {
-        filtered = filtered.filter(u => 
+        filtered = filtered.filter(u =>
             (u.email && u.email.toLowerCase().includes(query)) ||
             (u.full_name && u.full_name.toLowerCase().includes(query)) ||
             (u.business_name && u.business_name.toLowerCase().includes(query)) ||
@@ -153,70 +260,73 @@ function renderUsersTable(users) {
 
     if (users.length === 0) {
         const segLabel = currentUserSegment === 'all' ? 'users' : currentUserSegment + ' users';
-        tbody.innerHTML = `<tr><td colspan="8" class="table-empty-cell">No ${segLabel} found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No ${escHtml(segLabel)} found.</td></tr>`;
         updateUserBatchUI();
         return;
     }
 
     users.forEach(u => {
         let roleBadge = '';
-        if (u.role === 'admin') roleBadge = '<span class="badge badge-admin">Admin</span>';
+        if (u.role === 'admin') roleBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">Admin</span>';
         else if (u.is_seller) {
             const st = (u.seller_type || '').toLowerCase();
-            if (st === 'warehouse') roleBadge = '<span class="badge badge-warehouse">Warehouse</span>';
-            else if (st === 'shop') roleBadge = '<span class="badge badge-shop">Shop</span>';
-            else roleBadge = '<span class="badge badge-farmer">Farmer</span>';
+            if (st === 'warehouse') roleBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Warehouse</span>';
+            else if (st === 'shop') roleBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Shop</span>';
+            else roleBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Farmer</span>';
         } else {
-            roleBadge = '<span class="badge badge-buyer">Buyer</span>';
+            roleBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Buyer</span>';
         }
 
         let statusBadge = '';
         if (u.is_deleted) {
-            statusBadge = '<span class="badge badge-deleted">Deleted</span>';
+            statusBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">Deleted</span>';
         } else if (u.is_active) {
-            statusBadge = '<span class="badge badge-active">Active</span>';
+            statusBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Active</span>';
         } else {
-            statusBadge = '<span class="badge badge-suspended">Suspended</span>';
+            statusBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Suspended</span>';
         }
 
-        let bizText = u.business_name 
-            ? `<strong>${u.business_name}</strong><br><small class="text-muted">${u.region || 'Ghana'}</small>` 
-            : `<strong>${u.region || 'Ghana'}</strong><br><small class="text-muted">${u.gender || ''} ${u.dob ? '• Born ' + u.dob : ''}</small>`;
+        const safeEmailJs = (u.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeNameJs = (u.full_name || u.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+        let bizText = u.business_name
+            ? `<strong class="text-slate-900">${escHtml(u.business_name)}</strong><br><small class="text-slate-500">${escHtml(u.region || 'Ghana')}</small>`
+            : `<strong class="text-slate-900">${escHtml(u.region || 'Ghana')}</strong><br><small class="text-slate-500">${escHtml(u.gender || '')} ${u.dob ? '• Born ' + escHtml(u.dob) : ''}</small>`;
 
         let actionButtons = '';
         if (u.is_deleted) {
             actionButtons = `
-                <button onclick="restoreUserAccount(${u.id}, '${u.email}')" class="btn btn-sm btn-success" title="Restore back to Active Users">Restore</button>
-                <button onclick="wipeUserPermanently(${u.id}, '${u.email}')" class="btn btn-sm btn-danger" title="Permanently delete from database">Purge User</button>
+                <button type="button" onclick="restoreUserAccount(${u.id}, '${safeEmailJs}')" class="${TW_BTN_SUCCESS}" title="Restore back to Active Users">Restore</button>
+                <button type="button" onclick="wipeUserPermanently(${u.id}, '${safeEmailJs}')" class="${TW_BTN_DANGER}" title="Permanently delete from database">Purge User</button>
             `;
         } else {
             let toggleBtnText = u.is_active ? 'Suspend' : 'Activate';
-            let toggleBtnClass = u.is_active ? 'btn-warning' : 'btn-success';
+            let toggleBtnClass = u.is_active ? TW_BTN_WARNING : TW_BTN_SUCCESS;
             actionButtons = `
-                <button onclick="openMsgModal(${u.id}, '${u.email}', '${(u.full_name || u.email).replace(/'/g, "\\'")}')" class="btn btn-sm btn-outline" title="Send Direct Message">Message</button>
-                <button onclick="toggleUserStatus(${u.id})" class="btn btn-sm ${toggleBtnClass}" title="Toggle Active / Suspended">${toggleBtnText}</button>
-                <button onclick="deleteUserAccount(${u.id}, '${u.email}')" class="btn btn-sm btn-danger" title="Move to Deleted Archive">Delete</button>
+                <button type="button" onclick="openMsgModal(${u.id}, '${safeEmailJs}', '${safeNameJs}')" class="${TW_BTN_OUTLINE}" title="Send Direct Message">Message</button>
+                <button type="button" onclick="toggleUserStatus(${u.id})" class="${toggleBtnClass}" title="Toggle Active / Suspended">${toggleBtnText}</button>
+                <button type="button" onclick="deleteUserAccount(${u.id}, '${safeEmailJs}')" class="${TW_BTN_DANGER}" title="Move to Deleted Archive">Delete</button>
             `;
         }
 
         const isChecked = selectedUserIds.has(u.id) ? 'checked' : '';
 
         tbody.innerHTML += `
-            <tr>
-                <td>
+            <tr class="hover:bg-slate-50/80 transition-colors">
+                <td class="py-3 px-3">
                     <input type="checkbox" class="user-row-chk" value="${u.id}" onchange="handleUserRowSelect()" ${isChecked}>
                 </td>
-                <td>
-                    <strong>${u.full_name || 'Anonymous User'}</strong><br>
-                    <span class="cell-subtitle">${u.email}</span>
+                <td class="py-3 px-3">
+                    <strong class="text-slate-900">${escHtml(u.full_name || 'Anonymous User')}</strong><br>
+                    <span class="text-xs text-slate-500">${escHtml(u.email)}</span>
                 </td>
-                <td>${roleBadge}</td>
-                <td>${bizText}</td>
-                <td>${statusBadge}</td>
-                <td>${u.product_count} listed</td>
-                <td><small class="text-muted">${u.created_at || 'Recent'}</small></td>
-                <td class="text-right">
-                    <div class="actions-cell">
+                <td class="py-3 px-3">${roleBadge}</td>
+                <td class="py-3 px-3">${bizText}</td>
+                <td class="py-3 px-3">${statusBadge}</td>
+                <td class="py-3 px-3 text-slate-700">${u.product_count} listed</td>
+                <td class="py-3 px-3"><small class="text-slate-500">${escHtml(u.created_at || 'Recent')}</small></td>
+                <td class="py-3 px-3 text-right">
+                    <div class="inline-flex flex-wrap justify-end gap-1.5">
                         ${actionButtons}
                     </div>
                 </td>
@@ -233,24 +343,18 @@ function toggleSelectAllUsers(isChecked) {
     chks.forEach(chk => {
         const uid = parseInt(chk.value);
         chk.checked = isChecked;
-        if (isChecked) {
-            selectedUserIds.add(uid);
-        } else {
-            selectedUserIds.delete(uid);
-        }
+        if (isChecked) selectedUserIds.add(uid);
+        else selectedUserIds.delete(uid);
     });
     updateUserBatchUI();
 }
 
-// Handle individual user row checkbox selection
 function handleUserRowSelect() {
     selectedUserIds.clear();
-    const chks = document.querySelectorAll('.user-row-chk:checked');
-    chks.forEach(chk => selectedUserIds.add(parseInt(chk.value)));
+    document.querySelectorAll('.user-row-chk:checked').forEach(chk => selectedUserIds.add(parseInt(chk.value)));
     updateUserBatchUI();
 }
 
-// Synchronize user batch toolbar display with selected count
 function updateUserBatchUI() {
     const bar = document.getElementById('user-batch-bar');
     const countEl = document.getElementById('user-selected-count');
@@ -258,11 +362,8 @@ function updateUserBatchUI() {
 
     if (countEl) countEl.innerText = selectedUserIds.size;
     if (bar) {
-        if (selectedUserIds.size > 0) {
-            bar.classList.remove('hidden');
-        } else {
-            bar.classList.add('hidden');
-        }
+        if (selectedUserIds.size > 0) bar.classList.remove('hidden');
+        else bar.classList.add('hidden');
     }
 
     const totalVisible = document.querySelectorAll('.user-row-chk').length;
@@ -271,7 +372,6 @@ function updateUserBatchUI() {
     }
 }
 
-// Execute batch operation on selected users
 async function executeUserBatch(action) {
     if (selectedUserIds.size === 0) {
         alert("Please select at least one user account.");
@@ -292,14 +392,8 @@ async function executeUserBatch(action) {
     try {
         const res = await fetch('/api/admin/users/batch', {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                user_ids: Array.from(selectedUserIds),
-                action: action
-            })
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_ids: Array.from(selectedUserIds), action: action })
         });
         const data = await res.json();
         if (res.ok) {
@@ -309,12 +403,11 @@ async function executeUserBatch(action) {
         } else {
             alert(data.error || 'Failed to execute batch operation.');
         }
-    } catch(err) {
+    } catch (err) {
         alert("Network error executing batch operation.");
     }
 }
 
-// Trigger emergency total platform purge
 async function triggerPurgeAllUsers() {
     const phrase = prompt("WARNING: This will completely and irreversibly wipe ALL users, listings, chats, and orders from the database!\n\nTo confirm, type exactly: PURGE_ALL_USERS");
     if (phrase !== "PURGE_ALL_USERS") {
@@ -326,10 +419,7 @@ async function triggerPurgeAllUsers() {
     try {
         const res = await fetch('/api/admin/users/purge-all', {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({ confirm: 'PURGE_ALL_USERS' })
         });
         const data = await res.json();
@@ -340,12 +430,11 @@ async function triggerPurgeAllUsers() {
         } else {
             alert(data.error || 'Failed to purge users.');
         }
-    } catch(err) {
+    } catch (err) {
         alert("Network error.");
     }
 }
 
-// Toggle account status between active and suspended
 async function toggleUserStatus(userId) {
     const token = localStorage.getItem('kfarmer_access');
     try {
@@ -365,7 +454,6 @@ async function toggleUserStatus(userId) {
     }
 }
 
-// Soft delete user account to deleted archive
 async function deleteUserAccount(userId, email) {
     const token = localStorage.getItem('kfarmer_access');
     if (!confirm(`Move user '${email}' to the Deleted Users archive?\n\n• Login will be blocked.\n• Product listings will be deactivated.`)) {
@@ -389,12 +477,9 @@ async function deleteUserAccount(userId, email) {
     }
 }
 
-// Restore deleted user account back to active
 async function restoreUserAccount(userId, email) {
     const token = localStorage.getItem('kfarmer_access');
-    if (!confirm(`Restore user account for '${email}' back to Active status?`)) {
-        return;
-    }
+    if (!confirm(`Restore user account for '${email}' back to Active status?`)) return;
 
     try {
         const res = await fetch(`/api/admin/users/${userId}/restore`, {
@@ -413,12 +498,9 @@ async function restoreUserAccount(userId, email) {
     }
 }
 
-// Permanently purge user from database
 async function wipeUserPermanently(userId, email) {
     const token = localStorage.getItem('kfarmer_access');
-    if (!confirm(`Permanently wipe '${email}' from the database?\n\nThis will completely purge all data from the server with NO recovery.`)) {
-        return;
-    }
+    if (!confirm(`Permanently wipe '${email}' from the database?\n\nThis will completely purge all data from the server with NO recovery.`)) return;
 
     try {
         const res = await fetch(`/api/admin/users/${userId}?permanent=true`, {
@@ -443,7 +525,9 @@ function openMsgModal(userId, email, name) {
     document.getElementById('msg-modal-recipient').value = `${name} (${email})`;
     document.getElementById('msg-modal-subject').value = 'Official Administrative Notice';
     document.getElementById('msg-modal-content').value = '';
-    document.getElementById('kf-msg-modal').style.display = 'flex';
+    const modal = document.getElementById('kf-msg-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
 
     document.getElementById('msg-modal-send-btn').onclick = async () => {
         const token = localStorage.getItem('kfarmer_access');
@@ -475,12 +559,12 @@ function openMsgModal(userId, email, name) {
     };
 }
 
-// Close direct message dispatch modal
 function closeMsgModal() {
-    document.getElementById('kf-msg-modal').style.display = 'none';
+    const modal = document.getElementById('kf-msg-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
 }
 
-// Publish marquee announcement to all users
 async function sendBroadcastAnnouncement() {
     const token = localStorage.getItem('kfarmer_access');
     const titleInput = document.getElementById('broadcast-title-input');
@@ -497,9 +581,7 @@ async function sendBroadcastAnnouncement() {
     }
 
     const regionDesc = region === 'All Regions' ? 'EVERY user across Ghana (Nationwide)' : `users and visitors in ${region} Region`;
-    if (!confirm(`Are you sure you want to broadcast this announcement to ${regionDesc}?`)) {
-        return;
-    }
+    if (!confirm(`Are you sure you want to broadcast this announcement to ${regionDesc}?`)) return;
 
     try {
         const res = await fetch('/api/admin/announcements', {
@@ -521,7 +603,6 @@ async function sendBroadcastAnnouncement() {
     }
 }
 
-// Fetch all marquee announcements from server
 async function loadAdminAnnouncements() {
     const token = localStorage.getItem('kfarmer_access');
     if (!token) return;
@@ -535,30 +616,25 @@ async function loadAdminAnnouncements() {
         tbody.innerHTML = '';
 
         if (!Array.isArray(data) || data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="table-empty-cell">No active ticker announcements yet.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No active ticker announcements yet.</td></tr>';
             return;
         }
 
         data.forEach(a => {
-            const safeTitle = (a.title || 'Official Notice').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const safeRegion = (a.region || 'All Regions').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const safeMsg = (a.message || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const attrMsg = safeMsg.replace(/"/g, '&quot;');
-            const isAll = safeRegion.toLowerCase().includes('all');
-            const badgeClass = isAll ? 'badge-warehouse' : 'badge-farmer';
+            const safeTitle = escHtml(a.title || 'Official Notice');
+            const safeRegion = escHtml(a.region || 'All Regions');
+            const safeMsg = escHtml(a.message || '');
+            const isAll = (a.region || '').toLowerCase().includes('all');
+            const badgeClass = isAll ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
 
             tbody.innerHTML += `
-                <tr>
-                    <td><strong>${safeTitle}</strong></td>
-                    <td><span class="badge ${badgeClass}">${isAll ? 'All Regions' : safeRegion}</span></td>
-                    <td>
-                        <div class="truncate-cell" title="${attrMsg}">
-                            ${safeMsg}
-                        </div>
-                    </td>
-                    <td><small class="text-muted">${a.created_at || 'Recent'}</small></td>
-                    <td class="text-right">
-                        <button onclick="deleteAdminAnnouncement(${a.id})" class="btn btn-sm btn-danger">Remove</button>
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="py-3 px-3"><strong class="text-slate-900">${safeTitle}</strong></td>
+                    <td class="py-3 px-3"><span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeClass}">${isAll ? 'All Regions' : safeRegion}</span></td>
+                    <td class="py-3 px-3 max-w-xs truncate text-slate-600" title="${safeMsg}">${safeMsg}</td>
+                    <td class="py-3 px-3"><small class="text-slate-500">${escHtml(a.created_at || 'Recent')}</small></td>
+                    <td class="py-3 px-3 text-right">
+                        <button type="button" onclick="deleteAdminAnnouncement(${a.id})" class="${TW_BTN_DANGER}">Remove</button>
                     </td>
                 </tr>
             `;
@@ -568,7 +644,6 @@ async function loadAdminAnnouncements() {
     }
 }
 
-// Remove an announcement from the marquee
 async function deleteAdminAnnouncement(annId) {
     const token = localStorage.getItem('kfarmer_access');
     if (!confirm("Are you sure you want to remove this announcement from the running ticker?")) return;
@@ -589,20 +664,18 @@ async function deleteAdminAnnouncement(annId) {
     }
 }
 
-// Fetch all seller upgrade applications
 async function loadAdminSellers() {
     const token = localStorage.getItem('kfarmer_access');
     if (!token) return;
     try {
         const response = await fetch('/api/admin/sellers', { headers: { 'Authorization': `Bearer ${token}` } });
-        if (response.status === 403) return;
+        if (response.status === 403 || response.status === 401) return;
         allSellersData = await response.json();
         updateSellerStats(allSellersData);
         filterSellersTable();
     } catch (err) { console.error("Error loading sellers:", err); }
 }
 
-// Update seller counters across stat cards and tabs
 function updateSellerStats(sellers) {
     let total = sellers.length;
     let pending = sellers.filter(s => !s.is_approved).length;
@@ -630,16 +703,12 @@ function updateSellerStats(sellers) {
     if (pillVerified) pillVerified.innerText = verified;
 }
 
-// Switch seller table segment filter
 function switchSellerSegment(segment) {
     currentSellerSegment = segment;
-    document.querySelectorAll('#section-verification .user-tab-btn').forEach(btn => btn.classList.remove('active'));
-    const activeBtn = document.getElementById('seller-pill-' + segment);
-    if (activeBtn) activeBtn.classList.add('active');
+    setSegmentButtonClasses('#section-verification .user-tab-btn', 'seller-pill-' + segment);
     filterSellersTable();
 }
 
-// Filter sellers table by search text and segment
 function filterSellersTable() {
     const searchInput = document.getElementById('seller-search-input');
     const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
@@ -652,7 +721,7 @@ function filterSellersTable() {
     });
 
     if (query) {
-        filtered = filtered.filter(s => 
+        filtered = filtered.filter(s =>
             (s.name && s.name.toLowerCase().includes(query)) ||
             (s.business_name && s.business_name.toLowerCase().includes(query)) ||
             (s.user_email && s.user_email.toLowerCase().includes(query)) ||
@@ -665,7 +734,6 @@ function filterSellersTable() {
     renderSellersTable(filtered);
 }
 
-// Render sellers directory table rows
 function renderSellersTable(sellers) {
     const tbody = document.getElementById('sellers-table-body');
     if (!tbody) return;
@@ -673,7 +741,7 @@ function renderSellersTable(sellers) {
 
     if (sellers.length === 0) {
         const segLabel = currentSellerSegment === 'all' ? 'sellers' : currentSellerSegment + ' sellers';
-        tbody.innerHTML = `<tr><td colspan="8" class="table-empty-cell">No ${segLabel} found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No ${escHtml(segLabel)} found.</td></tr>`;
         updateSellerBatchUI();
         return;
     }
@@ -681,55 +749,58 @@ function renderSellersTable(sellers) {
     sellers.forEach(s => {
         const st = (s.seller_type || 'shop').toLowerCase();
         let typeBadge = '';
-        if (st === 'warehouse') typeBadge = '<span class="badge badge-warehouse">Warehouse</span>';
-        else if (st === 'farmer') typeBadge = '<span class="badge badge-farmer">Farmer</span>';
-        else typeBadge = '<span class="badge badge-shop">Retail Shop</span>';
+        if (st === 'warehouse') typeBadge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Warehouse</span>';
+        else if (st === 'farmer') typeBadge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Farmer</span>';
+        else typeBadge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Retail Shop</span>';
 
-        let certLink = s.business_certificate 
-            ? `<a href="/static/uploads/${s.business_certificate}" target="_blank" class="btn btn-sm btn-outline">View Doc</a>` 
-            : `<span class="cell-subtitle">No Document</span>`;
+        const safeCertJs = (s.business_certificate || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeBizJs = (s.business_name || s.name || 'Seller').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeUserEmailJs = (s.user_email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeOwnerJs = (s.user_name || s.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+        let certLink = s.business_certificate
+            ? `<button type="button" onclick="openAdminDocument('${safeCertJs}', '${safeBizJs} Certificate')" class="${TW_BTN_OUTLINE}">View Doc</button>`
+            : `<span class="text-xs text-slate-400">No Document</span>`;
 
         let approvalBadge = s.is_approved
-            ? `<span class="badge badge-active">Approved</span>`
-            : `<span class="badge badge-suspended">Pending Review</span>`;
+            ? `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Approved</span>`
+            : `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Pending Review</span>`;
 
         let badgeBadge = s.is_verified
-            ? `<span class="badge badge-warehouse">Verified</span>`
-            : `<span class="badge badge-buyer">Unverified</span>`;
+            ? `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Verified</span>`
+            : `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Unverified</span>`;
 
         let approvalBtn = s.is_approved
-            ? `<button onclick="rejectSeller(${s.id}, '${(s.name || '').replace(/'/g, "\\'")}')" class="btn btn-sm btn-warning" title="Revoke selling privileges">Revoke Access</button>`
-            : `<button onclick="approveSeller(${s.id}, '${(s.name || '').replace(/'/g, "\\'")}')" class="btn btn-sm btn-success" title="Approve seller to list products">Approve Seller</button>`;
+            ? `<button type="button" onclick="rejectSeller(${s.id}, '${safeBizJs}')" class="${TW_BTN_WARNING}">Revoke Access</button>`
+            : `<button type="button" onclick="approveSeller(${s.id}, '${safeBizJs}')" class="${TW_BTN_SUCCESS}">Approve Seller</button>`;
 
         let badgeBtn = s.is_verified
-            ? `<button onclick="unverifySeller(${s.id})" class="btn btn-sm btn-outline" title="Revoke verified credential">Revoke Badge</button>`
-            : `<button onclick="verifySeller(${s.id})" class="btn btn-sm btn-primary" title="Grant verified credibility badge">Grant Badge</button>`;
+            ? `<button type="button" onclick="unverifySeller(${s.id})" class="${TW_BTN_OUTLINE}">Revoke Badge</button>`
+            : `<button type="button" onclick="verifySeller(${s.id})" class="${TW_BTN_PRIMARY}">Grant Badge</button>`;
 
-        let msgBtn = `<button onclick="openMsgModal(${s.user_id}, '${s.user_email}', '${(s.user_name || s.name || '').replace(/'/g, "\\'")}')" class="btn btn-sm btn-outline" title="Message Seller">Message</button>`;
+        let msgBtn = `<button type="button" onclick="openMsgModal(${s.user_id}, '${safeUserEmailJs}', '${safeOwnerJs}')" class="${TW_BTN_OUTLINE}">Message</button>`;
 
         const isChecked = selectedSellerIds.has(s.id) ? 'checked' : '';
 
         tbody.innerHTML += `
-            <tr>
-                <td>
+            <tr class="hover:bg-slate-50/80 transition-colors">
+                <td class="py-3 px-3">
                     <input type="checkbox" class="seller-row-chk" value="${s.id}" onchange="handleSellerRowSelect()" ${isChecked}>
                 </td>
-                <td>
-                    <strong>${s.name || s.business_name}</strong><br>
+                <td class="py-3 px-3">
+                    <strong class="text-slate-900">${escHtml(s.name || s.business_name)}</strong><br>
                     ${typeBadge}
                 </td>
-                <td>
-                    <strong>${s.user_name || 'Member'}</strong><br>
-                    <span class="cell-subtitle">${s.user_email}</span>
+                <td class="py-3 px-3">
+                    <strong class="text-slate-900">${escHtml(s.user_name || 'Member')}</strong><br>
+                    <span class="text-xs text-slate-500">${escHtml(s.user_email)}</span>
                 </td>
-                <td>
-                    <strong>${s.region || 'Ghana'}</strong>
-                </td>
-                <td>${certLink}</td>
-                <td>${approvalBadge}</td>
-                <td>${badgeBadge}</td>
-                <td class="text-right">
-                    <div class="actions-cell">
+                <td class="py-3 px-3 font-medium text-slate-700">${escHtml(s.region || 'Ghana')}</td>
+                <td class="py-3 px-3">${certLink}</td>
+                <td class="py-3 px-3">${approvalBadge}</td>
+                <td class="py-3 px-3">${badgeBadge}</td>
+                <td class="py-3 px-3 text-right">
+                    <div class="inline-flex flex-wrap justify-end gap-1.5">
                         ${msgBtn}
                         ${approvalBtn}
                         ${badgeBtn}
@@ -742,30 +813,22 @@ function renderSellersTable(sellers) {
     updateSellerBatchUI();
 }
 
-// Toggle selection for all visible sellers
 function toggleSelectAllSellers(isChecked) {
-    const chks = document.querySelectorAll('.seller-row-chk');
-    chks.forEach(chk => {
+    document.querySelectorAll('.seller-row-chk').forEach(chk => {
         const sid = parseInt(chk.value);
         chk.checked = isChecked;
-        if (isChecked) {
-            selectedSellerIds.add(sid);
-        } else {
-            selectedSellerIds.delete(sid);
-        }
+        if (isChecked) selectedSellerIds.add(sid);
+        else selectedSellerIds.delete(sid);
     });
     updateSellerBatchUI();
 }
 
-// Handle individual seller row checkbox selection
 function handleSellerRowSelect() {
     selectedSellerIds.clear();
-    const chks = document.querySelectorAll('.seller-row-chk:checked');
-    chks.forEach(chk => selectedSellerIds.add(parseInt(chk.value)));
+    document.querySelectorAll('.seller-row-chk:checked').forEach(chk => selectedSellerIds.add(parseInt(chk.value)));
     updateSellerBatchUI();
 }
 
-// Synchronize seller batch toolbar display with selected count
 function updateSellerBatchUI() {
     const bar = document.getElementById('seller-batch-bar');
     const countEl = document.getElementById('seller-selected-count');
@@ -773,11 +836,8 @@ function updateSellerBatchUI() {
 
     if (countEl) countEl.innerText = selectedSellerIds.size;
     if (bar) {
-        if (selectedSellerIds.size > 0) {
-            bar.classList.remove('hidden');
-        } else {
-            bar.classList.add('hidden');
-        }
+        if (selectedSellerIds.size > 0) bar.classList.remove('hidden');
+        else bar.classList.add('hidden');
     }
 
     const totalVisible = document.querySelectorAll('.seller-row-chk').length;
@@ -786,7 +846,6 @@ function updateSellerBatchUI() {
     }
 }
 
-// Execute batch operation on selected sellers
 async function executeSellerBatch(action) {
     if (selectedSellerIds.size === 0) {
         alert("Please select at least one seller applicant.");
@@ -807,14 +866,8 @@ async function executeSellerBatch(action) {
     try {
         const res = await fetch('/api/admin/sellers/batch', {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                seller_ids: Array.from(selectedSellerIds),
-                action: action
-            })
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seller_ids: Array.from(selectedSellerIds), action: action })
         });
         const data = await res.json();
         if (res.ok) {
@@ -825,12 +878,11 @@ async function executeSellerBatch(action) {
         } else {
             alert(data.error || 'Failed to execute batch operation.');
         }
-    } catch(err) {
+    } catch (err) {
         alert("Network error executing seller batch operation.");
     }
 }
 
-// Approve seller to list produce
 async function approveSeller(sellerId, name) {
     const token = localStorage.getItem('kfarmer_access');
     if (!confirm(`Approve seller '${name}' to start listing produce in the marketplace?`)) return;
@@ -850,7 +902,6 @@ async function approveSeller(sellerId, name) {
     } catch (e) { alert("Network error."); }
 }
 
-// Revoke seller selling privileges
 async function rejectSeller(sellerId, name) {
     const token = localStorage.getItem('kfarmer_access');
     if (!confirm(`Revoke selling approval for '${name}'?\n\nTheir produce listings will be hidden from the marketplace until re-approved.`)) return;
@@ -870,44 +921,37 @@ async function rejectSeller(sellerId, name) {
     } catch (e) { alert("Network error."); }
 }
 
-// Grant verified credential badge to seller
 async function verifySeller(sellerId) {
     const token = localStorage.getItem('kfarmer_access');
     try {
         const response = await fetch(`/api/admin/verify/${sellerId}`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
         const data = await response.json();
         alert(data.message || data.error);
-        loadAdminSellers(); 
+        loadAdminSellers();
         loadAdminUsers();
     } catch (err) { alert("Network Error"); }
 }
 
-// Revoke verified badge from seller
 async function unverifySeller(sellerId) {
     const token = localStorage.getItem('kfarmer_access');
     try {
         const response = await fetch(`/api/admin/unverify/${sellerId}`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
         const data = await response.json();
         alert(data.message || data.error);
-        loadAdminSellers(); 
+        loadAdminSellers();
         loadAdminUsers();
     } catch (err) { alert("Network Error"); }
 }
 
-// Fetch reported moderation flags from server
+// Fetch reported moderation flags & populate both Moderation Flags + Reported Accounts tables
 async function loadAdminFlags() {
     const token = localStorage.getItem('kfarmer_access');
     if (!token) return;
     try {
         const res = await fetch('/api/admin/flags', { headers: { 'Authorization': `Bearer ${token}` } });
         const data = await res.json();
-        const tbody = document.getElementById('flags-table-body');
-        tbody.innerHTML = '';
-
-        if (!Array.isArray(data) || data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="table-empty-cell">No reports or flags pending review.</td></tr>';
-            return;
-        }
+        const flagsTbody = document.getElementById('flags-table-body');
+        const accountsTbody = document.getElementById('reported-accounts-body');
 
         const categoryLabels = {
             'scam_fraud': 'Scam or Financial Fraud',
@@ -920,31 +964,96 @@ async function loadAdminFlags() {
             'other': 'Other Violation'
         };
 
-        data.forEach(f => {
-            let statusBadge = f.resolved ? '<span class="badge badge-active">Resolved</span>' : '<span class="badge badge-suspended">Pending</span>';
-            let actionBtn = f.resolved ? '' : `<button onclick="resolveFlag(${f.id})" class="btn btn-sm btn-primary">Mark Resolved</button>`;
-            let catLabel = categoryLabels[f.category] || f.category || 'General Flag';
-            
-            let evidenceLink = f.evidence_file 
-                ? `<a href="/static/uploads/evidence/${f.evidence_file}" target="_blank" class="evidence-badge">View Evidence</a>`
-                : `<span class="text-muted">None</span>`;
+        if (flagsTbody) {
+            flagsTbody.innerHTML = '';
+            if (!Array.isArray(data) || data.length === 0) {
+                flagsTbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No reports or flags pending review.</td></tr>';
+            } else {
+                data.forEach(f => {
+                    const statusBadge = f.resolved
+                        ? '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>'
+                        : '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Pending</span>';
+                    const actionBtn = f.resolved ? '' : `<button type="button" onclick="resolveFlag(${f.id})" class="${TW_BTN_PRIMARY}">Mark Resolved</button>`;
+                    const catLabel = f.category_label || categoryLabels[f.category] || f.category || 'General Flag';
+                    const safeEvJs = (f.evidence_file || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                    const evidenceLink = f.evidence_file
+                        ? `<button type="button" onclick="openAdminDocument('${safeEvJs}', 'Report #${f.id} Evidence')" class="${TW_BTN_OUTLINE}">View Doc</button>`
+                        : '<span class="text-xs text-slate-400">None</span>';
 
-            tbody.innerHTML += `
-                <tr>
-                    <td>#${f.id}</td>
-                    <td><span class="badge badge-buyer">${(f.target || '').toUpperCase()}</span></td>
-                    <td><strong>${catLabel}</strong></td>
-                    <td><div class="truncate-cell" title="${(f.reason || '').replace(/"/g, '&quot;')}">${f.reason || ''}</div></td>
-                    <td>${evidenceLink}</td>
-                    <td>${statusBadge}</td>
-                    <td class="text-right">${actionBtn}</td>
-                </tr>
-            `;
-        });
+                    flagsTbody.innerHTML += `
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3 px-3 font-semibold text-slate-700">#${f.id}</td>
+                            <td class="py-3 px-3">
+                                <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">${escHtml((f.target || '').toUpperCase())}</span>
+                                <div class="text-xs text-slate-600 mt-0.5 font-medium">${escHtml(f.target_name || '')}</div>
+                            </td>
+                            <td class="py-3 px-3 font-bold text-slate-800">${escHtml(catLabel)}</td>
+                            <td class="py-3 px-3 max-w-xs text-slate-600">${escHtml(f.reason || '')}</td>
+                            <td class="py-3 px-3">${evidenceLink}</td>
+                            <td class="py-3 px-3">${statusBadge}</td>
+                            <td class="py-3 px-3 text-right">${actionBtn}</td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        if (accountsTbody) {
+            accountsTbody.innerHTML = '';
+            const accountReports = Array.isArray(data)
+                ? data.filter(f => f.target === 'seller' || f.target === 'user')
+                : [];
+
+            if (accountReports.length === 0) {
+                accountsTbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No reported accounts at this time.</td></tr>';
+            } else {
+                accountReports.forEach(f => {
+                    const statusBadge = f.resolved
+                        ? '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>'
+                        : '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">Open Report</span>';
+                    const catLabel = f.category_label || categoryLabels[f.category] || f.category || 'Account Misconduct';
+                    const safeEvJs = (f.evidence_file || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                    const evidenceBtn = f.evidence_file
+                        ? `<button type="button" onclick="openAdminDocument('${safeEvJs}', 'Evidence for ${escHtml(f.target_name || 'Account')}')" class="${TW_BTN_OUTLINE}">View Doc</button>`
+                        : '<span class="text-xs text-slate-400">No Document</span>';
+
+                    const suspendBtn = f.target_user_id
+                        ? `<button type="button" onclick="toggleUserStatus(${f.target_user_id})" class="${TW_BTN_WARNING}">Suspend / Toggle</button>`
+                        : '';
+                    const resolveBtn = f.resolved
+                        ? ''
+                        : `<button type="button" onclick="resolveFlag(${f.id})" class="${TW_BTN_PRIMARY}">Resolve</button>`;
+
+                    accountsTbody.innerHTML += `
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3 px-3">
+                                <strong class="text-slate-900">${escHtml(f.target_name || ('Account #' + f.target_id))}</strong><br>
+                                <span class="text-xs text-slate-500">${escHtml(f.target_email || f.target.toUpperCase())}</span>
+                            </td>
+                            <td class="py-3 px-3">
+                                <div class="text-slate-800 font-medium">${escHtml(f.reporter_name || 'Member')}</div>
+                                <div class="text-xs text-slate-500">${escHtml(f.reporter_email || '')}</div>
+                            </td>
+                            <td class="py-3 px-3 max-w-sm">
+                                <div class="font-bold text-slate-900 text-xs uppercase tracking-wide">${escHtml(catLabel)}</div>
+                                <p class="text-slate-600 text-xs mt-1">${escHtml(f.reason || '')}</p>
+                            </td>
+                            <td class="py-3 px-3">${evidenceBtn}</td>
+                            <td class="py-3 px-3">${statusBadge}</td>
+                            <td class="py-3 px-3 text-right">
+                                <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                    ${suspendBtn}
+                                    ${resolveBtn}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
     } catch (e) { console.error(e); }
 }
 
-// Mark moderation flag as resolved
 async function resolveFlag(flagId) {
     const token = localStorage.getItem('kfarmer_access');
     try {
@@ -958,7 +1067,6 @@ async function resolveFlag(flagId) {
     } catch (e) { alert("Network error."); }
 }
 
-// Fetch all support tickets from server
 async function loadSupportTickets() {
     const token = localStorage.getItem('kfarmer_access');
     if (!token) return;
@@ -967,37 +1075,40 @@ async function loadSupportTickets() {
         const data = await response.json();
         const box = document.getElementById('kf-support-box');
         box.innerHTML = '';
-        
+
         if (!Array.isArray(data) || data.length === 0) {
-            box.innerHTML = '<p class="text-muted">No support tickets pending.</p>';
+            box.innerHTML = '<p class="text-sm text-slate-400">No support tickets pending.</p>';
             return;
         }
-        
+
         data.forEach(t => {
+            const safeEmailJs = (t.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safeSubJs = (t.subject || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             box.innerHTML += `
-                <div class="card-item-box">
-                    <div class="chat-thread-header">
-                        <h4 class="chat-thread-title">${t.subject} <span class="cell-subtitle font-normal">(from: ${t.email})</span></h4>
-                        ${t.resolved ? '<span class="badge badge-active">Resolved</span>' : '<span class="badge badge-suspended">Needs Reply</span>'}
+                <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-sm font-extrabold text-slate-900">${escHtml(t.subject)} <span class="font-normal text-slate-500 text-xs">(from: ${escHtml(t.email)})</span></h4>
+                        ${t.resolved ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>' : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Needs Reply</span>'}
                     </div>
-                    <p class="ticket-body">${t.message}</p>
-                    ${t.resolved ? '' : `<button onclick="replyToTicket(${t.id}, '${t.email}', '${t.subject.replace(/'/g, "\\'")}')" class="btn btn-sm btn-primary">Reply to Ticket</button>`}
+                    <p class="text-sm text-slate-700 whitespace-pre-line">${escHtml(t.message)}</p>
+                    ${t.resolved ? '' : `<button type="button" onclick="replyToTicket(${t.id}, '${safeEmailJs}', '${safeSubJs}')" class="${TW_BTN_PRIMARY}">Reply to Ticket</button>`}
                 </div>
             `;
         });
     } catch (err) { console.error(err); }
 }
 
-// Open support ticket reply modal
 function replyToTicket(ticketId, email, subject) {
-    document.getElementById('kf-reply-modal').style.display = 'flex';
+    const modal = document.getElementById('kf-reply-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
     document.getElementById('reply-modal-info').innerText = `Replying to: ${email}\nSubject: ${subject}`;
     const btn = document.getElementById('reply-modal-btn');
     btn.onclick = async () => {
         const token = localStorage.getItem('kfarmer_access');
         try {
-            const response = await fetch(`/api/admin/support/${ticketId}/reply`, { 
-                method: 'POST', 
+            const response = await fetch(`/api/admin/support/${ticketId}/reply`, {
+                method: 'POST',
                 headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: document.getElementById('reply-modal-msg').value })
             });
@@ -1009,45 +1120,13 @@ function replyToTicket(ticketId, email, subject) {
     };
 }
 
-// Close support reply modal
 function closeReplyModal() {
-    document.getElementById('kf-reply-modal').style.display = 'none';
+    const modal = document.getElementById('kf-reply-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
     document.getElementById('reply-modal-msg').value = '';
 }
 
-// Fetch active chat conversations for supervision
-async function loadAdminChats() {
-    const token = localStorage.getItem('kfarmer_access');
-    if (!token) return;
-    try {
-        const response = await fetch('/api/admin/chats', { headers: { 'Authorization': `Bearer ${token}` } });
-        const data = await response.json();
-        const box = document.getElementById('kf-chat-monitor-box');
-        box.innerHTML = '';
-        
-        if (!Array.isArray(data) || data.length === 0) {
-            box.innerHTML = '<p class="text-muted">No active chats in the marketplace to monitor.</p>';
-            return;
-        }
-
-        data.forEach(thread => {
-            let msgs = thread.messages.map(m => `<div class="chat-msg-row"><strong>User ${m.sender_id}:</strong> ${m.content}</div>`).join('');
-            box.innerHTML += `
-                <div class="card-item-box">
-                    <div class="chat-thread-header">
-                        <h4 class="chat-thread-badge">Product: ${thread.product_name}</h4>
-                        <span class="cell-subtitle">Buyer: ${thread.buyer_email} | Seller: ${thread.seller_email}</span>
-                    </div>
-                    <div class="chat-scroll-box">
-                        ${msgs || '<em>No messages yet.</em>'}
-                    </div>
-                </div>
-            `;
-        });
-    } catch (err) { console.error(err); }
-}
-
-// Log out admin and return to login
 function adminLogout() {
     localStorage.removeItem('kfarmer_access');
     window.location.href = '/login';

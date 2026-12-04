@@ -33,6 +33,7 @@ class OrderStatus(Enum):
 class FlagTarget(Enum):
     PRODUCT = "product"
     SELLER = "seller"
+    USER = "user"
 
 
 class SmartEnum(db.TypeDecorator):
@@ -284,6 +285,17 @@ class EmailVerificationOTP(db.Model):
     attempts = db.Column(db.Integer, default=0, nullable=False)
     is_used = db.Column(db.Boolean, default=False, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(
+        db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class UploadedDocument(db.Model):
+    __tablename__ = "uploaded_documents"
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    content_type = db.Column(db.String(100), nullable=False, default="application/octet-stream")
+    data = db.Column(db.LargeBinary, nullable=False)
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )

@@ -4,340 +4,385 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Command Center | KFarmer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col lg:flex-row font-sans antialiased">
 
-    <!-- THE COMMAND CENTER SIDEBAR -->
-    <div class="admin-sidebar">
-        <div class="sidebar-brand">
-            <h2>KFarmer Admin</h2>
+    <!-- COMMAND CENTER SIDEBAR -->
+    <aside class="w-full lg:w-64 bg-emerald-950 text-emerald-50 flex flex-col shrink-0 border-b lg:border-b-0 lg:border-r border-emerald-900">
+        <div class="px-5 py-4 border-b border-emerald-900 flex items-center justify-between">
+            <div>
+                <h2 class="text-lg font-extrabold tracking-tight text-white">KFarmer Admin</h2>
+                <p class="text-xs text-emerald-300/80">Enterprise Control Desk</p>
+            </div>
+            <a href="/" class="lg:hidden text-xs font-semibold bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-1.5 rounded-lg">Marketplace</a>
         </div>
 
-        <nav class="sidebar-nav">
-            <a href="#" id="nav-users" class="active" onclick="switchTab('users')">User Directory</a>
-            <a href="#" id="nav-verification" onclick="switchTab('verification')">Seller Approvals & Badges</a>
-            <a href="#" id="nav-moderation" onclick="switchTab('moderation')">Moderation & Bans</a>
-            <a href="#" id="nav-support" onclick="switchTab('support')">Support Desk</a>
-            <a href="#" id="nav-chats" onclick="switchTab('chats')">Live Chat Monitor</a>
-            <a href="#" id="nav-announcements" onclick="switchTab('announcements')">Broadcast Alerts</a>
+        <nav class="sidebar-nav flex lg:flex-col gap-1 p-3 overflow-x-auto">
+            <a href="#" id="nav-users" onclick="switchTab('users')" class="active px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors bg-emerald-700 text-white">User Directory</a>
+            <a href="#" id="nav-verification" onclick="switchTab('verification')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Seller Approvals &amp; Badges</a>
+            <a href="#" id="nav-moderation" onclick="switchTab('moderation')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Moderation &amp; Flags</a>
+            <a href="#" id="nav-reported-accounts" onclick="switchTab('reported-accounts')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Reported Accounts</a>
+            <a href="#" id="nav-support" onclick="switchTab('support')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Support Desk</a>
+            <a href="#" id="nav-announcements" onclick="switchTab('announcements')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Broadcast Alerts</a>
         </nav>
 
-        <div class="sidebar-footer">
-            <a href="/" class="btn btn-center">Exit to Marketplace</a>
+        <div class="hidden lg:block mt-auto p-4 border-t border-emerald-900">
+            <a href="/" class="block w-full text-center px-4 py-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">Exit to Marketplace</a>
         </div>
-    </div>
+    </aside>
 
     <!-- MAIN DASHBOARD PANELS -->
-    <div class="admin-content">
-        <div class="admin-header">
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+        <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-                <h1 id="panel-title">User Management Directory</h1>
-                <p id="panel-desc">Manage all platform registered users, assign moderation actions, and send direct messages.</p>
+                <h1 id="panel-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">User Directory &amp; Controls</h1>
+                <p id="panel-desc" class="text-sm text-slate-500 mt-1">Manage all registered platform accounts, suspensions, direct messages, and removals.</p>
             </div>
-            <div>
-                <button onclick="triggerPurgeAllUsers()" class="btn btn-danger" title="Irreversibly wipe all non-admin users and reset database">Purge All Users</button>
-                <button onclick="adminLogout()" class="btn btn-outline">Secure Logout</button>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" onclick="triggerPurgeAllUsers()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors" title="Irreversibly wipe all non-admin users and reset database">Purge All Users</button>
+                <button type="button" onclick="adminLogout()" class="px-3.5 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition-colors">Secure Logout</button>
             </div>
-        </div>
+        </header>
 
         <!-- 1. USERS DIRECTORY TAB -->
-        <div id="section-users" class="tab-section">
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="label">Total Registered</div>
-                    <div class="val" id="stat-total-users">-</div>
+        <section id="section-users" class="tab-section space-y-6">
+            <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Registered</div>
+                    <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-total-users">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Sellers / Warehouses</div>
-                    <div class="val" id="stat-total-sellers">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Sellers / Warehouses</div>
+                    <div class="text-2xl font-extrabold text-emerald-700 mt-1" id="stat-total-sellers">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Buyers / Members</div>
-                    <div class="val" id="stat-total-buyers">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Buyers / Members</div>
+                    <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-total-buyers">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Suspended Accounts</div>
-                    <div class="val" id="stat-total-suspended">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Suspended Accounts</div>
+                    <div class="text-2xl font-extrabold text-amber-600 mt-1" id="stat-total-suspended">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Deleted Archive</div>
-                    <div class="val text-red" id="stat-total-deleted">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm col-span-2 md:col-span-1">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Deleted Archive</div>
+                    <div class="text-2xl font-extrabold text-red-600 mt-1" id="stat-total-deleted">-</div>
                 </div>
             </div>
 
-            <div class="admin-card">
-                <div class="card-header">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                     <div>
-                        <h3 id="users-card-title">Platform Accounts Directory</h3>
-                        <p class="sub-desc">Filter accounts by segment to manage suspensions, deletions, and recoveries.</p>
+                        <h3 id="users-card-title" class="text-lg font-extrabold text-slate-900">Platform Accounts Directory</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Filter accounts by segment to manage suspensions, deletions, and recoveries.</p>
                     </div>
-                    <input type="text" id="user-search-input" placeholder="Search by name, email, region..." class="search-input" onkeyup="filterUsersTable()">
+                    <input type="text" id="user-search-input" placeholder="Search by name, email, region..." class="w-full md:w-72 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" onkeyup="filterUsersTable()">
                 </div>
 
                 <!-- SEGMENTED TABS: ALL / ACTIVE / SUSPENDED / DELETED -->
-                <div class="user-tabs-bar">
-                    <button id="tab-pill-all" class="user-tab-btn active" onclick="switchUserSegment('all')">All Users <span class="tab-count" id="pill-count-all">0</span></button>
-                    <button id="tab-pill-active" class="user-tab-btn" onclick="switchUserSegment('active')">Active Users <span class="tab-count" id="pill-count-active">0</span></button>
-                    <button id="tab-pill-suspended" class="user-tab-btn" onclick="switchUserSegment('suspended')">Suspended <span class="tab-count" id="pill-count-suspended">0</span></button>
-                    <button id="tab-pill-deleted" class="user-tab-btn" onclick="switchUserSegment('deleted')">Deleted Users <span class="tab-count" id="pill-count-deleted">0</span></button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="tab-pill-all" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-emerald-700 bg-emerald-700 text-white transition-colors" onclick="switchUserSegment('all')">All Users <span class="ml-1 opacity-80" id="pill-count-all">0</span></button>
+                    <button type="button" id="tab-pill-active" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors" onclick="switchUserSegment('active')">Active Users <span class="ml-1 opacity-80" id="pill-count-active">0</span></button>
+                    <button type="button" id="tab-pill-suspended" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors" onclick="switchUserSegment('suspended')">Suspended <span class="ml-1 opacity-80" id="pill-count-suspended">0</span></button>
+                    <button type="button" id="tab-pill-deleted" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors" onclick="switchUserSegment('deleted')">Deleted Users <span class="ml-1 opacity-80" id="pill-count-deleted">0</span></button>
                 </div>
 
                 <!-- USER BATCH ACTIONS TOOLBAR -->
-                <div id="user-batch-bar" class="batch-bar hidden">
-                    <div class="batch-bar-left">
-                        <span class="batch-bar-count"><strong id="user-selected-count">0</strong> users selected</span>
-                    </div>
-                    <div class="batch-bar-actions">
-                        <button onclick="executeUserBatch('activate')" class="btn btn-sm btn-success">Batch Activate</button>
-                        <button onclick="executeUserBatch('suspend')" class="btn btn-sm btn-warning">Batch Suspend</button>
-                        <button onclick="executeUserBatch('delete')" class="btn btn-sm btn-danger">Batch Move to Deleted</button>
-                        <button onclick="executeUserBatch('purge')" class="btn btn-sm btn-danger">Batch Purge Permanently</button>
+                <div id="user-batch-bar" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span class="text-xs font-bold text-emerald-900"><strong id="user-selected-count">0</strong> users selected</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="executeUserBatch('activate')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Batch Activate</button>
+                        <button type="button" onclick="executeUserBatch('suspend')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white">Batch Suspend</button>
+                        <button type="button" onclick="executeUserBatch('delete')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-red-600 hover:bg-red-700 text-white">Batch Move to Deleted</button>
+                        <button type="button" onclick="executeUserBatch('purge')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-red-800 hover:bg-red-900 text-white">Batch Purge Permanently</button>
                     </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table id="users-table">
+                <div class="overflow-x-auto">
+                    <table id="users-table" class="w-full text-left border-collapse">
                         <thead>
-                            <tr>
-                                <th><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUsers(this.checked)" title="Select All"></th>
-                                <th>User</th>
-                                <th>Role & Profile</th>
-                                <th>Business / Region</th>
-                                <th>Status</th>
-                                <th>Produce Ads</th>
-                                <th>Joined</th>
-                                <th class="text-right">Admin Actions</th>
+                            <tr class="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-3"><input type="checkbox" id="user-select-all" onchange="toggleSelectAllUsers(this.checked)" title="Select All"></th>
+                                <th class="py-3 px-3">User</th>
+                                <th class="py-3 px-3">Role &amp; Profile</th>
+                                <th class="py-3 px-3">Business / Region</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 px-3">Produce Ads</th>
+                                <th class="py-3 px-3">Joined</th>
+                                <th class="py-3 px-3 text-right">Admin Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="users-table-body">
-                            <tr><td colspan="8" class="table-empty-cell">Loading users directory...</td></tr>
+                        <tbody id="users-table-body" class="divide-y divide-slate-100 text-sm">
+                            <tr><td colspan="8" class="py-8 text-center text-slate-400">Loading users directory...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- 2. SELLER APPROVALS & BADGES TAB -->
-        <div id="section-verification" class="tab-section hidden">
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="label">Total Sellers</div>
-                    <div class="val" id="stat-sellers-total">-</div>
+        <section id="section-verification" class="tab-section hidden space-y-6">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Sellers</div>
+                    <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-sellers-total">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Pending Approval</div>
-                    <div class="val text-gold" id="stat-sellers-pending">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Pending Approval</div>
+                    <div class="text-2xl font-extrabold text-amber-600 mt-1" id="stat-sellers-pending">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Approved Active</div>
-                    <div class="val text-green" id="stat-sellers-approved">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Approved Active</div>
+                    <div class="text-2xl font-extrabold text-emerald-700 mt-1" id="stat-sellers-approved">-</div>
                 </div>
-                <div class="stat-card">
-                    <div class="label">Verified Badged</div>
-                    <div class="val text-blue" id="stat-sellers-verified">-</div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Verified Badged</div>
+                    <div class="text-2xl font-extrabold text-blue-600 mt-1" id="stat-sellers-verified">-</div>
                 </div>
             </div>
 
-            <div class="admin-card">
-                <div class="card-header">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                     <div>
-                        <h3>Seller Upgrade Approvals & Credentials</h3>
-                        <p class="sub-desc">Review applicants requesting to sell on KFarmer. Approve or revoke selling privileges, inspect trade documents, and grant Verified Badges.</p>
+                        <h3 class="text-lg font-extrabold text-slate-900">Seller Upgrade Approvals &amp; Credentials</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Review applicants requesting to sell on KFarmer, inspect business certificates, and grant Verified Badges.</p>
                     </div>
-                    <input type="text" id="seller-search-input" placeholder="Search by farm, email, region..." class="search-input" onkeyup="filterSellersTable()">
+                    <input type="text" id="seller-search-input" placeholder="Search by farm, email, region..." class="w-full md:w-72 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" onkeyup="filterSellersTable()">
                 </div>
 
                 <!-- SEGMENTED TABS: ALL / PENDING / APPROVED / VERIFIED -->
-                <div class="user-tabs-bar">
-                    <button id="seller-pill-all" class="user-tab-btn active" onclick="switchSellerSegment('all')">All Sellers <span class="tab-count" id="seller-count-all">0</span></button>
-                    <button id="seller-pill-pending" class="user-tab-btn" onclick="switchSellerSegment('pending')">Pending Approval <span class="tab-count" id="seller-count-pending">0</span></button>
-                    <button id="seller-pill-approved" class="user-tab-btn" onclick="switchSellerSegment('approved')">Approved Sellers <span class="tab-count" id="seller-count-approved">0</span></button>
-                    <button id="seller-pill-verified" class="user-tab-btn" onclick="switchSellerSegment('verified')">Verified Badged <span class="tab-count" id="seller-count-verified">0</span></button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="seller-pill-all" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-emerald-700 bg-emerald-700 text-white transition-colors" onclick="switchSellerSegment('all')">All Sellers <span class="ml-1 opacity-80" id="seller-count-all">0</span></button>
+                    <button type="button" id="seller-pill-pending" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors" onclick="switchSellerSegment('pending')">Pending Approval <span class="ml-1 opacity-80" id="seller-count-pending">0</span></button>
+                    <button type="button" id="seller-pill-approved" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors" onclick="switchSellerSegment('approved')">Approved Sellers <span class="ml-1 opacity-80" id="seller-count-approved">0</span></button>
+                    <button type="button" id="seller-pill-verified" class="user-tab-btn px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors" onclick="switchSellerSegment('verified')">Verified Badged <span class="ml-1 opacity-80" id="seller-count-verified">0</span></button>
                 </div>
 
                 <!-- SELLER BATCH ACTIONS TOOLBAR -->
-                <div id="seller-batch-bar" class="batch-bar hidden">
-                    <div class="batch-bar-left">
-                        <span class="batch-bar-count"><strong id="seller-selected-count">0</strong> sellers selected</span>
-                    </div>
-                    <div class="batch-bar-actions">
-                        <button onclick="executeSellerBatch('approve')" class="btn btn-sm btn-success">Batch Approve Sellers</button>
-                        <button onclick="executeSellerBatch('reject')" class="btn btn-sm btn-warning">Batch Revoke Access</button>
-                        <button onclick="executeSellerBatch('verify')" class="btn btn-sm btn-primary">Batch Grant Badges</button>
-                        <button onclick="executeSellerBatch('unverify')" class="btn btn-sm btn-outline">Batch Revoke Badges</button>
+                <div id="seller-batch-bar" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span class="text-xs font-bold text-emerald-900"><strong id="seller-selected-count">0</strong> sellers selected</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="executeSellerBatch('approve')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Batch Approve Sellers</button>
+                        <button type="button" onclick="executeSellerBatch('reject')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white">Batch Revoke Access</button>
+                        <button type="button" onclick="executeSellerBatch('verify')" class="px-2.5 py-1.5 rounded-md text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Batch Grant Badges</button>
+                        <button type="button" onclick="executeSellerBatch('unverify')" class="px-2.5 py-1.5 rounded-md text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Batch Revoke Badges</button>
                     </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table id="sellers-table">
+                <div class="overflow-x-auto">
+                    <table id="sellers-table" class="w-full text-left border-collapse">
                         <thead>
-                            <tr>
-                                <th><input type="checkbox" id="seller-select-all" onchange="toggleSelectAllSellers(this.checked)" title="Select All"></th>
-                                <th>Storefront / Agribusiness</th>
-                                <th>Account Owner</th>
-                                <th>Classification & Region</th>
-                                <th>Certificate Document</th>
-                                <th>Approval Status</th>
-                                <th>Verification Badge</th>
-                                <th class="text-right">Admin Action</th>
+                            <tr class="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-3"><input type="checkbox" id="seller-select-all" onchange="toggleSelectAllSellers(this.checked)" title="Select All"></th>
+                                <th class="py-3 px-3">Storefront / Agribusiness</th>
+                                <th class="py-3 px-3">Account Owner</th>
+                                <th class="py-3 px-3">Region</th>
+                                <th class="py-3 px-3">Certificate Document</th>
+                                <th class="py-3 px-3">Approval Status</th>
+                                <th class="py-3 px-3">Verification Badge</th>
+                                <th class="py-3 px-3 text-right">Admin Action</th>
                             </tr>
                         </thead>
-                        <tbody id="sellers-table-body">
-                            <tr><td colspan="8" class="table-empty-cell">Loading sellers directory...</td></tr>
+                        <tbody id="sellers-table-body" class="divide-y divide-slate-100 text-sm">
+                            <tr><td colspan="8" class="py-8 text-center text-slate-400">Loading sellers directory...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- 3. MODERATION & BANS TAB -->
-        <div id="section-moderation" class="tab-section hidden">
-            <div class="admin-card">
-                <div class="card-header">
-                    <h3>Reported Flags & Fraud Investigations</h3>
+        <!-- 3. MODERATION & FLAGS TAB -->
+        <section id="section-moderation" class="tab-section hidden space-y-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">All Reported Flags &amp; Product Complaints</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Review product, seller, and account reports with uploaded evidence documents.</p>
                 </div>
-                <div class="table-responsive">
-                    <table>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr>
-                                <th>Report ID</th>
-                                <th>Target Type</th>
-                                <th>Reason Category</th>
-                                <th>Details</th>
-                                <th>Evidence</th>
-                                <th>Status</th>
-                                <th class="text-right">Action</th>
+                            <tr class="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-3">Report ID</th>
+                                <th class="py-3 px-3">Target</th>
+                                <th class="py-3 px-3">Reason Category</th>
+                                <th class="py-3 px-3">Details</th>
+                                <th class="py-3 px-3">Evidence</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 px-3 text-right">Action</th>
                             </tr>
                         </thead>
-                        <tbody id="flags-table-body">
-                            <tr><td colspan="7" class="table-empty-cell">Loading moderation flags...</td></tr>
+                        <tbody id="flags-table-body" class="divide-y divide-slate-100 text-sm">
+                            <tr><td colspan="7" class="py-8 text-center text-slate-400">Loading moderation flags...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- 4. SUPPORT TICKETS TAB -->
-        <div id="section-support" class="tab-section hidden">
-            <div class="admin-card">
-                <div class="card-header">
-                    <h3>Incoming Support Inquiries</h3>
+        <!-- 4. REPORTED ACCOUNTS TAB (REPLACES PRIVATE CHAT MONITORING) -->
+        <section id="section-reported-accounts" class="tab-section hidden space-y-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Reported Accounts</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">User and seller accounts flagged by the community, including full report reasons and attached evidence documents. Private conversations remain strictly confidential.</p>
                 </div>
-                <div id="kf-support-box">
-                    <p class="text-muted">Loading tickets...</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-3">Reported Account</th>
+                                <th class="py-3 px-3">Reported By</th>
+                                <th class="py-3 px-3">Reason &amp; Details</th>
+                                <th class="py-3 px-3">Documents / Evidence</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 px-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reported-accounts-body" class="divide-y divide-slate-100 text-sm">
+                            <tr><td colspan="6" class="py-8 text-center text-slate-400">Loading reported accounts...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- 5. CHAT MONITORING TAB -->
-        <div id="section-chats" class="tab-section hidden">
-            <div class="admin-card">
-                <div class="card-header">
-                    <h3>Live Chat Monitoring</h3>
+        <!-- 5. SUPPORT TICKETS TAB -->
+        <section id="section-support" class="tab-section hidden space-y-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Incoming Support Inquiries</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Respond directly to buyers and farmers requesting assistance.</p>
                 </div>
-                <div id="kf-chat-monitor-box">Loading chat conversations...</div>
+                <div id="kf-support-box" class="space-y-3">
+                    <p class="text-sm text-slate-400">Loading tickets...</p>
+                </div>
             </div>
-        </div>
+        </section>
 
         <!-- 6. ANNOUNCEMENTS TAB -->
-        <div id="section-announcements" class="tab-section hidden">
-            <div class="admin-card">
-                <h3>Publish Running Marquee Announcement</h3>
-                <p class="text-muted">Dispatch an official running ticker alert to every user's screen across Ghana.</p>
-                <div class="modal-field">
-                    <label>Announcement Headline / Title *</label>
-                    <input type="text" id="broadcast-title-input" placeholder="e.g. Ashanti Region Rain Advisory, Market Price Stability, Fair Trade Warning...">
+        <section id="section-announcements" class="tab-section hidden space-y-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Publish Running Marquee Announcement</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Dispatch an official running ticker alert to every user's screen across Ghana.</p>
                 </div>
-                <div class="modal-field">
-                    <label>Target Audience / Ghana Region *</label>
-                    <select id="broadcast-region-input">
-                        <option value="All Regions">All Regions (Nationwide Broadcast)</option>
-                        <option value="Ashanti">Ashanti Region</option>
-                        <option value="Greater Accra">Greater Accra Region</option>
-                        <option value="Eastern">Eastern Region</option>
-                        <option value="Central">Central Region</option>
-                        <option value="Western">Western Region</option>
-                        <option value="Western North">Western North Region</option>
-                        <option value="Volta">Volta Region</option>
-                        <option value="Oti">Oti Region</option>
-                        <option value="Northern">Northern Region</option>
-                        <option value="North East">North East Region</option>
-                        <option value="Savannah">Savannah Region</option>
-                        <option value="Upper East">Upper East Region</option>
-                        <option value="Upper West">Upper West Region</option>
-                        <option value="Bono">Bono Region</option>
-                        <option value="Bono East">Bono East Region</option>
-                        <option value="Ahafo">Ahafo Region</option>
-                    </select>
-                    <small class="hint-text">Only users and visitors in this region will receive and see this broadcast.</small>
+                <div class="space-y-4">
+                    <div>
+                        <label for="broadcast-title-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Announcement Headline / Title *</label>
+                        <input type="text" id="broadcast-title-input" placeholder="e.g. Ashanti Region Rain Advisory, Market Price Stability..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label for="broadcast-region-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Target Audience / Ghana Region *</label>
+                        <select id="broadcast-region-input" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="All Regions">All Regions (Nationwide Broadcast)</option>
+                            <option value="Ashanti">Ashanti Region</option>
+                            <option value="Greater Accra">Greater Accra Region</option>
+                            <option value="Eastern">Eastern Region</option>
+                            <option value="Central">Central Region</option>
+                            <option value="Western">Western Region</option>
+                            <option value="Western North">Western North Region</option>
+                            <option value="Volta">Volta Region</option>
+                            <option value="Oti">Oti Region</option>
+                            <option value="Northern">Northern Region</option>
+                            <option value="North East">North East Region</option>
+                            <option value="Savannah">Savannah Region</option>
+                            <option value="Upper East">Upper East Region</option>
+                            <option value="Upper West">Upper West Region</option>
+                            <option value="Bono">Bono Region</option>
+                            <option value="Bono East">Bono East Region</option>
+                            <option value="Ahafo">Ahafo Region</option>
+                        </select>
+                        <p class="text-xs text-slate-400 mt-1">Only users and visitors in this region will receive and see this broadcast.</p>
+                    </div>
+                    <div>
+                        <label for="broadcast-msg-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Full Announcement Message *</label>
+                        <textarea id="broadcast-msg-input" rows="4" placeholder="Type the full message here..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                    </div>
+                    <button type="button" onclick="sendBroadcastAnnouncement()" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors">Publish &amp; Broadcast to Ticker</button>
                 </div>
-                <div class="modal-field">
-                    <label>Full Announcement Message (Expandable on tap) *</label>
-                    <textarea id="broadcast-msg-input" placeholder="Type the full message here. When users tap the ticker above their screen, this full text will open for them..."></textarea>
-                </div>
-                <button onclick="sendBroadcastAnnouncement()" class="btn btn-primary btn-lg">Publish & Broadcast to Ticker</button>
             </div>
 
-            <div class="admin-card">
-                <h3>Active Running Ticker Announcements</h3>
-                <p class="text-muted">Manage announcements currently cycling across users' screens.</p>
-                <div class="table-responsive">
-                    <table>
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Active Running Ticker Announcements</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Manage announcements currently cycling across users' screens.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr>
-                                <th>Headline</th>
-                                <th>Target Region</th>
-                                <th>Message Details</th>
-                                <th>Published</th>
-                                <th class="text-right">Action</th>
+                            <tr class="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-3">Headline</th>
+                                <th class="py-3 px-3">Target Region</th>
+                                <th class="py-3 px-3">Message Details</th>
+                                <th class="py-3 px-3">Published</th>
+                                <th class="py-3 px-3 text-right">Action</th>
                             </tr>
                         </thead>
-                        <tbody id="admin-announcements-body">
-                            <tr><td colspan="5" class="table-empty-cell">Loading announcements...</td></tr>
+                        <tbody id="admin-announcements-body" class="divide-y divide-slate-100 text-sm">
+                            <tr><td colspan="5" class="py-8 text-center text-slate-400">Loading announcements...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
     <!-- DIRECT MESSAGE MODAL -->
-    <div id="kf-msg-modal" class="admin-modal-backdrop">
-        <div class="admin-modal">
-            <h3>Direct Message User</h3>
-            <p id="msg-modal-sub">Send an official administrative dispatch to the user.</p>
-            <div class="modal-field">
-                <label>Recipient</label>
-                <input type="text" id="msg-modal-recipient" disabled class="input-disabled">
+    <div id="kf-msg-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+            <div>
+                <h3 class="text-lg font-extrabold text-slate-900">Direct Message User</h3>
+                <p id="msg-modal-sub" class="text-xs text-slate-500 mt-0.5">Send an official administrative dispatch to the user.</p>
             </div>
-            <div class="modal-field">
-                <label>Subject</label>
-                <input type="text" id="msg-modal-subject" placeholder="e.g. Profile Verification Request, Warning, Policy Notice">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Recipient</label>
+                <input type="text" id="msg-modal-recipient" disabled class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-500">
             </div>
-            <div class="modal-field">
-                <label>Message Content</label>
-                <textarea id="msg-modal-content" placeholder="Type your message to this user..."></textarea>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Subject</label>
+                <input type="text" id="msg-modal-subject" placeholder="e.g. Profile Verification Request, Warning..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
             </div>
-            <div class="modal-actions">
-                <button onclick="closeMsgModal()" class="btn btn-outline">Cancel</button>
-                <button id="msg-modal-send-btn" class="btn btn-primary">Send Message</button>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Message Content</label>
+                <textarea id="msg-modal-content" rows="4" placeholder="Type your message to this user..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeMsgModal()" class="px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Cancel</button>
+                <button type="button" id="msg-modal-send-btn" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Send Message</button>
             </div>
         </div>
     </div>
 
     <!-- SUPPORT REPLY MODAL -->
-    <div id="kf-reply-modal" class="admin-modal-backdrop">
-        <div class="admin-modal">
-            <h3>Reply to Support Ticket</h3>
-            <p id="reply-modal-info" class="text-muted"></p>
-            <div class="modal-field">
-                <label>Response Content</label>
-                <textarea id="reply-modal-msg" placeholder="Type your response..."></textarea>
+    <div id="kf-reply-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+            <div>
+                <h3 class="text-lg font-extrabold text-slate-900">Reply to Support Ticket</h3>
+                <p id="reply-modal-info" class="text-xs text-slate-500 mt-1 whitespace-pre-line"></p>
             </div>
-            <div class="modal-actions">
-                <button onclick="closeReplyModal()" class="btn btn-outline">Cancel</button>
-                <button id="reply-modal-btn" class="btn btn-success">Send Reply</button>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Response Content</label>
+                <textarea id="reply-modal-msg" rows="4" placeholder="Type your response..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeReplyModal()" class="px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Cancel</button>
+                <button type="button" id="reply-modal-btn" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Send Reply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECURE DOCUMENT VIEWER MODAL -->
+    <div id="kf-doc-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeDocModal()">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <h3 id="kf-doc-title" class="text-base font-extrabold text-slate-900 truncate">Document Preview</h3>
+                <div class="flex items-center gap-2">
+                    <a id="kf-doc-download-btn" href="#" download class="hidden px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Download</a>
+                    <button type="button" onclick="closeDocModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Close</button>
+                </div>
+            </div>
+            <div id="kf-doc-body" class="p-4 flex-1 overflow-auto bg-slate-100 flex items-center justify-center min-h-[300px]">
+                <p class="text-sm text-slate-500">Loading document...</p>
             </div>
         </div>
     </div>
