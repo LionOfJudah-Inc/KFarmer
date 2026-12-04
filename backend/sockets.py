@@ -1,15 +1,110 @@
-from flask_socketio import emit, join_room, leave_room
-from models import db, ChatMessage, ChatThread
+from datetime import datetime, timezone
+import threading
 import jwt
+from flask import request
+from flask_socketio import emit, join_room
+from models import db, ChatMessage, ChatThread
 from utils import SECRET_KEY
+
+_PRESENCE_LOCK = threading.Lock()
+ONLINE_USERS = {}
+SID_TO_USER = {}
+USER_LAST_SEEN = {}
+
+
+def is_user_online(user_id):
+    """Return True if the user currently has at least one active socket session."""
+    if not user_id:
+        return False
+    with _PRESENCE_LOCK:
+        return len(ONLINE_USERS.get(int(user_id), ())) > 0
+
+
+def get_last_seen_iso(user_id):
+    """Return ISO UTC timestamp of when the user was last seen offline, or None."""
+    if not user_id:
+        return None
+    with _PRESENCE_LOCK:
+        dt = USER_LAST_SEEN.get(int(user_id))
+        return dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
 
 
 def init_sockets(socketio):
+
+    @socketio.on("identify")
+    def on_identify(data):
+        token = (data or {}).get("token")
+        if not token:
+            return
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+            user_id = int(payload["sub"])
+        except Exception:
+            return
+
+        sid = request.sid
+        with _PRESENCE_LOCK:
+            SID_TO_USER[sid] = user_id
+            sids = ONLINE_USERS.setdefault(user_id, set())
+            sids.add(sid)
+            USER_LAST_SEEN.pop(user_id, None)
+
+        emit("presence_update", {"user_id": user_id, "online": True, "last_seen": None}, broadcast=True)
+
+    @socketio.on("disconnect")
+    def on_disconnect():
+        sid = request.sid
+        user_id = None
+        last_seen_iso = None
+        went_offline = False
+
+        with _PRESENCE_LOCK:
+            user_id = SID_TO_USER.pop(sid, None)
+            if user_id is not None:
+                sids = ONLINE_USERS.get(user_id)
+                if sids:
+                    sids.discard(sid)
+                    if not sids:
+                        ONLINE_USERS.pop(user_id, None)
+                        now_utc = datetime.now(timezone.utc)
+                        USER_LAST_SEEN[user_id] = now_utc
+                        last_seen_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+                        went_offline = True
+
+        if went_offline and user_id is not None:
+            emit(
+                "presence_update",
+                {"user_id": user_id, "online": False, "last_seen": last_seen_iso},
+                broadcast=True,
+            )
 
     @socketio.on("join")
     def on_join(data):
         room = str(data["room"])  # the thread_id
         join_room(room)
+
+    @socketio.on("typing")
+    def on_typing(data):
+        token = (data or {}).get("token")
+        thread_id = (data or {}).get("thread_id")
+        if not token or not thread_id:
+            return
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+            user_id = int(payload["sub"])
+        except Exception:
+            return
+
+        emit(
+            "user_typing",
+            {
+                "thread_id": int(thread_id),
+                "user_id": user_id,
+                "is_typing": bool((data or {}).get("is_typing")),
+            },
+            room=str(thread_id),
+            include_self=False,
+        )
 
     @socketio.on("send_message")
     def handle_message(data):
@@ -20,25 +115,45 @@ def init_sockets(socketio):
 
         try:
             payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-            user_id = payload["sub"]
-        except:
+            user_id = int(payload["sub"])
+        except Exception:
             emit("error", {"msg": "Invalid token"})
             return
 
         thread_id = data.get("thread_id")
-        message = data.get("message")
+        message = (data.get("message") or "").strip()
+        image_filename = (data.get("image_filename") or "").strip() or None
 
-        if not thread_id or not message:
+        if not thread_id or (not message and not image_filename):
             return
 
-        # Create message in DB
-        new_msg = ChatMessage(thread_id=thread_id, sender_id=user_id, message=message)
+        now_utc = datetime.now(timezone.utc)
+        new_msg = ChatMessage(
+            thread_id=thread_id,
+            sender_id=user_id,
+            message=message,
+            image_filename=image_filename,
+            is_read=False,
+            created_at=now_utc,
+        )
         db.session.add(new_msg)
+
+        thread = ChatThread.query.get(thread_id)
+        if thread:
+            thread.updated_at = now_utc
+
         db.session.commit()
 
-        # Broadcast to room instantly
         emit(
             "receive_message",
-            {"sender_id": user_id, "message": message, "thread_id": thread_id},
+            {
+                "id": new_msg.id,
+                "sender_id": user_id,
+                "message": message,
+                "image_filename": image_filename,
+                "image_url": f"/api/chat/image/{image_filename}" if image_filename else None,
+                "thread_id": thread_id,
+                "created_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            },
             room=str(thread_id),
         )

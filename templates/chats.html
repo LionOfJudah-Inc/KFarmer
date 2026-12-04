@@ -5,63 +5,73 @@
 {% endblock %}
 
 {% block content %}
-<!-- Socket.IO library -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
 
-<div class="chat-container">
-    <!-- SIDEBAR (CONVERSATIONS LIST) -->
-    <div class="chat-sidebar" id="chat-sidebar">
-        <div class="chat-sidebar-header">
-            <h3><svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Conversations</h3>
-            <button class="chat-toggle-sidebar-btn chat-sidebar-close-btn" onclick="toggleChatSidebar()" id="sidebar-close-btn"><svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Close</button>
+<section class="chat-shell">
+    <!-- VIEW 1: SINGLE CONVERSATIONS LIST -->
+    <div id="chat-list-view" class="chat-list-view">
+        <div class="chat-list-header">
+            <div class="chat-list-title-row">
+                <div>
+                    <h2 class="chat-list-title">Messages</h2>
+                    <p class="chat-list-sub">Select a conversation to negotiate live</p>
+                </div>
+                <span class="chat-online-pill" id="chat-my-presence">Live</span>
+            </div>
+            <div class="chat-search-box">
+                <svg class="kf-svg-icon-sm chat-search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="chat-search-input" placeholder="Search vendor or produce..." autocomplete="off">
+            </div>
         </div>
+
         <div class="chat-thread-list" id="thread-list">
             <p class="chat-placeholder-text">Loading conversations...</p>
         </div>
     </div>
 
-    <!-- MAIN CHAT WINDOW -->
-    <div class="chat-window">
-        <!-- HEADER -->
+    <!-- VIEW 2: ACTIVE CONVERSATION (REPLACES LIST ON SELECTION) -->
+    <div id="chat-thread-view" class="chat-thread-view hidden">
         <div class="chat-header">
             <div class="chat-header-user">
-                <button type="button" class="chat-toggle-sidebar-btn" id="mobile-threads-btn" onclick="toggleChatSidebar()">
-                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    All Chats
+                <button type="button" class="chat-back-btn" id="chat-back-btn" onclick="backToThreadList()" aria-label="Back to conversations">
+                    <span aria-hidden="true">←</span>
+                    <span>Back</span>
                 </button>
-                <div class="chat-header-avatar" id="chat-header-avatar">
-                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <div class="chat-header-avatar-wrap">
+                    <div class="chat-header-avatar" id="chat-header-avatar">K</div>
+                    <span class="presence-dot offline" id="chat-header-dot"></span>
                 </div>
-                <div>
-                    <div class="chat-header-name" id="chat-header-title">Select or start a chat</div>
-                    <div class="chat-header-status" id="chat-header-status">Online</div>
+                <div class="chat-header-meta">
+                    <div class="chat-header-name" id="chat-header-title">Conversation</div>
+                    <div class="chat-header-status" id="chat-header-status">Checking status...</div>
                 </div>
             </div>
             <div id="chat-header-actions"></div>
         </div>
 
-        <!-- PINNED PRODUCT BANNER (Context for Buyer & Seller) -->
         <div class="pinned-product-banner hidden" id="pinned-product-banner">
             <div class="pinned-product-info">
-                <span class="pinned-product-badge">Product</span>
+                <span class="pinned-product-badge">Produce</span>
                 <span class="pinned-product-title" id="pinned-product-name">Fresh Produce</span>
                 <span class="pinned-product-price" id="pinned-product-price">GH₵ 0.00</span>
             </div>
-            <a href="#" id="pinned-product-link" class="pinned-product-link" target="_blank">View Ad</a>
+            <a href="#" id="pinned-product-link" class="pinned-product-link" target="_blank" rel="noopener">View Ad</a>
         </div>
 
-        <!-- MESSAGES HISTORY -->
+        <div class="chat-safety-banner hidden" id="chat-safety-banner">
+            <span class="chat-safety-text">Safety tip: Inspect produce before paying and keep negotiations on KFarmer.</span>
+            <button type="button" class="chat-safety-dismiss" id="chat-safety-dismiss" onclick="dismissSafetyBanner()" aria-label="Dismiss safety tip">&times;</button>
+        </div>
+
         <div class="chat-messages" id="chat-history">
             <div class="chat-welcome-box">
-                <div class="chat-welcome-icon">
-                    <svg class="kf-svg-icon-lg" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-                </div>
-                <p class="chat-welcome-title">Welcome to KFarmer Live Negotiation.</p>
-                <p class="chat-welcome-sub">Agree on prices, logistics & delivery terms safely.</p>
+                <p class="chat-welcome-title">Welcome to KFarmer Live Negotiation</p>
+                <p class="chat-welcome-sub">Agree on prices, logistics &amp; delivery terms safely.</p>
             </div>
         </div>
 
-        <!-- QUICK REPLY CHIPS -->
+        <div class="chat-typing-indicator hidden" id="chat-typing-indicator"></div>
+
         <div class="chat-quick-chips hidden" id="chat-quick-chips">
             <button type="button" class="quick-chip" onclick="sendQuickReply('Is this produce still available?')">Is this still available?</button>
             <button type="button" class="quick-chip" onclick="sendQuickReply('What is your best / last price?')">What is your last price?</button>
@@ -69,13 +79,16 @@
             <button type="button" class="quick-chip" onclick="sendQuickReply('Where can we meet to inspect?')">Inspection location?</button>
         </div>
 
-        <!-- INPUT BAR -->
         <div class="chat-input-area">
-            <input type="text" id="chat-msg-input" placeholder="Type a message to the seller..." disabled autocomplete="off">
-            <button id="chat-send-btn" onclick="sendMessage()" disabled>Send</button>
+            <button type="button" class="chat-photo-btn" id="chat-photo-btn" onclick="triggerChatPhotoUpload()" disabled aria-label="Attach produce photo" title="Attach produce photo">
+                <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </button>
+            <input type="file" id="chat-photo-input" accept="image/png,image/jpeg,image/webp" class="hidden">
+            <input type="text" id="chat-msg-input" placeholder="Write a message..." disabled autocomplete="off">
+            <button type="button" id="chat-send-btn" onclick="sendMessage()" disabled>Send</button>
         </div>
     </div>
-</div>
+</section>
 
 <script src="{{ url_for('static', filename='js/chats.js') }}"></script>
 {% endblock %}

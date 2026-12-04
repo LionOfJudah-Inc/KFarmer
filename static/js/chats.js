@@ -1,11 +1,19 @@
 /* ==========================================================================
-   chats.js - Live negotiation and messaging engine
+   chats.js - Single-Interface Live Negotiation & Messaging Engine
    ========================================================================== */
 
 const token = localStorage.getItem('kfarmer_access');
-let socket;
+let socket = null;
 let currentThreadId = null;
+let currentPartnerUserId = null;
+let currentPartnerName = '';
+let currentPartnerOnline = false;
+let currentPartnerLastSeen = null;
 let myUserId = null;
+let allThreadsData = [];
+let typingTimeout = null;
+let partnerTypingFallbackTimer = null;
+let isCurrentlyTyping = false;
 
 if (!token) {
     window.location.href = '/login';
@@ -14,13 +22,157 @@ if (!token) {
         const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
         const payload = JSON.parse(window.atob(base64));
         myUserId = parseInt(payload.sub);
-    } catch(e) {}
+    } catch (e) {}
 }
 
 document.addEventListener('DOMContentLoaded', initChat);
 
-// Initializes chat application on page load and checks URL query parameters.
+function escChatHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Convert ISO UTC timestamps to human relative labels ("Just now", "5 mins ago", etc.)
+function formatRelativeTime(isoStr) {
+    if (!isoStr) return '';
+    let normalized = String(isoStr).trim();
+    if (!normalized.endsWith('Z') && !normalized.includes('+')) {
+        normalized += 'Z';
+    }
+    const ts = new Date(normalized).getTime();
+    if (isNaN(ts)) return '';
+
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin === 1) return '1 min ago';
+    if (diffMin < 60) return `${diffMin} mins ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr === 1) return '1 hr ago';
+    if (diffHr < 24) return `${diffHr} hrs ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay === 1) return '1 day ago';
+    if (diffDay < 30) return `${diffDay} days ago`;
+    return new Date(ts).toLocaleDateString();
+}
+
+function refreshRelativeTimestamps() {
+    document.querySelectorAll('[data-ts]').forEach(el => {
+        const ts = el.getAttribute('data-ts');
+        if (ts) {
+            const prefix = el.getAttribute('data-ts-prefix') || '';
+            el.innerText = prefix + formatRelativeTime(ts);
+        }
+    });
+}
+
+function ensureSocket() {
+    if (socket) return socket;
+    if (typeof io !== 'function') return null;
+
+    socket = io();
+    socket.on('connect', () => {
+        if (token) socket.emit('identify', { token: token });
+        if (currentThreadId) socket.emit('join', { room: currentThreadId });
+    });
+
+    socket.on('receive_message', (data) => {
+        const msgThreadId = parseInt(data.thread_id);
+        const senderId = parseInt(data.sender_id);
+        const isCurrentThread = msgThreadId === parseInt(currentThreadId);
+
+        if (isCurrentThread) {
+            const emptyBox = document.querySelector('.chat-empty-convo');
+            if (emptyBox) emptyBox.remove();
+            if (senderId !== myUserId) {
+                hidePartnerTyping();
+                markThreadAsRead(msgThreadId);
+            }
+            appendMessage(data.message, senderId === myUserId, data.created_at, data.image_url);
+        }
+
+        const match = allThreadsData.find(t => parseInt(t.thread_id) === msgThreadId);
+        if (match) {
+            match.last_message = data.message || (data.image_url ? '[Photo]' : '');
+            match.last_message_at = data.created_at || new Date().toISOString();
+            if (!isCurrentThread && senderId !== myUserId) {
+                match.unread_count = (parseInt(match.unread_count) || 0) + 1;
+            } else if (isCurrentThread) {
+                match.unread_count = 0;
+            }
+            renderThreadList();
+            syncGlobalUnreadDot();
+        }
+    });
+
+    socket.on('user_typing', (data) => {
+        if (!currentThreadId) return;
+        if (parseInt(data.thread_id) !== parseInt(currentThreadId)) return;
+        if (parseInt(data.user_id) === myUserId) return;
+
+        const el = document.getElementById('chat-typing-indicator');
+        if (!el) return;
+        if (partnerTypingFallbackTimer) clearTimeout(partnerTypingFallbackTimer);
+
+        if (data.is_typing) {
+            el.innerText = `${currentPartnerName || 'User'} is typing...`;
+            el.classList.remove('hidden');
+            partnerTypingFallbackTimer = setTimeout(hidePartnerTyping, 4000);
+        } else {
+            hidePartnerTyping();
+        }
+    });
+
+    socket.on('presence_update', (data) => {
+        const uid = parseInt(data.user_id);
+        allThreadsData.forEach(t => {
+            if (parseInt(t.partner_user_id) === uid) {
+                t.partner_online = !!data.online;
+                t.partner_last_seen = data.last_seen || null;
+            }
+        });
+        renderThreadList();
+
+        if (currentPartnerUserId && parseInt(currentPartnerUserId) === uid) {
+            currentPartnerOnline = !!data.online;
+            currentPartnerLastSeen = data.last_seen || null;
+            updateHeaderPresence();
+        }
+    });
+
+    socket.on('error', (data) => {
+        console.error('Socket error:', data);
+    });
+
+    return socket;
+}
+
 async function initChat() {
+    ensureSocket();
+    setInterval(refreshRelativeTimestamps, 30000);
+
+    const searchInput = document.getElementById('chat-search-input');
+    if (searchInput) {
+        searchInput.addEventListener('input', renderThreadList);
+    }
+
+    const input = document.getElementById('chat-msg-input');
+    if (input) {
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+        input.addEventListener('input', handleTypingInput);
+    }
+
+    const photoInput = document.getElementById('chat-photo-input');
+    if (photoInput) {
+        photoInput.addEventListener('change', handleChatPhotoSelected);
+    }
+
     const urlParams = new URLSearchParams(window.location.search);
     const threadIdParam = urlParams.get('thread_id');
     const productIdParam = urlParams.get('product_id');
@@ -31,33 +183,181 @@ async function initChat() {
         joinThread(parseInt(threadIdParam));
     } else if (productIdParam) {
         initiateProductChat(parseInt(productIdParam));
-    }
-
-    const input = document.getElementById('chat-msg-input');
-    if (input) {
-        input.addEventListener('keypress', function (e) {
-            if (e.key === 'Enter') sendMessage();
-        });
+    } else {
+        showThreadList();
     }
 }
 
-// Toggles sidebar drawer on mobile viewport.
-function toggleChatSidebar() {
-    const sidebar = document.getElementById('chat-sidebar');
-    const closeBtn = document.getElementById('sidebar-close-btn');
-    if (sidebar) {
-        sidebar.classList.toggle('mobile-open');
-        if (closeBtn) {
-            if (sidebar.classList.contains('mobile-open')) {
-                closeBtn.classList.add('visible');
-            } else {
-                closeBtn.classList.remove('visible');
+function showThreadList() {
+    document.getElementById('chat-list-view').classList.remove('hidden');
+    document.getElementById('chat-thread-view').classList.add('hidden');
+}
+
+function showActiveThread() {
+    document.getElementById('chat-list-view').classList.add('hidden');
+    document.getElementById('chat-thread-view').classList.remove('hidden');
+}
+
+function backToThreadList() {
+    stopTypingSignal();
+    hidePartnerTyping();
+    const photoBtn = document.getElementById('chat-photo-btn');
+    if (photoBtn) photoBtn.disabled = true;
+    currentThreadId = null;
+    currentPartnerUserId = null;
+    currentPartnerName = '';
+    showThreadList();
+    loadThreads();
+}
+
+function hidePartnerTyping() {
+    if (partnerTypingFallbackTimer) {
+        clearTimeout(partnerTypingFallbackTimer);
+        partnerTypingFallbackTimer = null;
+    }
+    const el = document.getElementById('chat-typing-indicator');
+    if (el) {
+        el.classList.add('hidden');
+        el.innerText = '';
+    }
+}
+
+function handleTypingInput() {
+    if (!currentThreadId) return;
+    const s = ensureSocket();
+    if (!s) return;
+
+    if (!isCurrentlyTyping) {
+        isCurrentlyTyping = true;
+        s.emit('typing', { token: token, thread_id: currentThreadId, is_typing: true });
+    }
+    if (typingTimeout) clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(stopTypingSignal, 2200);
+}
+
+function stopTypingSignal() {
+    if (typingTimeout) {
+        clearTimeout(typingTimeout);
+        typingTimeout = null;
+    }
+    if (isCurrentlyTyping && currentThreadId && socket) {
+        socket.emit('typing', { token: token, thread_id: currentThreadId, is_typing: false });
+    }
+    isCurrentlyTyping = false;
+}
+
+function syncGlobalUnreadDot() {
+    const dot = document.getElementById('kf-chat-unread');
+    if (!dot) return;
+    const totalUnread = allThreadsData.reduce((sum, t) => sum + (parseInt(t.unread_count) || 0), 0);
+    dot.hidden = totalUnread === 0;
+}
+
+async function markThreadAsRead(threadId) {
+    if (!threadId) return;
+    try {
+        await fetch(`/api/chat/threads/${threadId}/read`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+    } catch (e) {}
+}
+
+function dismissSafetyBanner() {
+    const banner = document.getElementById('chat-safety-banner');
+    if (banner) banner.classList.add('hidden');
+    try {
+        sessionStorage.setItem('kf_chat_safety_dismissed', '1');
+    } catch (e) {}
+}
+
+function triggerChatPhotoUpload() {
+    const photoInput = document.getElementById('chat-photo-input');
+    if (photoInput && !photoInput.disabled) {
+        photoInput.click();
+    }
+}
+
+async function handleChatPhotoSelected(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !currentThreadId) return;
+
+    const photoBtn = document.getElementById('chat-photo-btn');
+    const msgInput = document.getElementById('chat-msg-input');
+    if (photoBtn) photoBtn.disabled = true;
+
+    try {
+        const formData = new FormData();
+        formData.append('image', file);
+        const res = await fetch('/api/chat/upload-image', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            if (typeof showKfToast === 'function') {
+                showKfToast(data.error || 'Could not upload photo.', 'error');
             }
+            return;
+        }
+
+        const caption = msgInput ? msgInput.value.trim() : '';
+        stopTypingSignal();
+        const s = ensureSocket();
+        if (s) {
+            if (!s.connected) {
+                s.emit('identify', { token: token });
+                s.emit('join', { room: currentThreadId });
+            }
+            s.emit('send_message', {
+                token: token,
+                thread_id: currentThreadId,
+                message: caption,
+                image_filename: data.filename
+            });
+        }
+        if (msgInput) msgInput.value = '';
+    } catch (err) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Error uploading photo.', 'error');
+        }
+    } finally {
+        e.target.value = '';
+        if (photoBtn && currentThreadId) photoBtn.disabled = false;
+    }
+}
+
+async function blockChatPartner() {
+    if (!currentPartnerUserId) return;
+    const label = currentPartnerName || 'this user';
+    if (!confirm(`Block ${label}? You will stop interacting with them.`)) return;
+
+    try {
+        const res = await fetch('/api/block', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ user_id: currentPartnerUserId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            if (typeof showKfToast === 'function') {
+                showKfToast(`${label} has been blocked.`, 'success');
+            }
+            backToThreadList();
+        } else if (typeof showKfToast === 'function') {
+            showKfToast(data.error || 'Could not block user.', 'error');
+        }
+    } catch (err) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Network error blocking user.', 'error');
         }
     }
 }
 
-// Starts or fetches an active conversation thread for a specific product.
 async function initiateProductChat(productId) {
     try {
         const res = await fetch('/api/chat/thread', {
@@ -70,67 +370,148 @@ async function initiateProductChat(productId) {
         });
         if (res.ok) {
             const data = await res.json();
+            await loadThreads();
             joinThread(data.thread_id);
         }
-    } catch(e) {
+    } catch (e) {
         console.error('Failed to initiate product chat', e);
     }
 }
 
-// Fetches all active conversation threads for the logged-in user.
 async function loadThreads() {
+    const list = document.getElementById('thread-list');
     try {
         const response = await fetch('/api/chat/threads', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
         const threads = await response.json();
-        const list = document.getElementById('thread-list');
-        list.innerHTML = '';
-
-        if (!Array.isArray(threads) || threads.length === 0) {
-            list.innerHTML = '<p class="chat-placeholder-text">No conversations yet. Message sellers from the catalog to start negotiating!</p>';
-            return;
-        }
-
-        threads.forEach(t => {
-            const div = document.createElement('div');
-            div.className = 'thread-box' + (currentThreadId === t.thread_id ? ' active' : '');
-            div.id = `thread-item-${t.thread_id}`;
-            div.innerHTML = `
-                <span class="thread-product-name">${t.product_name}</span>
-                <div class="thread-partner-info">
-                    <span>with <strong>${t.partner_name}</strong></span>
-                    <span class="thread-price">${t.product_price_ghs ? 'GH₵ ' + t.product_price_ghs : ''}</span>
-                </div>
-            `;
-            div.onclick = () => {
-                joinThread(t.thread_id);
-                const sidebar = document.getElementById('chat-sidebar');
-                if (sidebar) sidebar.classList.remove('mobile-open');
-            };
-            list.appendChild(div);
-        });
+        allThreadsData = Array.isArray(threads) ? threads : [];
+        renderThreadList();
+        syncGlobalUnreadDot();
     } catch (e) {
-        document.getElementById('thread-list').innerHTML = '<p class="chat-placeholder-error">Error loading conversations.</p>';
+        if (list) {
+            list.innerHTML = '<p class="chat-placeholder-error">Error loading conversations.</p>';
+        }
     }
 }
 
-// Connects to a chat thread room and retrieves message history and product banner.
-async function joinThread(threadId) {
-    if (socket) socket.disconnect();
-    currentThreadId = threadId;
+function renderThreadList() {
+    const list = document.getElementById('thread-list');
+    if (!list) return;
 
-    document.querySelectorAll('.thread-box').forEach(b => b.classList.remove('active'));
-    const activeBox = document.getElementById(`thread-item-${threadId}`);
-    if (activeBox) activeBox.classList.add('active');
+    const q = (document.getElementById('chat-search-input')?.value || '').toLowerCase().trim();
+    const filtered = allThreadsData.filter(t => {
+        if (!q) return true;
+        return (t.partner_name || '').toLowerCase().includes(q) ||
+            (t.product_name || '').toLowerCase().includes(q) ||
+            (t.last_message || '').toLowerCase().includes(q);
+    });
+
+    list.innerHTML = '';
+    if (filtered.length === 0) {
+        list.innerHTML = q
+            ? '<p class="chat-placeholder-text">No matching conversations found.</p>'
+            : '<p class="chat-placeholder-text">No conversations yet. Tap Message Seller on any product to start chatting!</p>';
+        return;
+    }
+
+    filtered.forEach(t => {
+        const row = document.createElement('div');
+        row.className = 'thread-row';
+        row.id = `thread-item-${t.thread_id}`;
+
+        const initial = escChatHtml((t.partner_name || 'U').trim().charAt(0).toUpperCase());
+        const dotClass = t.partner_online ? 'online' : 'offline';
+        const statusLabel = t.partner_online
+            ? '<span class="thread-status-label online">Online</span>'
+            : (t.partner_last_seen
+                ? `<span class="thread-status-label offline" data-ts="${escChatHtml(t.partner_last_seen)}" data-ts-prefix="Active ">Active ${escChatHtml(formatRelativeTime(t.partner_last_seen))}</span>`
+                : '<span class="thread-status-label offline">Offline</span>');
+        const timeText = t.last_message_at ? formatRelativeTime(t.last_message_at) : '';
+        const preview = t.last_message ? escChatHtml(t.last_message) : 'Tap to start negotiation';
+        const priceTag = t.product_price_ghs ? `GH₵ ${t.product_price_ghs}` : '';
+        const unreadCount = parseInt(t.unread_count) || 0;
+        const unreadBadge = unreadCount > 0 ? `<span class="thread-unread-badge">${unreadCount}</span>` : '';
+
+        row.innerHTML = `
+            <div class="thread-avatar-wrap">
+                <div class="thread-avatar">${initial}</div>
+                <span class="presence-dot ${dotClass}"></span>
+            </div>
+            <div class="thread-main">
+                <div class="thread-top-line">
+                    <span class="thread-partner-name">${escChatHtml(t.partner_name || 'Market Participant')}</span>
+                    <div class="thread-top-right">
+                        <span class="thread-time" ${t.last_message_at ? `data-ts="${escChatHtml(t.last_message_at)}"` : ''}>${escChatHtml(timeText)}</span>
+                        ${unreadBadge}
+                    </div>
+                </div>
+                <div class="thread-mid-line">
+                    <span class="thread-product-pill">${escChatHtml(t.product_name || 'Produce')}</span>
+                    <span class="thread-price">${escChatHtml(priceTag)}</span>
+                </div>
+                <div class="thread-bottom-line">
+                    <span class="thread-preview">${preview}</span>
+                    ${statusLabel}
+                </div>
+            </div>
+        `;
+        row.onclick = () => joinThread(t.thread_id);
+        list.appendChild(row);
+    });
+}
+
+function updateHeaderPresence() {
+    const dot = document.getElementById('chat-header-dot');
+    const statusEl = document.getElementById('chat-header-status');
+    if (dot) {
+        dot.classList.remove('online', 'offline');
+        dot.classList.add(currentPartnerOnline ? 'online' : 'offline');
+    }
+    if (statusEl) {
+        statusEl.classList.remove('online');
+        statusEl.removeAttribute('data-ts');
+        statusEl.removeAttribute('data-ts-prefix');
+        if (currentPartnerOnline) {
+            statusEl.innerText = 'Online now';
+            statusEl.classList.add('online');
+        } else if (currentPartnerLastSeen) {
+            statusEl.setAttribute('data-ts', currentPartnerLastSeen);
+            statusEl.setAttribute('data-ts-prefix', 'Last seen ');
+            statusEl.innerText = 'Last seen ' + formatRelativeTime(currentPartnerLastSeen);
+        } else {
+            statusEl.innerText = 'Offline';
+        }
+    }
+}
+
+async function joinThread(threadId) {
+    stopTypingSignal();
+    hidePartnerTyping();
+    currentThreadId = threadId;
+    showActiveThread();
 
     const input = document.getElementById('chat-msg-input');
     const sendBtn = document.getElementById('chat-send-btn');
+    const photoBtn = document.getElementById('chat-photo-btn');
     const quickChips = document.getElementById('chat-quick-chips');
+    const actionsEl = document.getElementById('chat-header-actions');
+    const safetyBanner = document.getElementById('chat-safety-banner');
     input.disabled = false;
     sendBtn.disabled = false;
+    if (photoBtn) photoBtn.disabled = false;
+    if (actionsEl) actionsEl.innerHTML = '';
     quickChips.classList.remove('hidden');
-    input.focus();
+    if (safetyBanner) {
+        const dismissed = sessionStorage.getItem('kf_chat_safety_dismissed') === '1';
+        safetyBanner.classList.toggle('hidden', dismissed);
+    }
+
+    const match = allThreadsData.find(t => parseInt(t.thread_id) === parseInt(threadId));
+    if (match) {
+        match.unread_count = 0;
+        syncGlobalUnreadDot();
+    }
 
     const box = document.getElementById('chat-history');
     box.innerHTML = '<p class="chat-loading-text">Loading messages...</p>';
@@ -141,22 +522,50 @@ async function joinThread(threadId) {
         });
         if (threadRes.ok) {
             const td = await threadRes.json();
-            document.getElementById('chat-header-title').innerText = td.partner_name || 'Market Participant';
-            
+            const partnerName = td.partner_name || 'Market Participant';
+            currentPartnerName = partnerName;
+            document.getElementById('chat-header-title').innerText = partnerName;
+            document.getElementById('chat-header-avatar').innerText = partnerName.trim().charAt(0).toUpperCase();
+
+            currentPartnerUserId = td.partner_user_id;
+            currentPartnerOnline = !!td.partner_online;
+            currentPartnerLastSeen = td.partner_last_seen || null;
+            updateHeaderPresence();
+
+            if (actionsEl && currentPartnerUserId) {
+                actionsEl.innerHTML = '';
+                const reportBtn = document.createElement('button');
+                reportBtn.type = 'button';
+                reportBtn.className = 'chat-header-action-btn';
+                reportBtn.innerText = 'Report';
+                reportBtn.onclick = () => {
+                    if (typeof openReportModal === 'function') {
+                        openReportModal('user', currentPartnerUserId, currentPartnerName);
+                    }
+                };
+                const blockBtn = document.createElement('button');
+                blockBtn.type = 'button';
+                blockBtn.className = 'chat-header-action-btn danger';
+                blockBtn.innerText = 'Block';
+                blockBtn.onclick = blockChatPartner;
+                actionsEl.appendChild(reportBtn);
+                actionsEl.appendChild(blockBtn);
+            }
+
             const banner = document.getElementById('pinned-product-banner');
             banner.classList.remove('hidden');
             document.getElementById('pinned-product-name').innerText = td.product_name;
             document.getElementById('pinned-product-price').innerText = `GH₵ ${td.product_price_ghs}`;
             const link = document.getElementById('pinned-product-link');
-            if (td.seller_id) {
-                link.href = `/store/${td.seller_id}?highlight=${td.product_id}`;
-            } else if (td.product_id) {
-                link.href = `/product/${td.product_id}`;
+            if (td.product_id) {
+                link.href = `/ad/${td.product_id}`;
+            } else if (td.seller_id) {
+                link.href = `/store/${td.seller_id}`;
             } else {
                 link.href = '/';
             }
         }
-    } catch(e) {}
+    } catch (e) {}
 
     try {
         const response = await fetch(`/api/chat/messages/${threadId}`, {
@@ -164,55 +573,46 @@ async function joinThread(threadId) {
         });
         const messages = await response.json();
         box.innerHTML = '';
-        if (messages.length === 0) {
+        if (!Array.isArray(messages) || messages.length === 0) {
             box.innerHTML = `
                 <div class="chat-empty-convo">
                     <p>This is the start of your conversation.</p>
-                    <p class="chat-empty-sub">Send a message or pick a suggestion below to start!</p>
+                    <p class="chat-empty-sub">Send a message or tap a quick reply below to start!</p>
                 </div>
             `;
         } else {
-            messages.forEach(m => appendMessage(m.message, parseInt(m.sender_id) === myUserId));
+            messages.forEach(m => appendMessage(m.message, parseInt(m.sender_id) === myUserId, m.created_at, m.image_url));
         }
     } catch (e) {
         box.innerHTML = '<p class="chat-placeholder-error">Failed to load messages.</p>';
     }
 
-    socket = io();
-    socket.emit('join', { room: threadId });
-    socket.on('receive_message', function (data) {
-        if (data.thread_id == currentThreadId) {
-            appendMessage(data.message, parseInt(data.sender_id) === myUserId);
-        }
-    });
-    socket.on('error', function (data) {
-        console.error('Socket error:', data);
-    });
+    const s = ensureSocket();
+    if (s) {
+        s.emit('join', { room: threadId });
+    }
+    input.focus();
 }
 
-// Fills input field with quick reply text and triggers send.
 function sendQuickReply(text) {
     const input = document.getElementById('chat-msg-input');
     input.value = text;
     sendMessage();
 }
 
-// Emits new chat message through WebSocket to the active thread room.
 function sendMessage() {
     const input = document.getElementById('chat-msg-input');
     const msgText = input.value.trim();
     if (!msgText || !currentThreadId) return;
 
-    if (socket && socket.connected) {
-        socket.emit('send_message', {
-            token: token,
-            thread_id: currentThreadId,
-            message: msgText
-        });
-    } else {
-        socket = io();
-        socket.emit('join', { room: currentThreadId });
-        socket.emit('send_message', {
+    stopTypingSignal();
+    const s = ensureSocket();
+    if (s) {
+        if (!s.connected) {
+            s.emit('identify', { token: token });
+            s.emit('join', { room: currentThreadId });
+        }
+        s.emit('send_message', {
             token: token,
             thread_id: currentThreadId,
             message: msgText
@@ -223,12 +623,39 @@ function sendMessage() {
     input.focus();
 }
 
-// Renders a sent or received chat message bubble in the history container.
-function appendMessage(text, isMine) {
+function appendMessage(text, isMine, createdAt, imageUrl) {
     const historyBox = document.getElementById('chat-history');
     const div = document.createElement('div');
     div.className = 'msg-bubble ' + (isMine ? 'msg-mine' : 'msg-theirs');
-    div.innerText = text;
+
+    if (imageUrl) {
+        const imgLink = document.createElement('a');
+        imgLink.href = imageUrl;
+        imgLink.target = '_blank';
+        imgLink.rel = 'noopener';
+        imgLink.className = 'msg-image-link';
+
+        const imgEl = document.createElement('img');
+        imgEl.src = imageUrl;
+        imgEl.alt = 'Shared produce photo';
+        imgEl.className = 'msg-image';
+        imgLink.appendChild(imgEl);
+        div.appendChild(imgLink);
+    }
+
+    if (text) {
+        const textEl = document.createElement('span');
+        textEl.innerText = text;
+        div.appendChild(textEl);
+    }
+
+    const tsIso = createdAt || new Date().toISOString();
+    const timeEl = document.createElement('span');
+    timeEl.className = 'msg-time';
+    timeEl.setAttribute('data-ts', tsIso);
+    timeEl.innerText = formatRelativeTime(tsIso);
+    div.appendChild(timeEl);
+
     historyBox.appendChild(div);
     historyBox.scrollTop = historyBox.scrollHeight;
 }

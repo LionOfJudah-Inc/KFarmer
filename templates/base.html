@@ -573,6 +573,17 @@
                             if (upgradeSection) upgradeSection.hidden = false;
                         }
                     }
+
+                    const unreadRes = await fetch('/api/chat/unread-count', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (unreadRes.ok) {
+                        const unreadData = await unreadRes.json();
+                        const chatDot = document.getElementById('kf-chat-unread');
+                        if (chatDot) {
+                            chatDot.hidden = !(unreadData && unreadData.unread_count > 0);
+                        }
+                    }
                 } catch(e) {}
             } else {
                 if (unauthGroup) unauthGroup.hidden = false;

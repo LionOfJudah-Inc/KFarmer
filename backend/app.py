@@ -79,6 +79,12 @@ with app.app_context():
             db.session.execute(
                 text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;")
             )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT TRUE;")
+            )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS image_filename VARCHAR(255) NULL;")
+            )
             db.session.commit()
         except Exception as e:
             db.session.rollback()

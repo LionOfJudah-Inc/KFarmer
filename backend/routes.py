@@ -42,12 +42,15 @@ from utils import (
     rate_limit,
 )
 from mailer import enqueue_email, dispatch_outbox_async
+from sockets import is_user_online, get_last_seen_iso
 
 main_bp = Blueprint("main", __name__)
 
 from datetime import datetime, timezone, timedelta
 import os
 import secrets
+import time
+import uuid
 from werkzeug.utils import secure_filename
 
 # File Upload Engine Settings
@@ -1142,6 +1145,30 @@ def create_thread(current_user):
     return jsonify({"thread_id": thread.id}), 200
 
 
+def _resolve_thread_partner(thread, current_user, seller_prof):
+    """Return (partner_name, partner_user_id, partner_online, partner_last_seen) for a thread."""
+    if current_user.id == thread.buyer_id:
+        partner_name = seller_prof.business_name if seller_prof else "Seller"
+        partner_user_id = seller_prof.user_id if seller_prof else None
+    else:
+        buyer_user = User.query.get(thread.buyer_id)
+        partner_name = (buyer_user.full_name or buyer_user.email) if buyer_user else "User"
+        partner_user_id = buyer_user.id if buyer_user else None
+
+    return (
+        partner_name,
+        partner_user_id,
+        is_user_online(partner_user_id),
+        get_last_seen_iso(partner_user_id),
+    )
+
+
+def _format_utc_iso(dt):
+    if not dt:
+        return None
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 @main_bp.route("/api/chat/threads", methods=["GET"])
 @token_required
 def get_threads(current_user):
@@ -1158,22 +1185,64 @@ def get_threads(current_user):
         product_name = p.name if p else "Deleted Product"
         product_price_ghs = round(p.price_pesewas / 100, 2) if (p and p.price_pesewas) else 0
         seller_prof = SellerProfile.query.get(t.seller_id)
-        partner = (
-            seller_prof.business_name
-            if seller_prof and current_user.id == t.buyer_id
-            else (User.query.get(t.buyer_id).full_name or User.query.get(t.buyer_id).email if User.query.get(t.buyer_id) else "User")
+        partner_name, partner_user_id, partner_online, partner_last_seen = _resolve_thread_partner(
+            t, current_user, seller_prof
         )
+        last_msg = (
+            ChatMessage.query.filter_by(thread_id=t.id)
+            .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+            .first()
+        )
+        last_msg_at = last_msg.created_at if last_msg else t.updated_at
+        unread_count = ChatMessage.query.filter(
+            ChatMessage.thread_id == t.id,
+            ChatMessage.sender_id != current_user.id,
+            ChatMessage.is_read == False,
+        ).count()
+        last_message_preview = ""
+        if last_msg:
+            last_message_preview = last_msg.message or ("[Photo]" if last_msg.image_filename else "")
+
         result.append(
             {
                 "thread_id": t.id,
                 "product_id": t.product_id,
                 "product_name": product_name,
                 "product_price_ghs": product_price_ghs,
-                "partner_name": partner,
-                "is_seller": current_user.id != t.buyer_id
+                "partner_name": partner_name,
+                "partner_user_id": partner_user_id,
+                "partner_online": partner_online,
+                "partner_last_seen": partner_last_seen,
+                "last_message": last_message_preview,
+                "last_message_at": _format_utc_iso(last_msg_at),
+                "unread_count": unread_count,
+                "is_seller": current_user.id != t.buyer_id,
             }
         )
     return jsonify(result), 200
+
+
+@main_bp.route("/api/chat/unread-count", methods=["GET"])
+@token_required
+def get_chat_unread_count(current_user):
+    seller_prof_id = (
+        current_user.seller_profile.id if current_user.seller_profile else -1
+    )
+    threads = ChatThread.query.filter(
+        (ChatThread.buyer_id == current_user.id)
+        | (ChatThread.seller_id == seller_prof_id)
+    ).all()
+    thread_ids = [t.id for t in threads]
+    if not thread_ids:
+        return jsonify({"unread_count": 0}), 200
+
+    unread_count = ChatMessage.query.filter(
+        ChatMessage.thread_id.in_(thread_ids),
+        ChatMessage.sender_id != current_user.id,
+        ChatMessage.is_read == False,
+    ).count()
+    return jsonify({"unread_count": unread_count}), 200
+
 
 @main_bp.route("/api/chat/thread/<int:thread_id>", methods=["GET"])
 @token_required
@@ -1181,10 +1250,8 @@ def get_thread_detail(current_user, thread_id):
     t = ChatThread.query.get_or_404(thread_id)
     p = Product.query.get(t.product_id)
     seller_prof = SellerProfile.query.get(t.seller_id)
-    partner = (
-        seller_prof.business_name
-        if seller_prof and current_user.id == t.buyer_id
-        else (User.query.get(t.buyer_id).full_name or User.query.get(t.buyer_id).email if User.query.get(t.buyer_id) else "User")
+    partner_name, partner_user_id, partner_online, partner_last_seen = _resolve_thread_partner(
+        t, current_user, seller_prof
     )
     return jsonify({
         "thread_id": t.id,
@@ -1194,22 +1261,122 @@ def get_thread_detail(current_user, thread_id):
         "product_price_ghs": round(p.price_pesewas / 100, 2) if (p and p.price_pesewas) else 0,
         "weight_kg": round(p.weight_grams / 1000, 2) if (p and p.weight_grams) else None,
         "seller_name": seller_prof.business_name if seller_prof else "Seller",
-        "partner_name": partner,
-        "region": seller_prof.region if seller_prof else "Ghana"
+        "partner_name": partner_name,
+        "partner_user_id": partner_user_id,
+        "partner_online": partner_online,
+        "partner_last_seen": partner_last_seen,
+        "region": seller_prof.region if seller_prof else "Ghana",
     }), 200
+
 
 @main_bp.route("/api/chat/messages/<int:thread_id>", methods=["GET"])
 @token_required
 def get_messages(current_user, thread_id):
+    ChatThread.query.get_or_404(thread_id)
+    unread_msgs = ChatMessage.query.filter(
+        ChatMessage.thread_id == thread_id,
+        ChatMessage.sender_id != current_user.id,
+        ChatMessage.is_read == False,
+    ).all()
+    if unread_msgs:
+        for msg in unread_msgs:
+            msg.is_read = True
+        db.session.commit()
+
     messages = (
         ChatMessage.query.filter_by(thread_id=thread_id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .all()
     )
     return (
-        jsonify([{"sender_id": m.sender_id, "message": m.message} for m in messages]),
+        jsonify([
+            {
+                "id": m.id,
+                "sender_id": m.sender_id,
+                "message": m.message,
+                "image_filename": m.image_filename,
+                "image_url": f"/api/chat/image/{m.image_filename}" if m.image_filename else None,
+                "created_at": _format_utc_iso(m.created_at),
+            }
+            for m in messages
+        ]),
         200,
     )
+
+
+@main_bp.route("/api/chat/threads/<int:thread_id>/read", methods=["POST"])
+@token_required
+def mark_thread_read(current_user, thread_id):
+    ChatThread.query.get_or_404(thread_id)
+    unread_msgs = ChatMessage.query.filter(
+        ChatMessage.thread_id == thread_id,
+        ChatMessage.sender_id != current_user.id,
+        ChatMessage.is_read == False,
+    ).all()
+    if unread_msgs:
+        for msg in unread_msgs:
+            msg.is_read = True
+        db.session.commit()
+    return jsonify({"message": "Marked as read"}), 200
+
+
+@main_bp.route("/api/chat/upload-image", methods=["POST"])
+@rate_limit(20, 900, "chat_image")
+@token_required
+def upload_chat_image(current_user):
+    file_obj = request.files.get("image") or request.files.get("file")
+    if not file_obj or not file_obj.filename:
+        return jsonify({"error": "Image file is required."}), 400
+
+    filename = secure_filename(file_obj.filename)
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in {"png", "jpg", "jpeg", "webp"}:
+        return jsonify({"error": "Invalid image type. Allowed: png, jpg, jpeg, webp."}), 400
+
+    raw_bytes = file_obj.read()
+    if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
+        return jsonify({"error": "Image must be non-empty and under 5 MB."}), 400
+
+    unique_name = f"chat_{current_user.id}_{int(time.time())}_{uuid.uuid4().hex[:6]}_{filename}"
+    content_type = file_obj.mimetype or f"image/{'jpeg' if ext == 'jpg' else ext}"
+    _store_uploaded_document(unique_name, raw_bytes, content_type)
+    db.session.commit()
+
+    try:
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        with open(os.path.join(UPLOAD_FOLDER, unique_name), "wb") as fp:
+            fp.write(raw_bytes)
+    except Exception as exc:
+        logger.warning(f"Local chat image disk cache skipped: {exc}")
+
+    return jsonify({
+        "filename": unique_name,
+        "url": f"/api/chat/image/{unique_name}",
+    }), 201
+
+
+@main_bp.route("/api/chat/image/<path:filename>", methods=["GET"])
+def serve_chat_image(filename):
+    safe_name = os.path.basename(filename or "").strip()
+    if not safe_name:
+        return jsonify({"error": "Invalid image name."}), 400
+
+    doc = UploadedDocument.query.filter_by(filename=safe_name).first()
+    if doc:
+        return Response(
+            doc.data,
+            mimetype=doc.content_type or "image/jpeg",
+            headers={
+                "Content-Disposition": f'inline; filename="{safe_name}"',
+                "Cache-Control": "public, max-age=86400",
+            },
+        )
+
+    candidate = os.path.join(UPLOAD_FOLDER, safe_name)
+    if os.path.isfile(candidate):
+        return send_file(candidate)
+
+    return jsonify({"error": "Image not found."}), 404
 
 
 @main_bp.route("/api/report", methods=["POST"])

@@ -40,6 +40,12 @@ IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('moderation
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('saved_items') AND name = 'saved_at_discount')
     ALTER TABLE saved_items ADD saved_at_discount BIT DEFAULT 0 NOT NULL;
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'is_read')
+    ALTER TABLE chat_messages ADD is_read BIT DEFAULT 1 NOT NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'image_filename')
+    ALTER TABLE chat_messages ADD image_filename NVARCHAR(255) NULL;
+
 UPDATE users SET role = 'admin' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'admin';
 UPDATE users SET role = 'buyer' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'buyer';
 UPDATE products SET logistics_type = LOWER(CAST(logistics_type AS VARCHAR(50)));
