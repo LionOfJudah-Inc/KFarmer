@@ -64,6 +64,15 @@ with app.app_context():
         except Exception as e:
             logger.warning(f"Migration notice: {e}")
 
+    try:
+        from models import Category
+        if Category.query.count() == 0:
+            for cat_name in ["Tubers", "Grains", "Vegetables", "Fruits", "Livestock", "Poultry", "Fertilizers"]:
+                db.session.add(Category(name=cat_name))
+            db.session.commit()
+    except Exception as e:
+        logger.warning(f"Category seed notice: {e}")
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     debug = os.environ.get("FLASK_DEBUG", "0") == "1"
