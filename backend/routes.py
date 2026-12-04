@@ -720,6 +720,98 @@ def get_products():
     ]
     return jsonify(result), 200
 
+
+@main_bp.route("/api/products/<int:product_id>", methods=["GET"])
+def get_product_detail(product_id):
+    product = Product.query.filter_by(id=product_id, is_active=True).first()
+    if not product:
+        return jsonify({"error": "Produce listing not found."}), 404
+
+    seller_prof = SellerProfile.query.get(product.seller_id)
+    cat = Category.query.get(product.category_id)
+
+    current_user_id = None
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token_str = auth_header.split(" ", 1)[1].strip()
+        try:
+            import jwt
+            from utils import SECRET_KEY
+            payload = jwt.decode(token_str, SECRET_KEY, algorithms=["HS256"])
+            current_user_id = int(payload["sub"])
+        except Exception:
+            current_user_id = None
+
+    now = datetime.now(timezone.utc)
+    expires = product.discount_expires_at
+    if expires and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+
+    is_deal_active = bool(
+        product.discount_price_pesewas and (not expires or expires > now)
+    )
+    is_saved = bool(
+        current_user_id
+        and SavedItem.query.filter_by(
+            user_id=current_user_id, product_id=product.id
+        ).first()
+    )
+    is_owner = bool(
+        current_user_id
+        and seller_prof
+        and seller_prof.user_id == current_user_id
+    )
+
+    avg_rating = None
+    if seller_prof:
+        reviews = Review.query.filter_by(reviewee_id=seller_prof.user_id).all()
+        if reviews:
+            avg_rating = round(sum(r.rating for r in reviews) / len(reviews), 1)
+
+    return jsonify(
+        {
+            "id": product.id,
+            "name": product.name,
+            "description": product.description,
+            "category_id": product.category_id,
+            "category_name": cat.name if cat else "Produce",
+            "logistics": (
+                product.logistics_type.value
+                if hasattr(product.logistics_type, "value")
+                else str(product.logistics_type or "pickup")
+            ),
+            "price_pesewas": product.price_pesewas,
+            "price_ghs": round(product.price_pesewas / 100, 2) if product.price_pesewas else 0.0,
+            "discount_price_pesewas": product.discount_price_pesewas if is_deal_active else None,
+            "discount_price_ghs": (
+                round(product.discount_price_pesewas / 100, 2)
+                if (is_deal_active and product.discount_price_pesewas)
+                else None
+            ),
+            "discount_expires_at": (
+                _format_utc_iso(expires) if (is_deal_active and expires) else None
+            ),
+            "is_deal_active": is_deal_active,
+            "weight_grams": product.weight_grams,
+            "weight_kg": round(product.weight_grams / 1000, 2) if product.weight_grams else None,
+            "seller_id": product.seller_id,
+            "seller_name": seller_prof.business_name if seller_prof else "Market Seller",
+            "seller_type": (
+                seller_prof.seller_type.value
+                if (seller_prof and hasattr(seller_prof.seller_type, "value"))
+                else "Seller"
+            ).title(),
+            "is_verified": bool(seller_prof and seller_prof.is_verified),
+            "region": seller_prof.region if (seller_prof and seller_prof.region) else "Ghana",
+            "town": None,
+            "rating": avg_rating,
+            "is_saved": is_saved,
+            "is_owner": is_owner,
+            "created_at": _format_utc_iso(product.created_at),
+        }
+    ), 200
+
+
 @main_bp.route("/api/products/<int:id>", methods=["PUT"])
 @token_required
 def update_product(current_user, id):
@@ -2520,6 +2612,11 @@ def chat_page():
 @main_bp.route("/store/<int:seller_id>")
 def store_page(seller_id):
     return render_template("store.html", seller_id=seller_id)
+
+
+@main_bp.route("/ad/<int:product_id>")
+def ad_detail_page(product_id):
+    return render_template("ad.html", product_id=product_id)
 
 
 @main_bp.route("/product/<int:product_id>")

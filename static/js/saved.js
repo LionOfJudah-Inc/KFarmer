@@ -93,7 +93,7 @@ async function fetchSaved() {
             }
 
             card.innerHTML = `
-                <h3>${product.name}</h3>
+                <h3><a href="/ad/${product.id}" class="saved-card-title-link">${product.name}</a></h3>
                 <p><strong>Seller:</strong> ${product.seller} ${product.is_verified ? '<span class="kf-badge-verified">VERIFIED</span>' : ''}</p>
                 <p><strong>Category:</strong> ${product.category}${weightText}</p>
                 <p><strong>Location:</strong> ${product.region || 'Ghana'}</p>
