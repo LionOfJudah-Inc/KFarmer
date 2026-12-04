@@ -81,8 +81,9 @@
 .edit-save-btn {
     flex: 1;
 }
-#edit-modal.hidden {
-    display: none;
+#edit-modal.hidden,
+.dashboard-modal-backdrop.hidden {
+    display: none !important;
 }
 
 /* Dashboard Tabs */
@@ -192,7 +193,7 @@
 
 /* Edit Modal */
 .dashboard-modal-backdrop {
-    display: none;
+    display: block;
     position: fixed;
     top: 0; left: 0;
     width: 100%; height: 100%;
@@ -200,7 +201,7 @@
     z-index: 1000;
 }
 .dashboard-modal {
-    display: none;
+    display: block;
     position: fixed;
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);

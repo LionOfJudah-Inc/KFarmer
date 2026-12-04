@@ -141,20 +141,51 @@ async function fetchMyProducts() {
         products.forEach(p => {
             const el = document.createElement('div');
             el.className = 'kf-product-card';
-            
-            const safeName = (p.name || '').replace(/'/g, "&#39;");
-            const safeDesc = (p.description || '').replace(/'/g, "&#39;").replace(/\\n/g, " ");
-            const exp = p.discount_expires_at || '';
-            
-            el.innerHTML = `
-                <h4>${p.name}</h4>
-                <p>Price: ${(p.price_pesewas / 100).toFixed(2)} GHS</p>
-                ${p.discount_price_pesewas ? `<p class="card-deal-text">Flash Deal: ${(p.discount_price_pesewas / 100).toFixed(2)} GHS</p>` : ''}
-                <div class="card-actions">
-                    <button onclick="openEditModal(${p.id}, '${safeName}', '${safeDesc}', ${p.price_pesewas}, ${p.discount_price_pesewas || "''"}, '${exp}')" class="btn-primary btn-sm edit-btn-flex">Edit / Deal</button>
-                    <button onclick="deleteProduct(${p.id}, '${safeName}')" class="btn-danger btn-sm card-btn-danger">Delete</button>
-                </div>
-            `;
+
+            const titleEl = document.createElement('h4');
+            titleEl.innerText = p.name || '';
+            el.appendChild(titleEl);
+
+            const priceEl = document.createElement('p');
+            priceEl.innerText = `Price: ${(p.price_pesewas / 100).toFixed(2)} GHS`;
+            el.appendChild(priceEl);
+
+            if (p.discount_price_pesewas) {
+                const dealEl = document.createElement('p');
+                dealEl.className = 'card-deal-text';
+                dealEl.innerText = `Flash Deal: ${(p.discount_price_pesewas / 100).toFixed(2)} GHS`;
+                el.appendChild(dealEl);
+            }
+
+            const actionsEl = document.createElement('div');
+            actionsEl.className = 'card-actions';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn-primary btn-sm edit-btn-flex';
+            editBtn.innerText = 'Edit / Deal';
+            editBtn.addEventListener('click', () => {
+                openEditModal(
+                    p.id,
+                    p.name || '',
+                    p.description || '',
+                    p.price_pesewas,
+                    p.discount_price_pesewas || '',
+                    p.discount_expires_at || ''
+                );
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn-danger btn-sm card-btn-danger';
+            delBtn.innerText = 'Delete';
+            delBtn.addEventListener('click', () => {
+                deleteProduct(p.id, p.name || '');
+            });
+
+            actionsEl.appendChild(editBtn);
+            actionsEl.appendChild(delBtn);
+            el.appendChild(actionsEl);
             grid.appendChild(el);
         });
     } catch(e) {
@@ -177,11 +208,15 @@ function openEditModal(id, name, desc, pricePesewas, discountPesewas, expires) {
     } else {
         durSelect.value = '';
     }
+    const backdrop = document.getElementById('edit-modal-backdrop');
+    if (backdrop) backdrop.classList.remove('hidden');
     document.getElementById('edit-modal').classList.remove('hidden');
 }
 
 // Closes the product edit modal dialog.
 function closeEditModal() {
+    const backdrop = document.getElementById('edit-modal-backdrop');
+    if (backdrop) backdrop.classList.add('hidden');
     document.getElementById('edit-modal').classList.add('hidden');
 }
 
