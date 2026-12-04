@@ -90,6 +90,20 @@
         <p id="kf_reg_error_msg" class="error-msg"></p>
         <p class="auth-redirect">Already have an account? <a href="/login">Log in here</a></p>
     </form>
+
+    <div id="kf-verify-panel" class="kf-verify-panel hidden">
+        <h3>Verify Your Email</h3>
+        <p class="panel-sub" id="kf_verify_sub">Enter the 6-digit verification code sent to your email address.</p>
+        <div class="kf-input-row">
+            <label for="kf_verify_otp">6-Digit Verification Code</label>
+            <input type="text" id="kf_verify_otp" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code" required>
+        </div>
+        <div class="kf-verify-actions">
+            <button type="button" id="kf-verify-otp-btn" class="kf-submit-btn btn-primary">Verify Email</button>
+            <button type="button" id="kf-resend-otp-btn" class="btn-secondary">Resend Code</button>
+        </div>
+        <p id="kf_verify_status_msg" class="kf-verify-status hidden"></p>
+    </div>
 </section>
 
 <!-- TERMS & CONDITIONS MODAL PREVIEW -->

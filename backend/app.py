@@ -8,6 +8,7 @@ except ImportError:
 
 from flask import Flask
 from flask_socketio import SocketIO
+from sqlalchemy import text
 from werkzeug.middleware.proxy_fix import ProxyFix
 from models import db
 from routes import main_bp
@@ -50,11 +51,21 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
 db.init_app(app)
 app.register_blueprint(main_bp)
 
+
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    return response
+
+
 cors_origins = os.environ.get("CORS_ORIGINS", "*")
 socketio = SocketIO(app, cors_allowed_origins=cors_origins)
 init_sockets(socketio)
 
-# 4. Build Tables & Run MSSQL Migrations Only When Using SQL Server
+# 4. Build Tables & Run Migrations
 with app.app_context():
     db.create_all()
     if db_uri.startswith("mssql"):
@@ -63,6 +74,15 @@ with app.app_context():
             run_migration(app)
         except Exception as e:
             logger.warning(f"Migration notice: {e}")
+    elif db_uri.startswith("postgresql"):
+        try:
+            db.session.execute(
+                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;")
+            )
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            logger.warning(f"PostgreSQL column notice: {e}")
 
     try:
         from models import Category
@@ -72,6 +92,40 @@ with app.app_context():
             db.session.commit()
     except Exception as e:
         logger.warning(f"Category seed notice: {e}")
+
+    admin_email_env = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    admin_password_env = os.environ.get("ADMIN_PASSWORD", "")
+    if admin_email_env and admin_password_env:
+        try:
+            from models import User, UserRole
+            from utils import normalize_unicode
+            from werkzeug.security import generate_password_hash
+
+            normalized_email = normalize_unicode(admin_email_env).lower()
+            existing_admin = User.query.filter_by(email=normalized_email).first()
+            if not existing_admin:
+                admin_user = User(
+                    email=normalized_email,
+                    password_hash=generate_password_hash(
+                        admin_password_env, method="pbkdf2:sha256", salt_length=16
+                    ),
+                    full_name="Platform Administrator",
+                    role=UserRole.ADMIN,
+                    is_active=True,
+                    is_deleted=False,
+                    terms_agreed=True,
+                )
+                db.session.add(admin_user)
+                db.session.commit()
+                logger.info(f"Master Admin initialized for {normalized_email}")
+            elif existing_admin.role != UserRole.ADMIN:
+                existing_admin.role = UserRole.ADMIN
+                existing_admin.is_active = True
+                existing_admin.is_deleted = False
+                db.session.commit()
+                logger.info(f"Master Admin role verified for {normalized_email}")
+        except Exception as e:
+            logger.warning(f"Admin bootstrap notice: {e}")
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

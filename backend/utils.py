@@ -1,10 +1,13 @@
 import os
 import re
 import json
+import time
 import uuid
 import logging
+import threading
 import unicodedata
 import jwt
+from collections import deque
 from datetime import datetime, timezone, timedelta
 from functools import wraps
 from flask import request, jsonify
@@ -167,3 +170,48 @@ def paginate_keyset(query, id_column, last_id=None, limit=20):
     if last_id is not None and int(last_id) > 0:
         query = query.filter(id_column < int(last_id))
     return query.order_by(id_column.desc()).limit(limit).all()
+
+
+# --- THREAD-SAFE BOUNDED SLIDING-WINDOW RATE LIMITER (Invariant 1 & 5) ---
+_RATE_BUCKETS = {}
+_RATE_LOCK = threading.Lock()
+_MAX_RATE_KEYS = 10000
+
+
+def rate_limit(max_requests, window_seconds, scope="default"):
+    """Enforce per-IP sliding-window rate limits with bounded memory."""
+    def decorator(f):
+        @wraps(f)
+        def wrapped(*args, **kwargs):
+            if os.environ.get("DISABLE_RATE_LIMIT") == "1":
+                return f(*args, **kwargs)
+
+            client_ip = request.remote_addr or "unknown"
+            key = (scope, client_ip)
+            now = time.monotonic()
+            cutoff = now - window_seconds
+
+            with _RATE_LOCK:
+                if len(_RATE_BUCKETS) >= _MAX_RATE_KEYS:
+                    _RATE_BUCKETS.clear()
+
+                bucket = _RATE_BUCKETS.get(key)
+                if bucket is None:
+                    bucket = deque()
+                    _RATE_BUCKETS[key] = bucket
+
+                while bucket and bucket[0] <= cutoff:
+                    bucket.popleft()
+
+                if len(bucket) >= max_requests:
+                    retry_after = max(1, int(bucket[0] + window_seconds - now) + 1)
+                    logger.warning(f"Rate limit exceeded for scope={scope} ip={client_ip}")
+                    resp = jsonify({"error": "Too many requests. Please wait before trying again."})
+                    resp.headers["Retry-After"] = str(retry_after)
+                    return resp, 429
+
+                bucket.append(now)
+
+            return f(*args, **kwargs)
+        return wrapped
+    return decorator

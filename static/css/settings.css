@@ -386,8 +386,8 @@
 }
 
 .forest-preview {
-    background: #080e0a;
-    border-color: #1b3322;
+    background: #121f17;
+    border-color: #335941;
 }
 
 .forest-preview .preview-header {
@@ -404,8 +404,8 @@
 
 .forest-preview .preview-box {
     flex: 1;
-    background: #0d1710;
-    border: 1px solid #1b3322;
+    background: #1b2e22;
+    border: 1px solid #335941;
     border-radius: 4px;
 }
 
@@ -681,7 +681,7 @@ input:checked + .switch-slider:before {
    DEEP FARM FOREST NIGHT - DARK MODE SYSTEM FOR SETTINGS
    ========================================================================== */
 body.dark-mode {
-    background-color: #080e0a !important;
+    background-color: #121f17 !important;
     color: #f1f5f3 !important;
 }
 
@@ -689,13 +689,13 @@ body.dark-mode .settings-hero-card,
 body.dark-mode .st-card,
 body.dark-mode .st-security-card,
 body.dark-mode .settings-tab-btn {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 
 body.dark-mode .settings-tab-btn:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     border-color: #22c55e !important;
     color: #4ade80 !important;
 }
@@ -707,13 +707,13 @@ body.dark-mode .settings-tab-btn.active {
 }
 
 body.dark-mode .theme-option-card {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
 }
 
 body.dark-mode .theme-option-card:hover {
     border-color: var(--green-500) !important;
-    background: #142319 !important;
+    background: #243d2d !important;
 }
 
 body.dark-mode .theme-option-card.active {
@@ -745,36 +745,36 @@ body.dark-mode .st-select,
 body.dark-mode .st-textarea,
 body.dark-mode .st-upload-box,
 body.dark-mode .st-tos-scroll {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 
 body.dark-mode .btn-secondary {
-    background: #142319 !important;
-    border-color: #1b3322 !important;
+    background: #243d2d !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 
 body.dark-mode .btn-secondary:hover {
-    background: #1b3322 !important;
+    background: #335941 !important;
     border-color: #22c55e !important;
 }
 
 body.dark-mode .btn-dark {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #cbd5e1 !important;
 }
 
 body.dark-mode .btn-dark:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     border-color: #94a3b8 !important;
     color: #fff !important;
 }
 
 body.dark-mode .st-security-action {
-    border-bottom-color: #1b3322 !important;
+    border-bottom-color: #335941 !important;
 }
 
 /* SUPPORT CHANNELS IN SETTINGS */
@@ -832,11 +832,11 @@ body.dark-mode .st-security-action {
 .icon-mail .kf-svg-icon { stroke: #ef4444; }
 
 body.dark-mode .support-channel-card {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f8fafc !important;
 }
 body.dark-mode .support-channel-card:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     border-color: #22c55e !important;
 }

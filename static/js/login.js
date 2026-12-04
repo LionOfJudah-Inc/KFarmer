@@ -23,12 +23,13 @@ function clearForgotStatus() {
 
 document.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('registered')) {
-        const infoMsg = document.getElementById('kf_login_info_msg');
-        if (infoMsg) {
-            infoMsg.style.display = 'block';
-            infoMsg.innerText = "Account created successfully! Please sign in with your email and password to access the marketplace.";
-        }
+    const infoMsg = document.getElementById('kf_login_info_msg');
+    if (params.get('verified') && infoMsg) {
+        infoMsg.style.display = 'block';
+        infoMsg.innerText = "Email verified successfully! You can now sign in to KFarmer.";
+    } else if (params.get('registered') && infoMsg) {
+        infoMsg.style.display = 'block';
+        infoMsg.innerText = "Account created successfully! Please sign in with your email and password to access the marketplace.";
     }
 
     const loginForm = document.getElementById('kfarmer-login-form');

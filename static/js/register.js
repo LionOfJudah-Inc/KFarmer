@@ -1,3 +1,20 @@
+function createIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+    }
+    return 'kf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+}
+
+let pendingVerifyEmail = '';
+
+function setVerifyStatus(message, isOk) {
+    const el = document.getElementById('kf_verify_status_msg');
+    if (!el) return;
+    el.innerText = message;
+    el.classList.remove('hidden', 'ok', 'err');
+    el.classList.add(isOk ? 'ok' : 'err');
+}
+
 // Modal controls for Terms & Conditions
 const termsModal = document.getElementById('kf-terms-modal');
 const openTermsLink = document.getElementById('kf_open_terms_modal');
@@ -86,7 +103,10 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
         // 4. Send complete payload with terms_agreed to Python /api/register route
         const serverResponse = await fetch('/api/register', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': createIdempotencyKey()
+            },
             body: JSON.stringify({ 
                 full_name: fullNameValue,
                 dob: dobValue,
@@ -101,12 +121,22 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
         const responseData = await serverResponse.json();
         
         if (serverResponse.ok) {
-            // Do NOT auto-login. Redirect user to Login page first
+            if (responseData.requires_verification) {
+                pendingVerifyEmail = responseData.email || emailValue.toLowerCase();
+                const regForm = document.getElementById('kfarmer-register-form');
+                const verifyPanel = document.getElementById('kf-verify-panel');
+                const verifySub = document.getElementById('kf_verify_sub');
+                if (regForm) regForm.classList.add('hidden');
+                if (verifyPanel) verifyPanel.classList.remove('hidden');
+                if (verifySub) verifySub.innerText = `Enter the 6-digit verification code sent to ${pendingVerifyEmail}.`;
+                setVerifyStatus(responseData.message || 'Verification code sent. Check your inbox.', true);
+                return;
+            }
+
+            // Redirect to Login page after 1.2 seconds
             errorDisplay.style.color = 'var(--green-700)';
             errorDisplay.style.display = 'block';
             errorDisplay.innerText = "Account created successfully! Redirecting you to the Login page...";
-            
-            // Redirect to Login page after 1.2 seconds
             setTimeout(() => { window.location.href = '/login?registered=true'; }, 1200);
         } else {
             errorDisplay.style.color = 'var(--red-600)';
@@ -119,3 +149,65 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
         errorDisplay.innerText = 'Network connection failed.';
     }
 });
+
+const verifyOtpBtn = document.getElementById('kf-verify-otp-btn');
+const resendOtpBtn = document.getElementById('kf-resend-otp-btn');
+
+if (verifyOtpBtn) {
+    verifyOtpBtn.addEventListener('click', async () => {
+        const otpVal = document.getElementById('kf_verify_otp').value.trim();
+        if (!pendingVerifyEmail || !otpVal) {
+            setVerifyStatus('Please enter the 6-digit verification code.', false);
+            return;
+        }
+        verifyOtpBtn.disabled = true;
+        verifyOtpBtn.innerText = 'Verifying...';
+        try {
+            const res = await fetch('/api/auth/verify-email', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Idempotency-Key': createIdempotencyKey()
+                },
+                body: JSON.stringify({ email: pendingVerifyEmail, otp: otpVal })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                setVerifyStatus(data.message || 'Email verified! Redirecting to login...', true);
+                setTimeout(() => { window.location.href = '/login?verified=true'; }, 1000);
+            } else {
+                setVerifyStatus(data.error || 'Verification failed.', false);
+            }
+        } catch (err) {
+            setVerifyStatus('Network connection failed.', false);
+        } finally {
+            verifyOtpBtn.disabled = false;
+            verifyOtpBtn.innerText = 'Verify Email';
+        }
+    });
+}
+
+if (resendOtpBtn) {
+    resendOtpBtn.addEventListener('click', async () => {
+        if (!pendingVerifyEmail) return;
+        resendOtpBtn.disabled = true;
+        resendOtpBtn.innerText = 'Sending...';
+        try {
+            const res = await fetch('/api/auth/resend-verification', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Idempotency-Key': createIdempotencyKey()
+                },
+                body: JSON.stringify({ email: pendingVerifyEmail })
+            });
+            const data = await res.json();
+            setVerifyStatus(data.message || 'A fresh verification code has been sent.', res.ok);
+        } catch (err) {
+            setVerifyStatus('Network connection failed.', false);
+        } finally {
+            resendOtpBtn.disabled = false;
+            resendOtpBtn.innerText = 'Resend Code';
+        }
+    });
+}

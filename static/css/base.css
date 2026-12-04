@@ -41,6 +41,20 @@
     --font-heading: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
+    --clr-bg: #f8fafc;
+    --clr-surface: #ffffff;
+    --clr-surface-alt: #f1f5f9;
+    --clr-surface-hover: #e2e8f0;
+    --clr-border: #e2e8f0;
+    --clr-text: #0f172a;
+    --clr-text-muted: #475569;
+    --clr-primary: #15803d;
+    --clr-accent: #16a34a;
+    --clr-primary-glow: rgba(22, 163, 74, 0.22);
+    --clr-danger: #dc2626;
+    --duration: 0.2s;
+    --ease-out: ease;
+
     --dock-h: 70px;
 }
 
@@ -979,22 +993,34 @@ img { max-width: 100%; display: block; }
    ========================================================================== */
 html.dark-mode,
 body.dark-mode {
-    --bg-page: #080e0a;
-    --bg-card: #0d1710;
-    --bg-card-hover: #142319;
-    --bg-input: #080e0a;
-    --line: #1b3322;
-    --ink-900: #f8fafc;
-    --ink-800: #f1f5f3;
-    --ink-700: #cbd5e1;
-    --ink-500: #94a3b8;
-    --ink-300: #475569;
+    --bg-page: #121f17;
+    --bg-card: #1b2e22;
+    --bg-card-hover: #243d2d;
+    --bg-input: #101b14;
+    --line: #335941;
+    --ink-900: #ffffff;
+    --ink-800: #f8fafc;
+    --ink-700: #e2e8f0;
+    --ink-500: #cbd5e1;
+    --ink-300: #94a3b8;
 
-    background-color: #080e0a !important;
+    --clr-bg: #121f17;
+    --clr-surface: #1b2e22;
+    --clr-surface-alt: #22382a;
+    --clr-surface-hover: #2a4635;
+    --clr-border: #335941;
+    --clr-text: #f8fafc;
+    --clr-text-muted: #cbd5e1;
+    --clr-primary: #22c55e;
+    --clr-accent: #16a34a;
+    --clr-primary-glow: rgba(34, 197, 94, 0.25);
+    --clr-danger: #f87171;
+
+    background-color: #121f17 !important;
     background-image: 
-        radial-gradient(at 100% 0%, rgba(34, 197, 94, 0.12) 0px, transparent 50%),
-        radial-gradient(at 0% 100%, rgba(21, 128, 61, 0.08) 0px, transparent 50%) !important;
-    color: #f1f5f3 !important;
+        radial-gradient(at 100% 0%, rgba(34, 197, 94, 0.14) 0px, transparent 50%),
+        radial-gradient(at 0% 100%, rgba(21, 128, 61, 0.1) 0px, transparent 50%) !important;
+    color: #f8fafc !important;
 }
 
 /* Headings & Text */
@@ -1017,8 +1043,8 @@ body.dark-mode a {
 
 /* Top Header */
 body.dark-mode .kf-top-header {
-    background: rgba(8, 14, 10, 0.94) !important;
-    border-bottom-color: #1b3322 !important;
+    background: rgba(18, 31, 23, 0.95) !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .kf-brand-title {
     color: #4ade80 !important;
@@ -1027,8 +1053,8 @@ body.dark-mode .kf-brand-subtitle {
     color: #94a3b8 !important;
 }
 body.dark-mode .kf-search-wrap {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .kf-search-wrap:focus-within {
     border-color: #22c55e !important;
@@ -1038,21 +1064,21 @@ body.dark-mode .kf-search-wrap input {
     color: #f8fafc !important;
 }
 body.dark-mode .kf-search-wrap select {
-    background: #142319 !important;
-    border-left-color: #1b3322 !important;
+    background: #243d2d !important;
+    border-left-color: #335941 !important;
     color: #86efac !important;
 }
 body.dark-mode .kf-header-heart,
 body.dark-mode .kf-header-theme-toggle,
 body.dark-mode .kf-user-pill {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f8fafc !important;
 }
 body.dark-mode .kf-header-heart:hover,
 body.dark-mode .kf-header-theme-toggle:hover,
 body.dark-mode .kf-user-pill:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     border-color: #22c55e !important;
 }
 body.dark-mode .kf-header-heart svg,
@@ -1066,14 +1092,14 @@ body.dark-mode .kf-btn-login {
     color: #cbd5e1 !important;
 }
 body.dark-mode .kf-btn-login:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #4ade80 !important;
 }
 
 /* Bottom Floating Dock */
 body.dark-mode .kf-bottom-dock {
-    background: rgba(10, 18, 12, 0.95) !important;
-    border-color: #1b3322 !important;
+    background: rgba(18, 31, 23, 0.96) !important;
+    border-color: #335941 !important;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35) !important;
 }
 body.dark-mode .dock-btn {
@@ -1087,16 +1113,16 @@ body.dark-mode .dock-fab-label {
     color: #86efac !important;
 }
 body.dark-mode .dock-unread-dot {
-    border-color: #0d1710 !important;
+    border-color: #1b2e22 !important;
 }
 
 /* Slide-up "More" Drawer */
 body.dark-mode .kf-drawer-panel {
-    background: #0d1710 !important;
+    background: #1b2e22 !important;
 }
 body.dark-mode .kf-drawer-header {
-    background: #0d1710 !important;
-    border-bottom-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .kf-drawer-title {
     color: #f8fafc !important;
@@ -1105,24 +1131,24 @@ body.dark-mode .kf-drawer-subtitle {
     color: #94a3b8 !important;
 }
 body.dark-mode .kf-drawer-close-btn {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #cbd5e1 !important;
 }
 body.dark-mode .kf-drawer-close-btn:hover {
-    background: #1b3322 !important;
+    background: #335941 !important;
     color: #fff !important;
 }
 body.dark-mode .kf-drawer-list {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .kf-drawer-item {
-    background: #0d1710 !important;
-    border-bottom-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-bottom-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .kf-drawer-item:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
 }
 body.dark-mode .kf-drawer-item-title {
     color: #f8fafc !important;
@@ -1131,7 +1157,7 @@ body.dark-mode .kf-drawer-item-desc {
     color: #94a3b8 !important;
 }
 body.dark-mode .kf-drawer-item-icon {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #cbd5e1 !important;
 }
 body.dark-mode .kf-seller-highlight {
@@ -1144,13 +1170,13 @@ body.dark-mode .kf-seller-highlight:hover {
 /* Universal Back Button */
 body.dark-mode .kf-back-btn,
 body.dark-mode .back-link {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #cbd5e1 !important;
 }
 body.dark-mode .kf-back-btn:hover,
 body.dark-mode .back-link:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #4ade80 !important;
     border-color: #22c55e !important;
 }
@@ -1158,19 +1184,19 @@ body.dark-mode .back-link:hover {
 /* Product Cards & Catalog (index.html, saved.html) */
 body.dark-mode .kf-product-card,
 body.dark-mode .home-category-card {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
 }
 body.dark-mode .kf-product-card:hover,
 body.dark-mode .home-category-card:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     border-color: #22c55e !important;
 }
 body.dark-mode .kf-product-card h3 {
     color: #f8fafc !important;
-    border-bottom-color: #1b3322 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .kf-product-card p {
     color: #cbd5e1 !important;
@@ -1179,7 +1205,7 @@ body.dark-mode .kf-product-card .price {
     color: #4ade80 !important;
 }
 body.dark-mode .category-bar {
-    border-bottom-color: #1b3322 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .category-btn {
     border-color: #22c55e !important;
@@ -1194,20 +1220,20 @@ body.dark-mode .home-category-card h3 {
     color: #4ade80 !important;
 }
 body.dark-mode .home-category-card.deals-card {
-    background: linear-gradient(135deg, rgba(234, 88, 12, 0.15) 0%, rgba(180, 83, 9, 0.25) 100%) !important;
-    border-color: #78350f !important;
+    background: linear-gradient(135deg, rgba(22, 163, 74, 0.22) 0%, rgba(20, 83, 45, 0.4) 100%) !important;
+    border-color: #22c55e !important;
 }
 body.dark-mode .home-category-card.deals-card h3 {
-    color: #fb923c !important;
+    color: #86efac !important;
 }
 body.dark-mode .catalog-section h2 {
-    border-bottom-color: #1b3322 !important;
+    border-bottom-color: #335941 !important;
     color: #f8fafc !important;
 }
 body.dark-mode .saved-header,
 body.dark-mode .saved-empty {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .saved-header h2 {
     color: #4ade80 !important;
@@ -1219,12 +1245,12 @@ body.dark-mode .saved-empty h3 {
 /* Dashboard & Forms (dashboard.html, upgrade.html, review.html) */
 body.dark-mode .form-card,
 body.dark-mode .kf-dashboard {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .tabs {
-    border-bottom-color: #1b3322 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .tab {
     color: #94a3b8 !important;
@@ -1238,11 +1264,11 @@ body.dark-mode .tab.active {
     border-bottom-color: #22c55e !important;
 }
 body.dark-mode .form-section {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .section-tag {
-    background: #0d1710 !important;
+    background: #1b2e22 !important;
     color: #f8fafc !important;
 }
 body.dark-mode .section-num {
@@ -1263,8 +1289,8 @@ body.dark-mode textarea,
 body.dark-mode .st-input,
 body.dark-mode .st-select,
 body.dark-mode .st-textarea {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode input:focus,
@@ -1290,19 +1316,19 @@ body.dark-mode .panel-sub {
 
 /* Buttons */
 body.dark-mode .btn-secondary {
-    background: #142319 !important;
-    border-color: #1b3322 !important;
+    background: #243d2d !important;
+    border-color: #335941 !important;
     color: #cbd5e1 !important;
 }
 body.dark-mode .btn-secondary:hover:not(:disabled) {
-    background: #1b3322 !important;
+    background: #335941 !important;
     color: #fff !important;
 }
 
 /* Orders & Inbox (orders.html, inbox.html) */
 body.dark-mode .kf-orders-col {
-    background: #0d1710 !important;
-    border: 1px solid #1b3322 !important;
+    background: #1b2e22 !important;
+    border: 1px solid #335941 !important;
 }
 body.dark-mode .kf-title-purchases {
     color: #60a5fa !important;
@@ -1312,8 +1338,8 @@ body.dark-mode .kf-title-sales {
 }
 body.dark-mode .kf-orders-col > div > div,
 body.dark-mode #kf-inbox-list > div {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode #kf-inbox-list p {
@@ -1322,26 +1348,26 @@ body.dark-mode #kf-inbox-list p {
 
 /* Chat Engine (chats.html) */
 body.dark-mode .chat-container {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .chat-sidebar {
-    background: #080e0a !important;
-    border-right-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-right-color: #335941 !important;
 }
 body.dark-mode .chat-sidebar-header {
-    background: #0d1710 !important;
-    border-bottom-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .chat-sidebar-header h3 {
     color: #4ade80 !important;
 }
 body.dark-mode .thread-box {
-    background: #080e0a !important;
-    border-bottom-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .thread-box:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
 }
 body.dark-mode .thread-box.active {
     background: rgba(34, 197, 94, 0.12) !important;
@@ -1354,11 +1380,11 @@ body.dark-mode .thread-partner-info {
     color: #94a3b8 !important;
 }
 body.dark-mode .chat-window {
-    background: #080e0a !important;
+    background: #121f17 !important;
 }
 body.dark-mode .chat-header {
-    background: #0d1710 !important;
-    border-bottom-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .chat-header-name {
     color: #f8fafc !important;
@@ -1368,8 +1394,8 @@ body.dark-mode .chat-header-avatar {
     color: #4ade80 !important;
 }
 body.dark-mode .pinned-product-banner {
-    background: #0d1710 !important;
-    border-bottom-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-bottom-color: #335941 !important;
 }
 body.dark-mode .pinned-product-title {
     color: #f8fafc !important;
@@ -1380,9 +1406,9 @@ body.dark-mode .pinned-product-link {
     color: #86efac !important;
 }
 body.dark-mode .msg-theirs {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #f8fafc !important;
-    border-color: #1b3322 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .msg-mine {
     background: #14532d !important;
@@ -1390,19 +1416,19 @@ body.dark-mode .msg-mine {
 }
 body.dark-mode .chat-quick-chips,
 body.dark-mode .chat-input-area {
-    background: #0d1710 !important;
-    border-top-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-top-color: #335941 !important;
 }
 body.dark-mode .quick-chip {
-    background: #142319 !important;
-    border-color: #1b3322 !important;
+    background: #243d2d !important;
+    border-color: #335941 !important;
     color: #86efac !important;
 }
 
 /* Storefront (store.html) */
 body.dark-mode .store-header {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     border-top-color: #22c55e !important;
 }
 body.dark-mode .store-title {
@@ -1412,28 +1438,28 @@ body.dark-mode .store-location {
     color: #94a3b8 !important;
 }
 body.dark-mode .store-img {
-    border-color: #1b3322 !important;
+    border-color: #335941 !important;
 }
 body.dark-mode .btn-store-block {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #cbd5e1 !important;
-    border-color: #1b3322 !important;
+    border-color: #335941 !important;
 }
 
 /* Settings Hub (settings.html) */
 body.dark-mode .settings-hero-card,
 body.dark-mode .st-card {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .settings-tab-btn {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #cbd5e1 !important;
 }
 body.dark-mode .settings-tab-btn:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #f8fafc !important;
 }
 body.dark-mode .settings-tab-btn.active {
@@ -1457,8 +1483,8 @@ body.dark-mode .st-danger-meta p {
 body.dark-mode .st-upload-box,
 body.dark-mode .st-tos-scroll,
 body.dark-mode .st-upgrade-box {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .st-tos-scroll p {
@@ -1468,8 +1494,8 @@ body.dark-mode .st-tos-scroll p {
 /* Auth Panels (login.html, register.html) */
 body.dark-mode .kf-login-panel,
 body.dark-mode .kf-register-panel {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .kf-login-panel h2,
@@ -1485,24 +1511,36 @@ body.dark-mode .auth-redirect a {
 
 /* Modals & Ticker Alerts */
 body.dark-mode .kf-ticker-modal-card,
-body.dark-mode .kf-modal {
-    background: #0d1710 !important;
-    border: 1px solid #1b3322 !important;
-    color: #f1f5f3 !important;
-}
-body.dark-mode .kf-ticker-modal-title {
+body.dark-mode .kf-modal,
+body.dark-mode .dashboard-modal,
+body.dark-mode .kf-upgrade-panel,
+body.dark-mode .kf-review-panel,
+body.dark-mode .shop-settings-header {
+    background: #1b2e22 !important;
+    border: 1px solid #335941 !important;
     color: #f8fafc !important;
 }
+body.dark-mode .kf-ticker-modal-title,
+body.dark-mode .shop-settings-header h2,
+body.dark-mode .kf-upgrade-panel h2,
+body.dark-mode .kf-review-panel h2 {
+    color: #f8fafc !important;
+}
+body.dark-mode .kf-upgrade-panel p,
+body.dark-mode .kf-review-panel p,
+body.dark-mode .shop-settings-header p {
+    color: #cbd5e1 !important;
+}
 body.dark-mode .kf-ticker-modal-body {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #cbd5e1 !important;
 }
 body.dark-mode .kf-ticker-close-btn {
     color: #94a3b8 !important;
 }
 body.dark-mode .kf-ticker-close-btn:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     color: #fff !important;
 }
 
@@ -1587,8 +1625,8 @@ body.dark-mode .kf-ticker-close-btn:hover {
 }
 
 body.dark-mode .kf-report-modal-card {
-    background: #0d1710;
-    border: 1px solid #1b3322;
+    background: #1b2e22;
+    border: 1px solid #335941;
     color: #f1f5f3;
 }
 body.dark-mode .kf-report-modal-card h3 {
@@ -1600,8 +1638,8 @@ body.dark-mode .kf-report-modal-card label {
 body.dark-mode .kf-report-modal-card select,
 body.dark-mode .kf-report-modal-card textarea,
 body.dark-mode .kf-report-modal-card input[type="file"] {
-    background: #080e0a;
-    border-color: #1b3322;
+    background: #121f17;
+    border-color: #335941;
     color: #f1f5f3;
 }
 
@@ -1883,18 +1921,18 @@ body.dark-mode .kf-report-modal-card input[type="file"] {
 
 body.dark-mode .kf-support-modal-card,
 body.dark-mode .kf-support-modal-header {
-    background: #0d1710 !important;
-    border-color: #1b3322 !important;
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .kf-support-channel-card,
 body.dark-mode .kf-support-ticket-box {
-    background: #080e0a !important;
-    border-color: #1b3322 !important;
+    background: #121f17 !important;
+    border-color: #335941 !important;
     color: #f1f5f3 !important;
 }
 body.dark-mode .kf-support-channel-card:hover {
-    background: #142319 !important;
+    background: #243d2d !important;
     border-color: #22c55e !important;
 }
 body.dark-mode .kf-support-channel-name,

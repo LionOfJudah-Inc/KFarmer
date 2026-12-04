@@ -8,6 +8,7 @@ from models import (
     SellerType,
     TokenBlocklist,
     PasswordResetOTP,
+    EmailVerificationOTP,
     Product,
     Category,
     LogisticsType,
@@ -37,6 +38,7 @@ from utils import (
     logger,
     require_idempotency,
     paginate_keyset,
+    rate_limit,
 )
 from mailer import enqueue_email, dispatch_outbox_async
 
@@ -73,16 +75,85 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def _issue_user_otp(otp_model, user, subject, heading, body_intro, expiry_minutes=15):
+    """Invalidate prior unused OTPs, store a fresh hashed 6-digit OTP, and enqueue email."""
+    otp_model.query.filter_by(user_id=user.id, is_used=False).update({"is_used": True})
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    otp_row = otp_model(
+        user_id=user.id,
+        otp_hash=generate_password_hash(otp_code),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=expiry_minutes),
+    )
+    db.session.add(otp_row)
+
+    text_body = (
+        f"Hello {user.full_name or 'KFarmer Member'},\n\n"
+        f"{body_intro}: {otp_code}\n\n"
+        f"This code expires in {expiry_minutes} minutes. If you did not request this, "
+        f"please ignore this email or contact us at supportkfarmer@gmail.com.\n\n"
+        f"KFarmer Support"
+    )
+    html_body = (
+        f"<p>Hello {user.full_name or 'KFarmer Member'},</p>"
+        f"<p>{heading}</p>"
+        f"<h2>{otp_code}</h2>"
+        f"<p>This code expires in <strong>{expiry_minutes} minutes</strong>.</p>"
+        f"<p>Need help? Contact us at supportkfarmer@gmail.com or 0559477213.</p>"
+    )
+    outbox = enqueue_email(user.email, subject, text_body, html_body=html_body)
+    db.session.commit()
+    dispatch_outbox_async(current_app._get_current_object(), outbox.id)
+
+    if not os.environ.get("SMTP_PASS") and os.environ.get("APP_ENV") != "production":
+        logger.info(f"Dev OTP ({otp_model.__name__}) issued for {user.email}: {otp_code}")
+    else:
+        logger.info(f"OTP ({otp_model.__name__}) queued for user {user.id}")
+
+
+def _verify_user_otp(otp_model, user_id, otp):
+    """Verify the active 6-digit OTP row under row lock; returns error message or None."""
+    otp_row = (
+        otp_model.query
+        .filter_by(user_id=user_id, is_used=False)
+        .with_for_update()
+        .order_by(otp_model.id.desc())
+        .first()
+    )
+    if not otp_row:
+        return "Invalid or expired verification code."
+
+    now_utc = datetime.now(timezone.utc)
+    expires_utc = (
+        otp_row.expires_at.replace(tzinfo=timezone.utc)
+        if otp_row.expires_at.tzinfo is None
+        else otp_row.expires_at
+    )
+    if otp_row.attempts >= 5 or expires_utc <= now_utc:
+        otp_row.is_used = True
+        db.session.commit()
+        return "Verification code has expired or exceeded attempts. Please request a new code."
+
+    if not check_password_hash(otp_row.otp_hash, otp):
+        otp_row.attempts += 1
+        db.session.commit()
+        return "Invalid verification code."
+
+    otp_row.is_used = True
+    return None
+
+
 # --- AUTHENTICATION ---
 @main_bp.route("/api/register", methods=["POST"])
+@rate_limit(10, 900, "register")
 @require_idempotency
 def register():
     data = request.get_json() or {}
-    email = normalize_unicode(data.get("email"))
+    email_raw = normalize_unicode(data.get("email"))
     password = data.get("password")
 
-    if not email or not password or len(password) < 8:
+    if not email_raw or not password or len(password) < 8:
         return jsonify({"error": "Valid email and 8+ char password required"}), 400
+    email = email_raw.lower()
     if not data.get("terms_agreed"):
         return jsonify({"error": "You must agree to the Terms and Conditions before signing up."}), 400
     if User.query.filter_by(email=email).first():
@@ -95,7 +166,7 @@ def register():
         except ValueError as ve:
             return jsonify({"error": str(ve)}), 400
 
-    from datetime import datetime, timezone
+    require_verify = bool(os.environ.get("SMTP_PASS")) or os.environ.get("REQUIRE_EMAIL_VERIFICATION") == "1"
     new_user = User(
         email=email,
         full_name=normalize_unicode(data.get("full_name")),
@@ -105,6 +176,7 @@ def register():
         phone=phone_normalized,
         terms_agreed=True,
         terms_agreed_at=datetime.now(timezone.utc),
+        email_verified=not require_verify,
         password_hash=generate_password_hash(
             password, method="pbkdf2:sha256", salt_length=16
         ),
@@ -113,11 +185,33 @@ def register():
     db.session.add(new_user)
     db.session.commit()
     logger.info(f"User created: {new_user.email} (id: {new_user.id})")
+
+    if require_verify:
+        _issue_user_otp(
+            EmailVerificationOTP,
+            new_user,
+            subject="Verify Your KFarmer Account (OTP)",
+            heading="Your KFarmer email verification code (OTP) is:",
+            body_intro="Your KFarmer email verification code (OTP) is",
+            expiry_minutes=15,
+        )
+        return (
+            jsonify(
+                {
+                    "message": "Account created! Enter the 6-digit verification code sent to your email.",
+                    "requires_verification": True,
+                    "email": new_user.email,
+                }
+            ),
+            201,
+        )
+
     access_token, refresh_token = generate_tokens(new_user.id, new_user.role)
     return (
         jsonify(
             {
                 "message": "Registered successfully",
+                "requires_verification": False,
                 "access_token": access_token,
                 "refresh_token": refresh_token,
             }
@@ -126,18 +220,78 @@ def register():
     )
 
 
+@main_bp.route("/api/auth/verify-email", methods=["POST"])
+@rate_limit(10, 900, "verify_email")
+@require_idempotency
+def verify_email():
+    data = request.get_json() or {}
+    email_raw = normalize_unicode(data.get("email"))
+    otp_raw = normalize_unicode(data.get("otp"))
+    if not email_raw or not otp_raw:
+        return jsonify({"error": "Email and 6-digit code are required."}), 400
+
+    email = email_raw.lower()
+    otp = otp_raw.strip()
+    user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
+    if not user:
+        return jsonify({"error": "Invalid or expired verification code."}), 400
+    if getattr(user, "email_verified", True):
+        return jsonify({"message": "Email already verified. You can sign in."}), 200
+
+    err = _verify_user_otp(EmailVerificationOTP, user.id, otp)
+    if err:
+        return jsonify({"error": err}), 400
+
+    user.email_verified = True
+    db.session.commit()
+    logger.info(f"Email verified for user {user.id}")
+    return jsonify({"message": "Email verified successfully! You can now sign in."}), 200
+
+
+@main_bp.route("/api/auth/resend-verification", methods=["POST"])
+@rate_limit(5, 900, "resend_verify")
+@require_idempotency
+def resend_verification():
+    data = request.get_json() or {}
+    email_raw = normalize_unicode(data.get("email"))
+    if not email_raw:
+        return jsonify({"error": "Email address is required."}), 400
+    email = email_raw.lower()
+
+    user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
+    if user and not getattr(user, "email_verified", True):
+        _issue_user_otp(
+            EmailVerificationOTP,
+            user,
+            subject="Verify Your KFarmer Account (OTP)",
+            heading="Your KFarmer email verification code (OTP) is:",
+            body_intro="Your KFarmer email verification code (OTP) is",
+            expiry_minutes=15,
+        )
+
+    return jsonify({"message": "If your account needs verification, a fresh 6-digit code has been sent."}), 200
+
+
 @main_bp.route("/api/login", methods=["POST"])
+@rate_limit(15, 300, "login")
 def login():
     data = request.get_json()
     if not data or not data.get("email") or not data.get("password"):
         return jsonify({"error": "Email and password required"}), 400
-    user = User.query.filter_by(email=data["email"]).first()
+    email_norm = normalize_unicode(data["email"]).lower()
+    user = User.query.filter_by(email=email_norm).first()
     if not user or not check_password_hash(user.password_hash, data["password"]):
         return jsonify({"error": "Invalid credentials"}), 401
     if getattr(user, 'is_deleted', False):
         return jsonify({"error": "This account has been deleted. Please contact support."}), 403
     if not user.is_active:
         return jsonify({"error": "This account has been deactivated or suspended. Please contact support to reactivate."}), 403
+    if not getattr(user, "email_verified", True):
+        return jsonify({
+            "error": "Please verify your email address with the 6-digit code sent to your inbox before logging in.",
+            "requires_verification": True,
+            "email": user.email,
+        }), 403
     access_token, refresh_token = generate_tokens(user.id, user.role)
     return (
         jsonify(
@@ -170,6 +324,7 @@ def logout(current_user):
 
 
 @main_bp.route("/api/auth/forgot-password", methods=["POST"])
+@rate_limit(5, 900, "forgot_password")
 @require_idempotency
 def forgot_password():
     data = request.get_json() or {}
@@ -180,47 +335,20 @@ def forgot_password():
 
     user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
     if user:
-        PasswordResetOTP.query.filter_by(user_id=user.id, is_used=False).update({"is_used": True})
-        otp_code = f"{secrets.randbelow(900000) + 100000}"
-        otp_row = PasswordResetOTP(
-            user_id=user.id,
-            otp_hash=generate_password_hash(otp_code),
-            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        _issue_user_otp(
+            PasswordResetOTP,
+            user,
+            subject="KFarmer Password Reset Code (OTP)",
+            heading="Your KFarmer password reset code (OTP) is:",
+            body_intro="Your KFarmer password reset code (OTP) is",
+            expiry_minutes=10,
         )
-        db.session.add(otp_row)
-
-        text_body = (
-            f"Hello {user.full_name or 'KFarmer Member'},\n\n"
-            f"Your KFarmer password reset code (OTP) is: {otp_code}\n\n"
-            f"This code expires in 10 minutes. If you did not request a password reset, "
-            f"please ignore this email or contact us at supportkfarmer@gmail.com.\n\n"
-            f"KFarmer Support"
-        )
-        html_body = (
-            f"<p>Hello {user.full_name or 'KFarmer Member'},</p>"
-            f"<p>Your KFarmer password reset code (OTP) is:</p>"
-            f"<h2>{otp_code}</h2>"
-            f"<p>This code expires in <strong>10 minutes</strong>.</p>"
-            f"<p>Need help? Contact us at supportkfarmer@gmail.com or 0559477213.</p>"
-        )
-        outbox = enqueue_email(
-            user.email,
-            "KFarmer Password Reset Code (OTP)",
-            text_body,
-            html_body=html_body,
-        )
-        db.session.commit()
-        dispatch_outbox_async(current_app._get_current_object(), outbox.id)
-
-        if not os.environ.get("SMTP_PASS") and os.environ.get("APP_ENV") != "production":
-            logger.info(f"Dev OTP issued for {user.email}: {otp_code}")
-        else:
-            logger.info(f"Password reset OTP queued for user {user.id}")
 
     return jsonify({"message": "If an account with that email exists, a 6-digit reset code has been sent."}), 200
 
 
 @main_bp.route("/api/auth/reset-password", methods=["POST"])
+@rate_limit(10, 900, "reset_password")
 @require_idempotency
 def reset_password():
     data = request.get_json() or {}
@@ -240,34 +368,11 @@ def reset_password():
     if not user:
         return jsonify({"error": "Invalid or expired reset code."}), 400
 
-    otp_row = (
-        PasswordResetOTP.query
-        .filter_by(user_id=user.id, is_used=False)
-        .with_for_update()
-        .order_by(PasswordResetOTP.id.desc())
-        .first()
-    )
-    if not otp_row:
-        return jsonify({"error": "Invalid or expired reset code."}), 400
-
-    now_utc = datetime.now(timezone.utc)
-    expires_utc = (
-        otp_row.expires_at.replace(tzinfo=timezone.utc)
-        if otp_row.expires_at.tzinfo is None
-        else otp_row.expires_at
-    )
-    if otp_row.attempts >= 5 or expires_utc <= now_utc:
-        otp_row.is_used = True
-        db.session.commit()
-        return jsonify({"error": "Reset code has expired or exceeded attempts. Please request a new code."}), 400
-
-    if not check_password_hash(otp_row.otp_hash, otp):
-        otp_row.attempts += 1
-        db.session.commit()
-        return jsonify({"error": "Invalid reset code."}), 400
+    err = _verify_user_otp(PasswordResetOTP, user.id, otp)
+    if err:
+        return jsonify({"error": err}), 400
 
     user.password_hash = generate_password_hash(new_password)
-    otp_row.is_used = True
     db.session.commit()
     logger.info(f"Password reset completed for user {user.id}")
     return jsonify({"message": "Password reset successfully! You can now sign in."}), 200
@@ -338,6 +443,7 @@ def delete_account(current_user):
             pass
 
     PasswordResetOTP.query.filter_by(user_id=user_id).delete()
+    EmailVerificationOTP.query.filter_by(user_id=user_id).delete()
     IdempotencyRecord.query.filter_by(user_id=user_id).delete()
     SavedItem.query.filter_by(user_id=user_id).delete()
     ChatMessage.query.filter_by(sender_id=user_id).delete()
@@ -1073,6 +1179,7 @@ def get_messages(current_user, thread_id):
 
 
 @main_bp.route("/api/report", methods=["POST"])
+@rate_limit(10, 900, "report")
 @token_required
 def report_target(current_user):
     # Support both multipart/form-data and JSON payloads
@@ -1326,6 +1433,7 @@ def admin_get_flags(current_user):
 
 
 @main_bp.route("/api/support", methods=["POST"])
+@rate_limit(10, 900, "support")
 @token_required
 def create_support_ticket(current_user):
     data = request.get_json()
@@ -1467,6 +1575,7 @@ def admin_delete_user(current_user, user_id):
     )
 
     PasswordResetOTP.query.filter_by(user_id=user_id).delete()
+    EmailVerificationOTP.query.filter_by(user_id=user_id).delete()
     IdempotencyRecord.query.filter_by(user_id=user_id).delete()
     SavedItem.query.filter_by(user_id=user_id).delete()
     ChatMessage.query.filter_by(sender_id=user_id).delete()
@@ -1611,6 +1720,7 @@ def admin_batch_users(current_user):
                 continue
 
             PasswordResetOTP.query.filter_by(user_id=uid).delete()
+            EmailVerificationOTP.query.filter_by(user_id=uid).delete()
             IdempotencyRecord.query.filter_by(user_id=uid).delete()
             SavedItem.query.filter_by(user_id=uid).delete()
             ChatMessage.query.filter_by(sender_id=uid).delete()

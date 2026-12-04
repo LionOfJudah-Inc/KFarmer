@@ -199,47 +199,85 @@
     background: #f8fafc;
 }
 
+/* Email OTP Verification Panel */
+.kf-verify-panel {
+    margin-top: 8px;
+}
+.kf-verify-panel h3 {
+    margin: 0 0 6px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--clr-text);
+}
+.kf-verify-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.kf-verify-status {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.kf-verify-status.ok {
+    background: rgba(22, 163, 74, 0.12);
+    border: 1px solid rgba(22, 163, 74, 0.35);
+    color: var(--clr-primary);
+}
+.kf-verify-status.err {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: var(--clr-danger);
+}
+.hidden {
+    display: none !important;
+}
+
 /* Dark mode support */
 .dark-mode .kf-login-panel {
-    background: var(--ink-800);
-    border-color: var(--ink-700);
-    color: #f1f5f9;
+    background: var(--clr-surface);
+    border-color: var(--clr-border);
+    color: var(--clr-text);
 }
 .dark-mode .kf-input-row input,
 .dark-mode .kf-input-row select {
-    background: var(--ink-900);
-    border-color: var(--ink-700);
-    color: #f8fafc;
+    background: var(--clr-bg);
+    border-color: var(--clr-border);
+    color: var(--clr-text);
 }
 .dark-mode .kf-terms-checkbox-row {
-    background: rgba(20, 83, 45, 0.2);
-    border-color: rgba(34, 197, 94, 0.3);
-    color: var(--ink-300);
+    background: rgba(20, 83, 45, 0.28);
+    border-color: rgba(34, 197, 94, 0.35);
+    color: var(--clr-text-muted);
 }
 .dark-mode .kf-terms-checkbox-row a {
     color: var(--green-500);
 }
 .dark-mode .kf-terms-modal-card {
-    background: var(--ink-800);
-    border-color: var(--ink-700);
-    color: #f1f5f9;
+    background: var(--clr-surface);
+    border-color: var(--clr-border);
+    color: var(--clr-text);
 }
 .dark-mode .kf-terms-modal-header {
-    background: var(--ink-800);
-    border-color: var(--ink-700);
+    background: var(--clr-surface);
+    border-color: var(--clr-border);
 }
 .dark-mode .kf-terms-modal-body {
-    color: var(--ink-300);
+    color: var(--clr-text-muted);
 }
 .dark-mode .kf-terms-modal-body h4 {
-    color: #f8fafc;
+    color: var(--clr-text);
 }
 .dark-mode .kf-modal-alert {
-    background: var(--ink-900);
-    border-color: var(--ink-700);
+    background: var(--clr-bg);
+    border-color: var(--clr-border);
     color: var(--green-500);
 }
 .dark-mode .kf-terms-modal-footer {
-    background: var(--ink-900);
-    border-color: var(--ink-700);
+    background: var(--clr-bg);
+    border-color: var(--clr-border);
 }

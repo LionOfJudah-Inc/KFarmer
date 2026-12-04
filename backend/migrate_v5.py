@@ -13,6 +13,9 @@ IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AN
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'is_deleted')
     ALTER TABLE users ADD is_deleted BIT DEFAULT 0 NOT NULL;
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'email_verified')
+    ALTER TABLE users ADD email_verified BIT DEFAULT 1 NOT NULL;
+
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'terms_agreed')
     ALTER TABLE users ADD terms_agreed BIT DEFAULT 0 NULL;
 

@@ -22,6 +22,10 @@ services:
         value: KFarmer Support <supportkfarmer@gmail.com>
       - key: SMTP_PASS
         sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: APP_ENV
         value: production
       - key: FLASK_DEBUG
