@@ -13,8 +13,8 @@
 
     <form id="kfarmer-login-form">
         <div class="kf-input-row">
-            <label for="kf_user_email">Email Address</label>
-            <input type="email" id="kf_user_email" placeholder="you@example.com" required>
+            <label for="kf_user_email">Email Address or Phone Number</label>
+            <input type="text" id="kf_user_email" placeholder="you@example.com or 0559477213" autocomplete="username" required>
         </div>
         <div class="kf-input-row">
             <label for="kf_user_password">Secure Password</label>
@@ -35,17 +35,32 @@
     <div id="kf-forgot-panel" class="kf-forgot-panel hidden">
         <div id="kf-forgot-step-1">
             <div class="kf-input-row">
-                <label for="kf_forgot_email">Account Email Address</label>
-                <input type="email" id="kf_forgot_email" placeholder="you@example.com" required>
+                <label for="kf_forgot_email">Email Address or Phone Number</label>
+                <input type="text" id="kf_forgot_email" placeholder="you@example.com or 0559477213" required>
+            </div>
+            <div class="kf-input-row">
+                <label for="kf_forgot_channel">Deliver OTP Via</label>
+                <select id="kf_forgot_channel">
+                    <option value="auto">Auto (Email or Phone SMS)</option>
+                    <option value="email">Email Address</option>
+                    <option value="sms">Phone Number (SMS)</option>
+                </select>
             </div>
             <button type="button" id="kf-send-otp-btn" class="kf-submit-btn btn-primary">Send 6-Digit Reset Code</button>
         </div>
 
         <div id="kf-forgot-step-2" class="hidden">
             <div class="kf-input-row">
-                <label for="kf_reset_otp">6-Digit OTP Code</label>
-                <input type="text" id="kf_reset_otp" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code" required>
+                <label for="kf_reset_otp">Enter 6-Digit OTP Code</label>
+                <input type="text" id="kf_reset_otp" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code to unlock password reset" required>
             </div>
+            <button type="button" id="kf-verify-otp-btn" class="kf-submit-btn btn-primary">Verify OTP Code</button>
+            <div class="kf-forgot-resend-row">
+                <button type="button" id="kf-resend-otp-btn" class="kf-link-btn">Resend OTP Code</button>
+            </div>
+        </div>
+
+        <div id="kf-forgot-step-3" class="hidden">
             <div class="kf-input-row">
                 <label for="kf_reset_new_password">New Password</label>
                 <div class="kf-password-wrap">
@@ -60,7 +75,7 @@
                     <button type="button" class="kf-pw-toggle" data-target="kf_reset_confirm_password" aria-label="Show password">Show</button>
                 </div>
             </div>
-            <button type="button" id="kf-confirm-reset-btn" class="kf-submit-btn btn-primary">Reset Password</button>
+            <button type="button" id="kf-confirm-reset-btn" class="kf-submit-btn btn-primary">Save New Password</button>
         </div>
 
         <p id="kf_forgot_status_msg" class="kf-forgot-status hidden"></p>

@@ -41,7 +41,14 @@ from utils import (
     paginate_keyset,
     rate_limit,
 )
-from mailer import enqueue_email, dispatch_outbox_async
+from mailer import (
+    enqueue_email,
+    dispatch_outbox_async,
+    deliver_email_now,
+    send_sms_message,
+    has_email_provider,
+    has_sms_provider,
+)
 from sockets import is_user_online, get_last_seen_iso
 
 main_bp = Blueprint("main", __name__)
@@ -95,8 +102,38 @@ def _store_uploaded_document(filename, raw_bytes, content_type):
         )
 
 
-def _issue_user_otp(otp_model, user, subject, heading, body_intro, expiry_minutes=15):
-    """Invalidate prior unused OTPs, store a fresh hashed 6-digit OTP, and enqueue email."""
+def _find_user_by_identifier(identifier_raw, active_only=False):
+    """Find a user by email address or phone number. Returns (user, detected_channel)."""
+    ident = normalize_unicode(identifier_raw or "").strip()
+    if not ident:
+        return None, "email"
+
+    base_q = User.query
+    if active_only:
+        base_q = base_q.filter(User.is_active == True, User.is_deleted == False)
+
+    if "@" in ident:
+        user = base_q.filter(db.func.lower(User.email) == ident.lower()).first()
+        return user, "email"
+
+    candidates = [ident]
+    try:
+        normalized = normalize_phone_e164(ident)
+        if normalized and normalized not in candidates:
+            candidates.insert(0, normalized)
+    except ValueError:
+        pass
+
+    for phone_val in candidates:
+        user = base_q.filter(User.phone == phone_val).first()
+        if user:
+            return user, "sms"
+
+    return None, "sms"
+
+
+def _issue_user_otp(otp_model, user, subject, heading, body_intro, expiry_minutes=15, channel="email"):
+    """Invalidate prior unused OTPs, store a fresh hashed 6-digit OTP, and deliver via SMS or email."""
     otp_model.query.filter_by(user_id=user.id, is_used=False).update({"is_used": True})
     otp_code = f"{secrets.randbelow(900000) + 100000}"
     otp_row = otp_model(
@@ -106,28 +143,48 @@ def _issue_user_otp(otp_model, user, subject, heading, body_intro, expiry_minute
     )
     db.session.add(otp_row)
 
-    text_body = (
-        f"Hello {user.full_name or 'KFarmer Member'},\n\n"
-        f"{body_intro}: {otp_code}\n\n"
-        f"This code expires in {expiry_minutes} minutes. If you did not request this, "
-        f"please ignore this email or contact us at supportkfarmer@gmail.com.\n\n"
-        f"KFarmer Support"
-    )
-    html_body = (
-        f"<p>Hello {user.full_name or 'KFarmer Member'},</p>"
-        f"<p>{heading}</p>"
-        f"<h2>{otp_code}</h2>"
-        f"<p>This code expires in <strong>{expiry_minutes} minutes</strong>.</p>"
-        f"<p>Need help? Contact us at supportkfarmer@gmail.com or 0559477213.</p>"
-    )
-    outbox = enqueue_email(user.email, subject, text_body, html_body=html_body)
-    db.session.commit()
-    dispatch_outbox_async(current_app._get_current_object(), outbox.id)
+    delivered = False
+    actual_channel = channel or "email"
 
-    if not os.environ.get("SMTP_PASS") and os.environ.get("APP_ENV") != "production":
-        logger.info(f"Dev OTP ({otp_model.__name__}) issued for {user.email}: {otp_code}")
+    if actual_channel == "sms" and user.phone and has_sms_provider():
+        db.session.commit()
+        sms_text = f"KFarmer: {body_intro} {otp_code}. Valid for {expiry_minutes} mins."
+        delivered = send_sms_message(user.phone, sms_text)
+        logger.info(f"SMS OTP ({otp_model.__name__}) for user {user.id}: delivered={delivered}")
+        return {"delivered": delivered, "channel": "sms", "otp_code": otp_code}
+
+    if user.email and has_email_provider():
+        text_body = (
+            f"Hello {user.full_name or 'KFarmer Member'},\n\n"
+            f"{body_intro}: {otp_code}\n\n"
+            f"This code expires in {expiry_minutes} minutes. If you did not request this, "
+            f"please ignore this email or contact us at supportkfarmer@gmail.com.\n\n"
+            f"KFarmer Support"
+        )
+        html_body = (
+            f"<p>Hello {user.full_name or 'KFarmer Member'},</p>"
+            f"<p>{heading}</p>"
+            f"<h2>{otp_code}</h2>"
+            f"<p>This code expires in <strong>{expiry_minutes} minutes</strong>.</p>"
+            f"<p>Need help? Contact us at supportkfarmer@gmail.com or 0559477213.</p>"
+        )
+        outbox = enqueue_email(user.email, subject, text_body, html_body=html_body)
+        db.session.commit()
+        delivered = deliver_email_now(outbox.id)
+        logger.info(f"Email OTP ({otp_model.__name__}) for user {user.id}: delivered={delivered}")
+        return {"delivered": delivered, "channel": "email", "otp_code": otp_code}
+
+    db.session.commit()
+    if os.environ.get("APP_ENV") != "production" or os.environ.get("OTP_TEST_MODE") == "1":
+        logger.info(f"Dev OTP ({otp_model.__name__}) issued for user {user.id} ({user.email}): {otp_code}")
     else:
-        logger.info(f"OTP ({otp_model.__name__}) queued for user {user.id}")
+        logger.warning(f"OTP ({otp_model.__name__}) generated for user {user.id} but no delivery provider configured.")
+    return {
+        "delivered": False,
+        "channel": actual_channel,
+        "reason": "provider_not_configured",
+        "otp_code": otp_code,
+    }
 
 
 def _verify_user_otp(otp_model, user_id, otp):
@@ -186,7 +243,7 @@ def register():
         except ValueError as ve:
             return jsonify({"error": str(ve)}), 400
 
-    require_verify = bool(os.environ.get("SMTP_PASS")) or os.environ.get("REQUIRE_EMAIL_VERIFICATION") == "1"
+    require_verify = has_email_provider() or os.environ.get("REQUIRE_EMAIL_VERIFICATION") == "1"
     new_user = User(
         email=email,
         full_name=normalize_unicode(data.get("full_name")),
@@ -207,23 +264,43 @@ def register():
     logger.info(f"User created: {new_user.email} (id: {new_user.id})")
 
     if require_verify:
-        _issue_user_otp(
+        otp_res = _issue_user_otp(
             EmailVerificationOTP,
             new_user,
             subject="Verify Your KFarmer Account (OTP)",
             heading="Your KFarmer email verification code (OTP) is:",
             body_intro="Your KFarmer email verification code (OTP) is",
             expiry_minutes=15,
+            channel="email",
         )
-        return (
-            jsonify(
-                {
-                    "message": "Account created! Enter the 6-digit verification code sent to your email.",
-                    "requires_verification": True,
-                    "email": new_user.email,
-                }
-            ),
-            201,
+        if otp_res["delivered"]:
+            return (
+                jsonify(
+                    {
+                        "message": "Account created! Enter the 6-digit verification code sent to your email.",
+                        "requires_verification": True,
+                        "email": new_user.email,
+                    }
+                ),
+                201,
+            )
+        if os.environ.get("APP_ENV") != "production" or os.environ.get("OTP_TEST_MODE") == "1":
+            return (
+                jsonify(
+                    {
+                        "message": f"Test Mode: Enter verification code {otp_res['otp_code']} to verify your account.",
+                        "requires_verification": True,
+                        "email": new_user.email,
+                        "dev_otp": otp_res["otp_code"],
+                    }
+                ),
+                201,
+            )
+
+        new_user.email_verified = True
+        db.session.commit()
+        logger.warning(
+            f"Registration OTP email delivery failed for user {new_user.id}; auto-verified to prevent lockout. Configure BREVO_API_KEY on Render."
         )
 
     access_token, refresh_token = generate_tokens(new_user.id, new_user.role)
@@ -280,14 +357,28 @@ def resend_verification():
 
     user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
     if user and not getattr(user, "email_verified", True):
-        _issue_user_otp(
+        otp_res = _issue_user_otp(
             EmailVerificationOTP,
             user,
             subject="Verify Your KFarmer Account (OTP)",
             heading="Your KFarmer email verification code (OTP) is:",
             body_intro="Your KFarmer email verification code (OTP) is",
             expiry_minutes=15,
+            channel="email",
         )
+        if not otp_res["delivered"]:
+            if os.environ.get("APP_ENV") != "production" or os.environ.get("OTP_TEST_MODE") == "1":
+                return jsonify({
+                    "message": f"Test Mode: Your verification code is {otp_res['otp_code']}",
+                    "dev_otp": otp_res["otp_code"],
+                }), 200
+            return jsonify({
+                "error": (
+                    "Verification email could not be delivered right now. "
+                    "Add BREVO_API_KEY in Render Environment settings for Render Free tier email delivery."
+                )
+            }), 503
+        return jsonify({"message": "A fresh 6-digit verification code has been sent to your email."}), 200
 
     return jsonify({"message": "If your account needs verification, a fresh 6-digit code has been sent."}), 200
 
@@ -295,12 +386,13 @@ def resend_verification():
 @main_bp.route("/api/login", methods=["POST"])
 @rate_limit(15, 300, "login")
 def login():
-    data = request.get_json()
-    if not data or not data.get("email") or not data.get("password"):
-        return jsonify({"error": "Email and password required"}), 400
-    email_norm = normalize_unicode(data["email"]).lower()
-    user = User.query.filter(db.func.lower(User.email) == email_norm).first()
-    if not user or not check_password_hash(user.password_hash, data["password"]):
+    data = request.get_json() or {}
+    ident_raw = data.get("identifier") or data.get("email") or data.get("phone")
+    password = data.get("password")
+    if not ident_raw or not password:
+        return jsonify({"error": "Email or phone number and password are required"}), 400
+    user, _ = _find_user_by_identifier(ident_raw, active_only=False)
+    if not user or not check_password_hash(user.password_hash, password):
         return jsonify({"error": "Invalid credentials"}), 401
     if getattr(user, 'is_deleted', False):
         return jsonify({"error": "This account has been deleted. Please contact support."}), 403
@@ -348,23 +440,96 @@ def logout(current_user):
 @require_idempotency
 def forgot_password():
     data = request.get_json() or {}
-    email_raw = normalize_unicode(data.get("email"))
-    if not email_raw:
-        return jsonify({"error": "Email address is required."}), 400
-    email = email_raw.lower()
+    ident_raw = normalize_unicode(
+        data.get("identifier") or data.get("email") or data.get("phone")
+    )
+    if not ident_raw:
+        return jsonify({"error": "Email address or phone number is required."}), 400
 
-    user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
-    if user:
-        _issue_user_otp(
-            PasswordResetOTP,
-            user,
-            subject="KFarmer Password Reset Code (OTP)",
-            heading="Your KFarmer password reset code (OTP) is:",
-            body_intro="Your KFarmer password reset code (OTP) is",
-            expiry_minutes=10,
-        )
+    req_channel = str(data.get("channel") or "auto").strip().lower()
+    user, detected_channel = _find_user_by_identifier(ident_raw, active_only=True)
+    if not user:
+        return jsonify({
+            "message": "If an account with that email or phone number exists, a 6-digit reset code has been sent."
+        }), 200
 
-    return jsonify({"message": "If an account with that email exists, a 6-digit reset code has been sent."}), 200
+    if req_channel == "sms":
+        if not user.phone:
+            return jsonify({"error": "No phone number is registered on this account. Choose Email OTP instead."}), 400
+        target_channel = "sms"
+    elif req_channel == "email":
+        target_channel = "email"
+    else:
+        target_channel = "sms" if (detected_channel == "sms" and user.phone and has_sms_provider()) else "email"
+
+    result = _issue_user_otp(
+        PasswordResetOTP,
+        user,
+        subject="KFarmer Password Reset Code (OTP)",
+        heading="Your KFarmer password reset code (OTP) is:",
+        body_intro="Your KFarmer password reset code (OTP) is",
+        expiry_minutes=10,
+        channel=target_channel,
+    )
+
+    if not result["delivered"]:
+        if os.environ.get("APP_ENV") != "production" or os.environ.get("OTP_TEST_MODE") == "1":
+            return jsonify({
+                "message": f"Test Mode: Delivery provider not configured. Your 6-digit OTP is {result['otp_code']}",
+                "dev_otp": result["otp_code"],
+                "channel": "test",
+            }), 200
+        return jsonify({
+            "error": (
+                "OTP could not be delivered because no Email or SMS provider is configured on the server. "
+                "Add BREVO_API_KEY (email) or ARKESEL_API_KEY (SMS) in Render Environment settings."
+            )
+        }), 503
+
+    dest_label = "phone via SMS" if result["channel"] == "sms" else "email address"
+    return jsonify({
+        "message": f"A 6-digit reset code has been sent to your {dest_label}.",
+        "channel": result["channel"],
+    }), 200
+
+
+@main_bp.route("/api/auth/verify-reset-otp", methods=["POST"])
+@rate_limit(10, 900, "verify_reset_otp")
+@require_idempotency
+def verify_reset_otp():
+    data = request.get_json() or {}
+    ident_raw = normalize_unicode(
+        data.get("identifier") or data.get("email") or data.get("phone")
+    )
+    otp_raw = normalize_unicode(data.get("otp"))
+    if not ident_raw or not otp_raw:
+        return jsonify({"error": "Account email/phone and 6-digit OTP are required."}), 400
+
+    otp = otp_raw.strip()
+    user, _ = _find_user_by_identifier(ident_raw, active_only=True)
+    if not user:
+        return jsonify({"error": "Invalid or expired OTP code."}), 400
+
+    err = _verify_user_otp(PasswordResetOTP, user.id, otp)
+    if err:
+        return jsonify({"error": err}), 400
+
+    db.session.commit()
+    import jwt
+    from utils import SECRET_KEY
+    reset_token = jwt.encode(
+        {
+            "sub": str(user.id),
+            "purpose": "password_reset",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+        },
+        SECRET_KEY,
+        algorithm="HS256",
+    )
+    return jsonify({
+        "message": "OTP verified! You can now set your new password.",
+        "reset_token": reset_token,
+    }), 200
 
 
 @main_bp.route("/api/auth/reset-password", methods=["POST"])
@@ -372,27 +537,47 @@ def forgot_password():
 @require_idempotency
 def reset_password():
     data = request.get_json() or {}
-    email_raw = normalize_unicode(data.get("email"))
-    otp_raw = normalize_unicode(data.get("otp"))
+    reset_token = (data.get("reset_token") or "").strip()
     new_password = data.get("new_password") or ""
 
-    if not email_raw or not otp_raw or not new_password:
-        return jsonify({"error": "Email, 6-digit code, and new password are required."}), 400
-    if len(new_password) < 6:
+    if not new_password or len(new_password) < 6:
         return jsonify({"error": "New password must be at least 6 characters."}), 400
 
-    email = email_raw.lower()
-    otp = otp_raw.strip()
+    user = None
+    if reset_token:
+        try:
+            import jwt
+            from utils import SECRET_KEY
+            payload = jwt.decode(reset_token, SECRET_KEY, algorithms=["HS256"])
+            if payload.get("purpose") != "password_reset":
+                return jsonify({"error": "Invalid reset authorization token."}), 400
+            user = User.query.filter_by(
+                id=int(payload["sub"]), is_active=True, is_deleted=False
+            ).first()
+        except Exception:
+            return jsonify({"error": "Reset session expired or invalid. Please verify a new OTP code."}), 400
 
-    user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
-    if not user:
-        return jsonify({"error": "Invalid or expired reset code."}), 400
+        if not user:
+            return jsonify({"error": "Account unavailable or inactive."}), 400
+    else:
+        ident_raw = normalize_unicode(
+            data.get("identifier") or data.get("email") or data.get("phone")
+        )
+        otp_raw = normalize_unicode(data.get("otp"))
+        if not ident_raw or not otp_raw:
+            return jsonify({"error": "Please verify your 6-digit OTP code before resetting your password."}), 400
 
-    err = _verify_user_otp(PasswordResetOTP, user.id, otp)
-    if err:
-        return jsonify({"error": err}), 400
+        user, _ = _find_user_by_identifier(ident_raw, active_only=True)
+        if not user:
+            return jsonify({"error": "Invalid or expired reset code."}), 400
 
-    user.password_hash = generate_password_hash(new_password)
+        err = _verify_user_otp(PasswordResetOTP, user.id, otp_raw.strip())
+        if err:
+            return jsonify({"error": err}), 400
+
+    user.password_hash = generate_password_hash(
+        new_password, method="pbkdf2:sha256", salt_length=16
+    )
     db.session.commit()
     logger.info(f"Password reset completed for user {user.id}")
     return jsonify({"message": "Password reset successfully! You can now sign in."}), 200

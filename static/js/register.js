@@ -70,6 +70,7 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
     const genderValue = document.getElementById('kf_reg_gender').value;
     const regionValue = document.getElementById('kf_reg_region').value;
     const emailValue = document.getElementById('kf_reg_email').value.trim();
+    const phoneValue = document.getElementById('kf_reg_phone')?.value.trim() || '';
     const passwordValue = document.getElementById('kf_reg_password').value;
     const confirmValue = document.getElementById('kf_reg_confirm').value;
     const termsChecked = termsCheckbox ? termsCheckbox.checked : false;
@@ -113,6 +114,7 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
                 gender: genderValue,
                 region: regionValue,
                 email: emailValue, 
+                phone: phoneValue || undefined,
                 password: passwordValue,
                 terms_agreed: true
             })
@@ -202,7 +204,11 @@ if (resendOtpBtn) {
                 body: JSON.stringify({ email: pendingVerifyEmail })
             });
             const data = await res.json();
-            setVerifyStatus(data.message || 'A fresh verification code has been sent.', res.ok);
+            if (res.ok) {
+                setVerifyStatus(data.message || 'A fresh verification code has been sent.', true);
+            } else {
+                setVerifyStatus(data.error || data.message || 'Could not resend verification code.', false);
+            }
         } catch (err) {
             setVerifyStatus('Network connection failed.', false);
         } finally {
