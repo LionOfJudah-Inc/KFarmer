@@ -68,11 +68,17 @@
         <div class="kf-input-grid">
             <div class="kf-input-row">
                 <label for="kf_reg_password">Password (Min 8 chars) *</label>
-                <input type="password" id="kf_reg_password" placeholder="Min 8 chars" minlength="8" required>
+                <div class="kf-password-wrap">
+                    <input type="password" id="kf_reg_password" placeholder="Min 8 chars" minlength="8" required>
+                    <button type="button" class="kf-pw-toggle" data-target="kf_reg_password" aria-label="Show password">Show</button>
+                </div>
             </div>
             <div class="kf-input-row">
                 <label for="kf_reg_confirm">Confirm Password *</label>
-                <input type="password" id="kf_reg_confirm" placeholder="Repeat password" minlength="8" required>
+                <div class="kf-password-wrap">
+                    <input type="password" id="kf_reg_confirm" placeholder="Repeat password" minlength="8" required>
+                    <button type="button" class="kf-pw-toggle" data-target="kf_reg_confirm" aria-label="Show password">Show</button>
+                </div>
             </div>
         </div>
 

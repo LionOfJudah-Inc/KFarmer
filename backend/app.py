@@ -94,7 +94,7 @@ with app.app_context():
         logger.warning(f"Category seed notice: {e}")
 
     admin_email_env = os.environ.get("ADMIN_EMAIL", "").strip().lower()
-    admin_password_env = os.environ.get("ADMIN_PASSWORD", "")
+    admin_password_env = os.environ.get("ADMIN_PASSWORD", "").strip()
     if admin_email_env and admin_password_env:
         try:
             from models import User, UserRole
@@ -102,28 +102,33 @@ with app.app_context():
             from werkzeug.security import generate_password_hash
 
             normalized_email = normalize_unicode(admin_email_env).lower()
-            existing_admin = User.query.filter_by(email=normalized_email).first()
+            existing_admin = User.query.filter(db.func.lower(User.email) == normalized_email).first()
+            pwd_hash = generate_password_hash(
+                admin_password_env, method="pbkdf2:sha256", salt_length=16
+            )
             if not existing_admin:
                 admin_user = User(
                     email=normalized_email,
-                    password_hash=generate_password_hash(
-                        admin_password_env, method="pbkdf2:sha256", salt_length=16
-                    ),
+                    password_hash=pwd_hash,
                     full_name="Platform Administrator",
                     role=UserRole.ADMIN,
                     is_active=True,
                     is_deleted=False,
+                    email_verified=True,
                     terms_agreed=True,
                 )
                 db.session.add(admin_user)
                 db.session.commit()
                 logger.info(f"Master Admin initialized for {normalized_email}")
-            elif existing_admin.role != UserRole.ADMIN:
+            else:
+                existing_admin.email = normalized_email
+                existing_admin.password_hash = pwd_hash
                 existing_admin.role = UserRole.ADMIN
                 existing_admin.is_active = True
                 existing_admin.is_deleted = False
+                existing_admin.email_verified = True
                 db.session.commit()
-                logger.info(f"Master Admin role verified for {normalized_email}")
+                logger.info(f"Master Admin credentials synced for {normalized_email}")
         except Exception as e:
             logger.warning(f"Admin bootstrap notice: {e}")
 

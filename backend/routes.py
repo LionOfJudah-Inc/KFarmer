@@ -279,7 +279,7 @@ def login():
     if not data or not data.get("email") or not data.get("password"):
         return jsonify({"error": "Email and password required"}), 400
     email_norm = normalize_unicode(data["email"]).lower()
-    user = User.query.filter_by(email=email_norm).first()
+    user = User.query.filter(db.func.lower(User.email) == email_norm).first()
     if not user or not check_password_hash(user.password_hash, data["password"]):
         return jsonify({"error": "Invalid credentials"}), 401
     if getattr(user, 'is_deleted', False):

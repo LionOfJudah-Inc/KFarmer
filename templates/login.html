@@ -18,7 +18,10 @@
         </div>
         <div class="kf-input-row">
             <label for="kf_user_password">Secure Password</label>
-            <input type="password" id="kf_user_password" placeholder="Your password" required>
+            <div class="kf-password-wrap">
+                <input type="password" id="kf_user_password" placeholder="Your password" required>
+                <button type="button" class="kf-pw-toggle" data-target="kf_user_password" aria-label="Show password">Show</button>
+            </div>
         </div>
         <div class="kf-forgot-link-row">
             <button type="button" id="kf-open-forgot-btn" class="kf-link-btn">Forgot Password?</button>
@@ -45,11 +48,17 @@
             </div>
             <div class="kf-input-row">
                 <label for="kf_reset_new_password">New Password</label>
-                <input type="password" id="kf_reset_new_password" placeholder="At least 6 characters" required>
+                <div class="kf-password-wrap">
+                    <input type="password" id="kf_reset_new_password" placeholder="At least 6 characters" required>
+                    <button type="button" class="kf-pw-toggle" data-target="kf_reset_new_password" aria-label="Show password">Show</button>
+                </div>
             </div>
             <div class="kf-input-row">
                 <label for="kf_reset_confirm_password">Confirm New Password</label>
-                <input type="password" id="kf_reset_confirm_password" placeholder="Re-enter new password" required>
+                <div class="kf-password-wrap">
+                    <input type="password" id="kf_reset_confirm_password" placeholder="Re-enter new password" required>
+                    <button type="button" class="kf-pw-toggle" data-target="kf_reset_confirm_password" aria-label="Show password">Show</button>
+                </div>
             </div>
             <button type="button" id="kf-confirm-reset-btn" class="kf-submit-btn btn-primary">Reset Password</button>
         </div>

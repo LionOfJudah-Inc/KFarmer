@@ -910,6 +910,19 @@
                 btn.disabled = false;
             }
         }
+
+        // GLOBAL PASSWORD VISIBILITY TOGGLE
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.kf-pw-toggle');
+            if (!btn) return;
+            const targetId = btn.getAttribute('data-target');
+            const input = targetId ? document.getElementById(targetId) : null;
+            if (!input) return;
+            const showing = input.type === 'text';
+            input.type = showing ? 'password' : 'text';
+            btn.innerText = showing ? 'Show' : 'Hide';
+            btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        });
     </script>
 
     <!-- FULL ANNOUNCEMENT & FLASH DEAL VIEW MODAL -->
