@@ -654,8 +654,9 @@ def get_current_user_optional():
 @main_bp.route("/api/products", methods=["GET"])
 def get_products():
     from models import SavedItem
-    region_filter = request.args.get("region")
-    category_filter = request.args.get("category_id")
+    region_filter = (request.args.get("region") or "").strip()
+    category_filter = (request.args.get("category_id") or "").strip()
+    q_filter = (request.args.get("q") or "").strip()
     current_user = get_current_user_optional()
     
     query = (
@@ -667,8 +668,12 @@ def get_products():
     )
     if region_filter:
         query = query.filter(SellerProfile.region.ilike(f"%{region_filter}%"))
-    if category_filter:
-        query = query.filter(Product.category_id == category_filter)
+    if category_filter and category_filter.isdigit():
+        query = query.filter(Product.category_id == int(category_filter))
+    if q_filter:
+        query = query.filter(
+            (Product.name.ilike(f"%{q_filter}%")) | (Product.description.ilike(f"%{q_filter}%"))
+        )
         
     cursor_id = request.args.get("cursor_id")
     if cursor_id and cursor_id.isdigit():

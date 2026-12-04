@@ -670,6 +670,7 @@
 
                     if (actionBtn && item.link) {
                         actionBtn.href = item.link;
+                        actionBtn.classList.remove('hidden');
                         actionBtn.style.display = 'inline-block';
                         actionBtn.innerText = 'View Deal in Market';
                     }
@@ -684,6 +685,7 @@
                     if (actionBtn) {
                         const targetUrl = item.link || '/?deals=true';
                         actionBtn.href = '/login?next=' + encodeURIComponent(targetUrl);
+                        actionBtn.classList.remove('hidden');
                         actionBtn.style.display = 'inline-block';
                         actionBtn.innerText = 'Sign In / Register to Unlock Deal';
                     }
@@ -696,6 +698,7 @@
                 timeEl.innerText = regDesc + (item.created_at ? `Published: ${item.created_at}` : 'Official Platform Advisory');
                 bodyEl.innerText = item.full_text || item.short_text;
                 if (actionBtn) {
+                    actionBtn.classList.add('hidden');
                     actionBtn.style.display = 'none';
                 }
             }

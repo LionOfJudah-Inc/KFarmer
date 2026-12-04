@@ -247,7 +247,7 @@
             }
         }
 
-        const ratingNum = product.rating ? Number(product.rating).toFixed(1) : null;
+        const ratingNum = (product.rating || product.seller_rating) ? Number(product.rating || product.seller_rating).toFixed(1) : null;
         const ratingStr = ratingNum ? `${ratingNum} / 5.0` : 'New Listing';
 
         card.innerHTML = `
@@ -271,6 +271,18 @@
         return card;
     }
 
+    function showEl(el, displayType) {
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.style.display = displayType || 'block';
+    }
+
+    function hideEl(el) {
+        if (!el) return;
+        el.classList.add('hidden');
+        el.style.display = 'none';
+    }
+
     let currentCategoryId = '';
     let dealsOnly = false;
 
@@ -288,11 +300,10 @@
         if (btn) btn.classList.add('active');
         else if (dealBtn) dealBtn.classList.add('active');
 
-        document.getElementById('home-categories').style.display = 'none';
-        const dealsBanner = document.getElementById('home-deals-banner');
-        if (dealsBanner) dealsBanner.style.display = 'none';
-        document.getElementById('catalog-sections').style.display = 'block';
-        document.getElementById('category-bar').style.display = 'flex';
+        hideEl(document.getElementById('home-categories'));
+        hideEl(document.getElementById('home-deals-banner'));
+        showEl(document.getElementById('catalog-sections'), 'block');
+        showEl(document.getElementById('category-bar'), 'flex');
         fetchProducts();
     }
 
@@ -311,15 +322,15 @@
         
         const dealsBanner = document.getElementById('home-deals-banner');
         if (id) {
-            document.getElementById('home-categories').style.display = 'none';
-            if (dealsBanner) dealsBanner.style.display = 'none';
-            document.getElementById('catalog-sections').style.display = 'block';
-            document.getElementById('category-bar').style.display = 'flex';
+            hideEl(document.getElementById('home-categories'));
+            hideEl(dealsBanner);
+            showEl(document.getElementById('catalog-sections'), 'block');
+            showEl(document.getElementById('category-bar'), 'flex');
         } else {
-            document.getElementById('home-categories').style.display = 'block';
-            if (dealsBanner) dealsBanner.style.display = 'flex';
-            document.getElementById('catalog-sections').style.display = 'none';
-            document.getElementById('category-bar').style.display = 'none';
+            showEl(document.getElementById('home-categories'), 'block');
+            showEl(dealsBanner, 'flex');
+            hideEl(document.getElementById('catalog-sections'));
+            hideEl(document.getElementById('category-bar'));
         }
         
         fetchProducts();
@@ -338,11 +349,10 @@
             // If searching by text or region, switch from grid to catalog view
             if ((searchInput && searchInput.value) || (regionSelect && regionSelect.value)) {
                 dealsOnly = false;
-                document.getElementById('home-categories').style.display = 'none';
-                const dealsBanner = document.getElementById('home-deals-banner');
-                if (dealsBanner) dealsBanner.style.display = 'none';
-                document.getElementById('catalog-sections').style.display = 'block';
-                document.getElementById('category-bar').style.display = 'flex';
+                hideEl(document.getElementById('home-categories'));
+                hideEl(document.getElementById('home-deals-banner'));
+                showEl(document.getElementById('catalog-sections'), 'block');
+                showEl(document.getElementById('category-bar'), 'flex');
             }
             
             let url = '/api/products';
@@ -365,13 +375,25 @@
             
             if (!Array.isArray(products) || products.length === 0) {
                 gridAll.innerHTML = '<p>No products available.</p>';
-                sectionFlash.style.display = 'none';
-                sectionTop.style.display = 'none';
+                hideEl(sectionFlash);
+                hideEl(sectionTop);
+                if (dealsOnly) {
+                    showEl(sectionFlash, 'block');
+                    hideEl(sectionAll);
+                    gridFlash.innerHTML = `
+                        <div class="deals-empty-box">
+                            <h3>No Active Flash Deals</h3>
+                            <p>There are currently no active limited-time discount specials.</p>
+                            <button class="btn-primary btn-browse-all" onclick="setCategory('', document.getElementById('btn-cat-all'))">Browse All Produce</button>
+                        </div>
+                    `;
+                } else {
+                    showEl(sectionAll, 'block');
+                }
                 return;
             }
             
             const myUserId = getUserId();
-            const now = new Date();
             
             let hasFlash = false;
             let hasTop = false;
@@ -391,7 +413,8 @@
                         isFlashDeal = true;
                     }
                 }
-                const isTopRated = product.rating && product.rating >= 4.5;
+                const ratingVal = product.rating || product.seller_rating;
+                const isTopRated = ratingVal && ratingVal >= 4.5;
                 
                 if (isFlashDeal) {
                     gridFlash.appendChild(renderCard(product, myUserId));
@@ -405,9 +428,9 @@
             });
 
             if (dealsOnly) {
-                sectionFlash.style.display = 'block';
-                sectionTop.style.display = 'none';
-                sectionAll.style.display = 'none';
+                showEl(sectionFlash, 'block');
+                hideEl(sectionTop);
+                hideEl(sectionAll);
                 if (!hasFlash) {
                     gridFlash.innerHTML = `
                         <div class="deals-empty-box">
@@ -418,9 +441,9 @@
                     `;
                 }
             } else {
-                sectionFlash.style.display = hasFlash ? 'block' : 'none';
-                sectionTop.style.display = hasTop ? 'block' : 'none';
-                sectionAll.style.display = 'block';
+                if (hasFlash) showEl(sectionFlash, 'block'); else hideEl(sectionFlash);
+                if (hasTop) showEl(sectionTop, 'block'); else hideEl(sectionTop);
+                showEl(sectionAll, 'block');
                 
                 if (gridAll.children.length === 0) {
                     gridAll.innerHTML = '<p>No other products.</p>';
