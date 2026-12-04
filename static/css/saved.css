@@ -1,0 +1,228 @@
+/* ==========================================================================
+   saved.css - KFarmer Saved Produce Stylesheet
+   Zero inline styles and zero <style> tags in saved.html.
+   ========================================================================== */
+
+.saved-header {
+    margin-bottom: 24px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 22px 26px;
+    box-shadow: var(--shadow-soft);
+}
+
+.saved-header-inner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.saved-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--green-800);
+}
+
+.saved-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--ink-500);
+}
+
+.saved-empty {
+    text-align: center;
+    padding: 60px 20px;
+    background: #fff;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-lg);
+    color: var(--ink-500);
+    grid-column: 1 / -1;
+}
+
+.saved-empty-icon {
+    display: inline-flex;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--green-50);
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    color: var(--green-700);
+}
+
+.saved-empty h3 {
+    margin: 10px 0 4px;
+    color: var(--ink-800);
+}
+
+.saved-empty-btn {
+    display: inline-block;
+    margin-top: 14px;
+    background: var(--green-600);
+    color: white;
+    padding: 10px 20px;
+    border-radius: var(--radius-full);
+    font-weight: 700;
+    font-size: 13px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+}
+
+.saved-empty-btn:hover {
+    background: var(--green-700);
+}
+
+.price-original {
+    text-decoration: line-through;
+    color: #64748b;
+    font-size: 13px;
+    margin-right: 6px;
+}
+
+.price-discount {
+    color: var(--green-700);
+    font-weight: 800;
+}
+
+.saved-loading-cell {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 40px;
+    color: var(--ink-500);
+}
+
+.saved-error-cell {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--red-600);
+    padding: 20px;
+}
+
+.saved-card-actions {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+}
+
+.btn-flex {
+    flex: 1;
+}
+
+.badge-expired-notice {
+    display: inline-block;
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+/* ==========================================================================
+   FLASH DEAL EXPIRED POPUP MODAL
+   ========================================================================== */
+.kf-deal-expired-modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 23, 42, 0.65);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(3px);
+}
+
+.kf-deal-expired-modal-backdrop.hidden {
+    display: none !important;
+}
+
+.kf-deal-expired-modal-card {
+    background: #fff;
+    border-radius: 12px;
+    width: 460px;
+    max-width: 92%;
+    padding: 24px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+    border-top: 4px solid #f59e0b;
+}
+
+.kf-deal-expired-modal-card h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.kf-deal-expired-modal-card p {
+    margin: 0 0 14px;
+    color: #334155;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.kf-deal-expired-list {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: #0f172a;
+    list-style-type: none;
+    margin-left: 0;
+}
+
+.kf-deal-expired-list li {
+    padding: 4px 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.kf-deal-expired-list li:last-child {
+    border-bottom: none;
+}
+
+/* DARK MODE */
+body.dark-mode .saved-header {
+    background: #131d31;
+    border-color: #223049;
+}
+body.dark-mode .saved-title {
+    color: #f8fafc;
+}
+body.dark-mode .saved-empty {
+    background: #131d31;
+    border-color: #223049;
+    color: #94a3b8;
+}
+body.dark-mode .saved-empty h3 {
+    color: #f8fafc;
+}
+body.dark-mode .kf-deal-expired-modal-card {
+    background: #131d31;
+    border: 1px solid #223049;
+    border-top: 4px solid #f59e0b;
+    color: #f1f5f9;
+}
+body.dark-mode .kf-deal-expired-modal-card h3 {
+    color: #f8fafc;
+}
+body.dark-mode .kf-deal-expired-modal-card p {
+    color: #cbd5e1;
+}
+body.dark-mode .kf-deal-expired-list {
+    background: #0f172a;
+    border-color: #223049;
+    color: #f1f5f9;
+}

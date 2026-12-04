@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+<link rel="stylesheet" href=" url_for('static', filename='css/index.css')">
 {% endblock %}
 
 {% block content %}
@@ -11,7 +11,7 @@
     <p>Browse fresh agricultural products directly from approved farms and warehouses.</p>
 </section>
 
-<div class="category-bar" id="category-bar" style="display:none;">
+<div class="category-bar hidden" id="category-bar">
     <button class="category-btn active" id="btn-cat-all" onclick="setCategory('', this)">All Categories</button>
     <button class="category-btn deals-btn" id="btn-cat-deals" onclick="showDealsOnly(this)">Flash Deals</button>
     <button class="category-btn" onclick="setCategory(1, this)">Tubers</button>
@@ -46,15 +46,15 @@
     </div>
 </div>
 
-<div class="catalog-sections" id="catalog-sections" style="display:none;">
+<div class="catalog-sections hidden" id="catalog-sections">
     <!-- Flash Deals -->
-    <div class="catalog-section" id="section-flash-deals" style="display: none;">
+    <div class="catalog-section hidden" id="section-flash-deals">
         <h2>Flash Deals</h2>
         <div class="kf-product-grid" id="grid-flash-deals"></div>
     </div>
 
     <!-- Top Rated -->
-    <div class="catalog-section" id="section-top-rated" style="display: none;">
+    <div class="catalog-section hidden" id="section-top-rated">
         <h2>Top Rated Produce</h2>
         <div class="kf-product-grid" id="grid-top-rated"></div>
     </div>
@@ -77,18 +77,6 @@
         <button onclick="closeChatModal()" class="btn-danger">Cancel</button>
     </div>
     <p id="kf-chat-status" class="kf-modal-status"></p>
-</div>
-
-<!-- THE HIDDEN REPORT MODAL -->
-<div id="kf-report-modal" class="kf-modal kf-modal-danger">
-    <h3>Report Suspicious Product</h3>
-    <p>Why are you flagging this item?</p>
-    <textarea id="kf-report-reason" rows="4" placeholder="e.g., Fake product, scam, unrealistic price..."></textarea>
-    <div class="kf-modal-actions">
-        <button onclick="submitReport()" class="btn-danger">Submit Flag</button>
-        <button onclick="closeReportModal()" class="btn-secondary">Cancel</button>
-    </div>
-    <p id="kf-report-status" class="kf-modal-status"></p>
 </div>
 
 <script>
@@ -173,17 +161,9 @@
         } catch(err) { alert('Network error starting chat.'); }
     }
 
-    async function reportFraud(type, targetId) {
-        const token = localStorage.getItem('kfarmer_access');
-        if(!token) { alert('Login to report.'); return; }
-        const reason = prompt(`Why are you reporting this ${type}?`);
-        if(!reason) return;
-        await fetch('/api/report', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify({ type: type, target_id: targetId, reason: reason })
-        });
-        alert('Report submitted securely to Administration.');
+    // Open structured report modal
+    function reportFraud(type, targetId, targetName) {
+        openReportModal(type, targetId, targetName);
     }
 
     function renderCard(product, myUserId) {
@@ -286,7 +266,7 @@
                 <button onclick="toggleSave(${product.id}, this)" class="btn-secondary">Save</button>
                 <button onclick="shareProduct(${product.id})" class="btn-secondary">Share</button>
             </div>
-            <button onclick="reportFraud('product', ${product.id})" class="btn-danger btn-block btn-sm" style="margin-top:0.5rem;">Report Product</button>
+            <button onclick="reportFraud('product', ${product.id}, '${product.name.replace(/'/g, "\\'")}')" class="btn-danger btn-block btn-sm mt-1">Report Product</button>
         `;
         return card;
     }
@@ -433,7 +413,7 @@
                         <div class="deals-empty-box">
                             <h3>No Active Flash Deals</h3>
                             <p>There are currently no active limited-time discount specials.</p>
-                            <button class="btn-primary" onclick="setCategory('', document.getElementById('btn-cat-all'))" style="margin-top:1rem; padding: 0.6rem 1.2rem; border-radius: 8px;">Browse All Produce</button>
+                            <button class="btn-primary btn-browse-all" onclick="setCategory('', document.getElementById('btn-cat-all'))">Browse All Produce</button>
                         </div>
                     `;
                 }

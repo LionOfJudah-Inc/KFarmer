@@ -1,0 +1,317 @@
+/* ==========================================================================
+   ad.css  -  styles for templates/ad.html (Produce Details & Contact Pane)
+   ========================================================================== */
+
+.kf-ad-container {
+    max-width: 920px;
+    margin: 20px auto 60px;
+    padding: 0 12px;
+}
+
+.ad-card {
+    background: var(--clr-surface, #fff);
+    border: 1px solid var(--clr-border, var(--line));
+    border-radius: var(--radius-lg, 12px);
+    box-shadow: var(--shadow-soft);
+    overflow: hidden;
+    border-top: 4px solid var(--clr-primary, var(--green-600));
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+}
+
+@media (max-width: 768px) {
+    .ad-card {
+        grid-template-columns: 1fr;
+    }
+}
+
+.ad-visual-pane {
+    padding: 36px 28px;
+    background: var(--clr-surface-alt, #f8fafc);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-right: 1px solid var(--clr-border, var(--line));
+    position: relative;
+}
+
+@media (max-width: 768px) {
+    .ad-visual-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--clr-border, var(--line));
+        padding: 28px 20px;
+    }
+}
+
+.ad-icon-hero {
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(22, 163, 74, 0.18), rgba(16, 185, 129, 0.12));
+    border: 2.5px solid var(--clr-primary, var(--green-600));
+    box-shadow: 0 8px 24px rgba(22, 163, 74, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 58px;
+    margin-bottom: 18px;
+}
+
+.ad-deal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #d97706;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 999px;
+    padding: 4px 14px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 10px;
+}
+
+.ad-deal-timer {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--red-600, #dc2626);
+    margin-top: 8px;
+}
+
+.ad-date-listed {
+    margin: 16px 0 0;
+    font-size: 12px;
+    color: var(--ink-500, #64748b);
+}
+
+.ad-details-pane {
+    padding: 36px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+@media (max-width: 768px) {
+    .ad-details-pane {
+        padding: 24px 20px;
+    }
+}
+
+.ad-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.ad-category-pill {
+    background: rgba(22, 163, 74, 0.12);
+    color: var(--green-700, #15803d);
+    border: 1px solid rgba(22, 163, 74, 0.25);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.ad-logistics-pill {
+    background: #f1f5f9;
+    color: var(--ink-500, #64748b);
+    border: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+}
+
+.ad-status-pill {
+    color: var(--green-700, #15803d);
+}
+
+.ad-title {
+    margin: 4px 0 12px;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--ink-900);
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.ad-price-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.ad-price-main {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--green-700, #15803d);
+}
+
+.ad-price-old {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink-400, #94a3b8);
+    text-decoration: line-through;
+}
+
+.ad-specs-table {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 16px;
+    font-size: 13px;
+}
+
+.ad-spec-item span {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-500, #64748b);
+    text-transform: uppercase;
+}
+
+.ad-spec-item strong {
+    color: var(--ink-900);
+    font-size: 13.5px;
+}
+
+.ad-desc-box {
+    margin-bottom: 24px;
+}
+
+.ad-desc-box h4 {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-500, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.ad-desc-box p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink-800);
+    white-space: pre-line;
+}
+
+.ad-seller-card {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.ad-seller-info h4 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-900);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ad-seller-info p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-500, #64748b);
+}
+
+.ad-seller-link {
+    flex: none;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.ad-actions-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ad-btn-chat {
+    width: 100%;
+    padding: 13px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    background: var(--green-600);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25);
+    text-decoration: none;
+}
+
+.ad-btn-chat:hover {
+    background: var(--green-700);
+}
+
+.ad-sec-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.ad-btn-sec {
+    flex: 1;
+    padding: 9px 14px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--ink-800);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+}
+
+.ad-btn-sec:hover {
+    border-color: var(--green-600);
+    color: var(--green-700);
+    background: var(--green-50);
+}
+
+.ad-loading-box {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--ink-500, #64748b);
+}
+
+.ad-hidden {
+    display: none !important;
+}
+
+.ad-save-active {
+    color: var(--red-600, #dc2626);
+}

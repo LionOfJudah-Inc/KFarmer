@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, render_template, redirect
+from flask import Blueprint, request, jsonify, render_template, redirect, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import (
     db,
@@ -7,6 +7,7 @@ from models import (
     SellerProfile,
     SellerType,
     TokenBlocklist,
+    PasswordResetOTP,
     Product,
     Category,
     LogisticsType,
@@ -20,13 +21,30 @@ from models import (
     ChatThread,
     ChatMessage,
     SupportTicket,
+    SavedItem,
     Announcement,
+    IdempotencyRecord,
+    FinancialLedgerEntry,
+    OutboxMessage,
+    ProductDTO,
+    ChatMessageDTO,
 )
-from utils import token_required, generate_tokens
+from utils import (
+    token_required,
+    generate_tokens,
+    normalize_unicode,
+    normalize_phone_e164,
+    logger,
+    require_idempotency,
+    paginate_keyset,
+)
+from mailer import enqueue_email, dispatch_outbox_async
 
 main_bp = Blueprint("main", __name__)
 
+from datetime import datetime, timezone, timedelta
 import os
+import secrets
 from werkzeug.utils import secure_filename
 
 # File Upload Engine Settings
@@ -34,7 +52,21 @@ UPLOAD_FOLDER = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "../static/uploads")
 )
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+EVIDENCE_FOLDER = os.path.join(UPLOAD_FOLDER, "evidence")
+os.makedirs(EVIDENCE_FOLDER, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "pdf"}
+ALLOWED_EVIDENCE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "pdf"}
+
+REPORT_CATEGORIES = {
+    "scam_fraud": "Scam or Financial Fraud",
+    "fake_produce": "Fake, Misrepresented, or Non-existent Produce",
+    "spoiled_delivery": "Spoiled or Decayed Delivery (Fair Trade Violation)",
+    "banned_chemicals": "Banned Agro-Chemicals, Toxic Inputs, or Illicit Content",
+    "spam_abuse": "Spam, Threats, or Abusive Communication",
+    "off_platform_diversion": "Off-Platform Payment Diversion / Extortion",
+    "impersonation": "Identity Theft / Impersonation",
+    "other": "Other Policy Violation",
+}
 
 
 def allowed_file(filename):
@@ -43,30 +75,44 @@ def allowed_file(filename):
 
 # --- AUTHENTICATION ---
 @main_bp.route("/api/register", methods=["POST"])
+@require_idempotency
 def register():
-    data = request.get_json()
-    if (
-        not data
-        or not data.get("email")
-        or not data.get("password")
-        or len(data["password"]) < 8
-    ):
+    data = request.get_json() or {}
+    email = normalize_unicode(data.get("email"))
+    password = data.get("password")
+
+    if not email or not password or len(password) < 8:
         return jsonify({"error": "Valid email and 8+ char password required"}), 400
-    if User.query.filter_by(email=data["email"]).first():
+    if not data.get("terms_agreed"):
+        return jsonify({"error": "You must agree to the Terms and Conditions before signing up."}), 400
+    if User.query.filter_by(email=email).first():
         return jsonify({"error": "Email already registered"}), 409
+
+    phone_normalized = None
+    if data.get("phone"):
+        try:
+            phone_normalized = normalize_phone_e164(data["phone"])
+        except ValueError as ve:
+            return jsonify({"error": str(ve)}), 400
+
+    from datetime import datetime, timezone
     new_user = User(
-        email=data["email"],
-        full_name=data.get("full_name"),
-        dob=data.get("dob"),
-        gender=data.get("gender"),
-        region=data.get("region"),
+        email=email,
+        full_name=normalize_unicode(data.get("full_name")),
+        dob=normalize_unicode(data.get("dob")),
+        gender=normalize_unicode(data.get("gender")),
+        region=normalize_unicode(data.get("region")),
+        phone=phone_normalized,
+        terms_agreed=True,
+        terms_agreed_at=datetime.now(timezone.utc),
         password_hash=generate_password_hash(
-            data["password"], method="pbkdf2:sha256", salt_length=16
+            password, method="pbkdf2:sha256", salt_length=16
         ),
         role=UserRole.BUYER,
     )
     db.session.add(new_user)
     db.session.commit()
+    logger.info(f"User created: {new_user.email} (id: {new_user.id})")
     access_token, refresh_token = generate_tokens(new_user.id, new_user.role)
     return (
         jsonify(
@@ -121,6 +167,110 @@ def logout(current_user):
     )
     db.session.commit()
     return jsonify({"message": "Logged out."}), 200
+
+
+@main_bp.route("/api/auth/forgot-password", methods=["POST"])
+@require_idempotency
+def forgot_password():
+    data = request.get_json() or {}
+    email_raw = normalize_unicode(data.get("email"))
+    if not email_raw:
+        return jsonify({"error": "Email address is required."}), 400
+    email = email_raw.lower()
+
+    user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
+    if user:
+        PasswordResetOTP.query.filter_by(user_id=user.id, is_used=False).update({"is_used": True})
+        otp_code = f"{secrets.randbelow(900000) + 100000}"
+        otp_row = PasswordResetOTP(
+            user_id=user.id,
+            otp_hash=generate_password_hash(otp_code),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+        db.session.add(otp_row)
+
+        text_body = (
+            f"Hello {user.full_name or 'KFarmer Member'},\n\n"
+            f"Your KFarmer password reset code (OTP) is: {otp_code}\n\n"
+            f"This code expires in 10 minutes. If you did not request a password reset, "
+            f"please ignore this email or contact us at supportkfarmer@gmail.com.\n\n"
+            f"KFarmer Support"
+        )
+        html_body = (
+            f"<p>Hello {user.full_name or 'KFarmer Member'},</p>"
+            f"<p>Your KFarmer password reset code (OTP) is:</p>"
+            f"<h2>{otp_code}</h2>"
+            f"<p>This code expires in <strong>10 minutes</strong>.</p>"
+            f"<p>Need help? Contact us at supportkfarmer@gmail.com or 0559477213.</p>"
+        )
+        outbox = enqueue_email(
+            user.email,
+            "KFarmer Password Reset Code (OTP)",
+            text_body,
+            html_body=html_body,
+        )
+        db.session.commit()
+        dispatch_outbox_async(current_app._get_current_object(), outbox.id)
+
+        if not os.environ.get("SMTP_PASS") and os.environ.get("APP_ENV") != "production":
+            logger.info(f"Dev OTP issued for {user.email}: {otp_code}")
+        else:
+            logger.info(f"Password reset OTP queued for user {user.id}")
+
+    return jsonify({"message": "If an account with that email exists, a 6-digit reset code has been sent."}), 200
+
+
+@main_bp.route("/api/auth/reset-password", methods=["POST"])
+@require_idempotency
+def reset_password():
+    data = request.get_json() or {}
+    email_raw = normalize_unicode(data.get("email"))
+    otp_raw = normalize_unicode(data.get("otp"))
+    new_password = data.get("new_password") or ""
+
+    if not email_raw or not otp_raw or not new_password:
+        return jsonify({"error": "Email, 6-digit code, and new password are required."}), 400
+    if len(new_password) < 6:
+        return jsonify({"error": "New password must be at least 6 characters."}), 400
+
+    email = email_raw.lower()
+    otp = otp_raw.strip()
+
+    user = User.query.filter_by(email=email, is_active=True, is_deleted=False).first()
+    if not user:
+        return jsonify({"error": "Invalid or expired reset code."}), 400
+
+    otp_row = (
+        PasswordResetOTP.query
+        .filter_by(user_id=user.id, is_used=False)
+        .with_for_update()
+        .order_by(PasswordResetOTP.id.desc())
+        .first()
+    )
+    if not otp_row:
+        return jsonify({"error": "Invalid or expired reset code."}), 400
+
+    now_utc = datetime.now(timezone.utc)
+    expires_utc = (
+        otp_row.expires_at.replace(tzinfo=timezone.utc)
+        if otp_row.expires_at.tzinfo is None
+        else otp_row.expires_at
+    )
+    if otp_row.attempts >= 5 or expires_utc <= now_utc:
+        otp_row.is_used = True
+        db.session.commit()
+        return jsonify({"error": "Reset code has expired or exceeded attempts. Please request a new code."}), 400
+
+    if not check_password_hash(otp_row.otp_hash, otp):
+        otp_row.attempts += 1
+        db.session.commit()
+        return jsonify({"error": "Invalid reset code."}), 400
+
+    user.password_hash = generate_password_hash(new_password)
+    otp_row.is_used = True
+    db.session.commit()
+    logger.info(f"Password reset completed for user {user.id}")
+    return jsonify({"message": "Password reset successfully! You can now sign in."}), 200
 
 
 @main_bp.route("/api/me", methods=["GET"])
@@ -187,6 +337,8 @@ def delete_account(current_user):
         except:
             pass
 
+    PasswordResetOTP.query.filter_by(user_id=user_id).delete()
+    IdempotencyRecord.query.filter_by(user_id=user_id).delete()
     SavedItem.query.filter_by(user_id=user_id).delete()
     ChatMessage.query.filter_by(sender_id=user_id).delete()
     UserBlock.query.filter((UserBlock.blocker_id == user_id) | (UserBlock.blocked_id == user_id)).delete()
@@ -382,7 +534,12 @@ def get_products():
         query = query.filter(SellerProfile.region.ilike(f"%{region_filter}%"))
     if category_filter:
         query = query.filter(Product.category_id == category_filter)
-    query = query.order_by(SellerProfile.is_verified.desc())
+        
+    cursor_id = request.args.get("cursor_id")
+    if cursor_id and cursor_id.isdigit():
+        query = query.filter(Product.id < int(cursor_id))
+
+    query = query.order_by(SellerProfile.is_verified.desc(), Product.id.desc())
     
     # Calculate average rating per seller
     reviews_agg = db.session.query(Review.reviewee_id, db.func.avg(Review.rating)).group_by(Review.reviewee_id).all()
@@ -552,7 +709,7 @@ def shop_settings_page():
 def get_saved_items(current_user):
     from models import SavedItem
     query = (
-        db.session.query(Product, SellerProfile, Category)
+        db.session.query(Product, SellerProfile, Category, SavedItem)
         .join(SellerProfile, Product.seller_id == SellerProfile.id)
         .join(Category, Product.category_id == Category.id)
         .join(SavedItem, Product.id == SavedItem.product_id)
@@ -564,8 +721,38 @@ def get_saved_items(current_user):
     reviews_agg = db.session.query(Review.reviewee_id, db.func.avg(Review.rating)).group_by(Review.reviewee_id).all()
     seller_ratings = {r[0]: float(r[1]) for r in reviews_agg}
     
+    now_utc = datetime.now(timezone.utc)
     result = []
-    for p, s, c in query.all():
+    for p, s, c, saved in query.all():
+        deal_expired = False
+        original_price_pesewas = p.price_pesewas
+        original_price_ghs = round(p.price_pesewas / 100, 2) if p.price_pesewas else 0
+
+        # Check if discount has expired
+        if p.discount_expires_at:
+            exp_at = p.discount_expires_at
+            if exp_at.tzinfo is None:
+                exp_at = exp_at.replace(tzinfo=timezone.utc)
+            if exp_at <= now_utc:
+                deal_expired = True
+
+        if getattr(saved, "saved_at_discount", False):
+            if p.discount_price_pesewas is None:
+                deal_expired = True
+            elif p.discount_expires_at:
+                exp_at = p.discount_expires_at
+                if exp_at.tzinfo is None:
+                    exp_at = exp_at.replace(tzinfo=timezone.utc)
+                if exp_at <= now_utc:
+                    deal_expired = True
+
+        if deal_expired:
+            active_discount_pesewas = None
+            active_discount_ghs = None
+        else:
+            active_discount_pesewas = p.discount_price_pesewas
+            active_discount_ghs = round(p.discount_price_pesewas / 100, 2) if p.discount_price_pesewas else None
+
         res = {
             "id": p.id,
             "seller_id": s.id,
@@ -579,9 +766,12 @@ def get_saved_items(current_user):
             "description": p.description,
             "price_pesewas": p.price_pesewas,
             "price_ghs": round(p.price_pesewas / 100, 2) if p.price_pesewas else 0,
-            "discount_price_pesewas": p.discount_price_pesewas,
-            "discount_price_ghs": round(p.discount_price_pesewas / 100, 2) if p.discount_price_pesewas else None,
+            "original_price_pesewas": original_price_pesewas,
+            "original_price_ghs": original_price_ghs,
+            "discount_price_pesewas": active_discount_pesewas,
+            "discount_price_ghs": active_discount_ghs,
             "discount_expires_at": p.discount_expires_at.isoformat() if p.discount_expires_at else None,
+            "deal_expired": deal_expired,
             "weight_grams": p.weight_grams,
             "weight_kg": round(p.weight_grams / 1000, 2) if p.weight_grams else None,
             "logistics": p.logistics_type.value if hasattr(p.logistics_type, 'value') else str(p.logistics_type),
@@ -614,7 +804,27 @@ def toggle_saved_item(current_user):
         count = SavedItem.query.filter_by(user_id=current_user.id).count()
         return jsonify({"message": "Product unsaved", "is_saved": False, "count": count}), 200
     else:
-        new_saved = SavedItem(user_id=current_user.id, product_id=product_id)
+        product = Product.query.get(product_id)
+        if not product:
+            return jsonify({"error": "Product not found"}), 404
+
+        now_utc = datetime.now(timezone.utc)
+        has_deal = False
+        if product.discount_price_pesewas is not None:
+            if product.discount_expires_at is None:
+                has_deal = True
+            else:
+                exp_at = product.discount_expires_at
+                if exp_at.tzinfo is None:
+                    exp_at = exp_at.replace(tzinfo=timezone.utc)
+                if exp_at > now_utc:
+                    has_deal = True
+
+        new_saved = SavedItem(
+            user_id=current_user.id,
+            product_id=product_id,
+            saved_at_discount=has_deal
+        )
         db.session.add(new_saved)
         db.session.commit()
         count = SavedItem.query.filter_by(user_id=current_user.id).count()
@@ -666,6 +876,7 @@ def update_shop_settings(current_user):
 
 @main_bp.route("/api/products", methods=["POST"])
 @token_required
+@require_idempotency
 def create_product(current_user):
     if not current_user.seller_profile:
         return jsonify({"error": "You must apply for a Seller account first."}), 403
@@ -673,8 +884,13 @@ def create_product(current_user):
         return jsonify({"error": "Your seller account is pending Admin approval. You cannot list products until approved."}), 403
     
     data = request.get_json() or {}
+    name = normalize_unicode(data.get("name"))
+    description = normalize_unicode(data.get("description", ""))
+
+    if not name:
+        return jsonify({"error": "Product name is required"}), 400
     
-    # Natural GHS to pesewas conversion support
+    # Invariant 3: Currency minor units (BIGINT Pesewas)
     price_pesewas = None
     if "price_pesewas" in data and data["price_pesewas"] is not None:
         price_pesewas = int(data["price_pesewas"])
@@ -719,9 +935,10 @@ def create_product(current_user):
     new_product = Product(
         seller_id=current_user.seller_profile.id,
         category_id=int(data["category_id"]),
-        name=data["name"].strip(),
-        description=data.get("description", "").strip(),
+        name=name,
+        description=description,
         price_pesewas=price_pesewas,
+        currency="GHS",
         discount_price_pesewas=discount_pesewas,
         discount_expires_at=discount_expires,
         weight_grams=weight_grams,
@@ -858,16 +1075,88 @@ def get_messages(current_user, thread_id):
 @main_bp.route("/api/report", methods=["POST"])
 @token_required
 def report_target(current_user):
-    data = request.get_json()
+    # Support both multipart/form-data and JSON payloads
+    if request.content_type and "multipart/form-data" in request.content_type:
+        target_type_raw = (request.form.get("type") or "").strip()
+        target_id_raw = request.form.get("target_id")
+        category = (request.form.get("category") or "").strip()
+        reason = (request.form.get("reason") or "").strip()
+        evidence_file_obj = request.files.get("evidence")
+    else:
+        data = request.get_json() or {}
+        target_type_raw = str(data.get("type") or "").strip()
+        target_id_raw = data.get("target_id")
+        category = str(data.get("category") or "").strip()
+        reason = str(data.get("reason") or "").strip()
+        evidence_file_obj = None
+
+    if not target_type_raw or not target_id_raw:
+        return jsonify({"error": "Target type and target_id are required."}), 400
+
+    try:
+        flag_target = FlagTarget(target_type_raw)
+    except ValueError:
+        return jsonify({"error": f"Invalid target type '{target_type_raw}'."}), 400
+
+    try:
+        target_id = int(target_id_raw)
+    except (ValueError, TypeError):
+        return jsonify({"error": "Invalid target_id."}), 400
+
+    if not category or category not in REPORT_CATEGORIES:
+        return jsonify({
+            "error": "A valid violation category must be selected from the approved list.",
+            "allowed_categories": list(REPORT_CATEGORIES.keys())
+        }), 400
+
+    if not reason:
+        return jsonify({"error": "Please provide specific details explaining the violation."}), 400
+
+    # Invariant 2: Unicode normalization
+    reason = normalize_unicode(reason)
+
+    # Invariant 1: Zero Client Trust - Validate target existence
+    if flag_target == FlagTarget.PRODUCT:
+        target_product = Product.query.get(target_id)
+        if not target_product:
+            return jsonify({"error": "Reported product listing does not exist."}), 404
+    elif flag_target == FlagTarget.USER:
+        if current_user.id == target_id:
+            return jsonify({"error": "You cannot file a moderation report against yourself."}), 400
+        target_user = User.query.get(target_id)
+        if not target_user:
+            return jsonify({"error": "Reported user account does not exist."}), 404
+
+    # Handle optional pictorial/document evidence
+    saved_evidence_name = None
+    if evidence_file_obj and evidence_file_obj.filename:
+        filename = secure_filename(evidence_file_obj.filename)
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        if ext not in ALLOWED_EVIDENCE_EXTENSIONS:
+            return jsonify({"error": f"Invalid evidence file type. Allowed: {', '.join(ALLOWED_EVIDENCE_EXTENSIONS)}"}), 400
+
+        import time
+        os.makedirs(EVIDENCE_FOLDER, exist_ok=True)
+        unique_name = f"flag_{current_user.id}_{int(time.time())}_{filename}"
+        save_path = os.path.join(EVIDENCE_FOLDER, unique_name)
+        evidence_file_obj.save(save_path)
+        saved_evidence_name = unique_name
+
     new_flag = ModerationFlag(
         reporter_id=current_user.id,
-        target_type=FlagTarget(data["type"]),
-        target_id=data["target_id"],
-        reason=data["reason"],
+        target_type=flag_target,
+        target_id=target_id,
+        category=category,
+        reason=reason,
+        evidence_file=saved_evidence_name,
     )
     db.session.add(new_flag)
     db.session.commit()
-    return jsonify({"message": "Report submitted."}), 200
+
+    return jsonify({
+        "message": "Report submitted successfully to administration for review.",
+        "flag_id": new_flag.id
+    }), 201
 
 
 @main_bp.route("/api/block", methods=["POST"])
@@ -1015,15 +1304,19 @@ def admin_delete_review(current_user, review_id):
 def admin_get_flags(current_user):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
-    flags = ModerationFlag.query.all()
+    flags = ModerationFlag.query.order_by(ModerationFlag.created_at.desc()).all()
     return (
         jsonify(
             [
                 {
                     "id": f.id,
                     "target": f.target_type.value,
+                    "target_id": f.target_id,
+                    "category": f.category,
                     "reason": f.reason,
+                    "evidence_file": f.evidence_file,
                     "resolved": f.is_resolved,
+                    "created_at": f.created_at.strftime("%Y-%m-%d %H:%M") if f.created_at else "Recent",
                 }
                 for f in flags
             ]
@@ -1173,6 +1466,8 @@ def admin_delete_user(current_user, user_id):
         Order, Review, ProductInquiry, SupportTicket
     )
 
+    PasswordResetOTP.query.filter_by(user_id=user_id).delete()
+    IdempotencyRecord.query.filter_by(user_id=user_id).delete()
     SavedItem.query.filter_by(user_id=user_id).delete()
     ChatMessage.query.filter_by(sender_id=user_id).delete()
     UserBlock.query.filter((UserBlock.blocker_id == user_id) | (UserBlock.blocked_id == user_id)).delete()
@@ -1262,6 +1557,185 @@ def admin_message_user(current_user, user_id):
     db.session.add(ticket)
     db.session.commit()
     return jsonify({"message": f"Direct message sent to {target.email}."}), 200
+
+
+@main_bp.route("/api/admin/users/batch", methods=["POST"])
+@token_required
+def admin_batch_users(current_user):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+
+    data = request.get_json() or {}
+    user_ids = data.get("user_ids", [])
+    action = str(data.get("action", "")).strip().lower()
+
+    if not isinstance(user_ids, list) or len(user_ids) == 0:
+        return jsonify({"error": "user_ids must be a non-empty list of IDs."}), 400
+
+    valid_actions = {"delete", "purge", "suspend", "activate"}
+    if action not in valid_actions:
+        return jsonify({"error": f"Invalid action '{action}'. Allowed: {', '.join(valid_actions)}"}), 400
+
+    clean_ids = [int(uid) for uid in user_ids if isinstance(uid, (int, str)) and str(uid).isdigit() and int(uid) != current_user.id]
+
+    if len(clean_ids) == 0:
+        return jsonify({"error": "No valid user accounts targeted (cannot target your own account)."}), 400
+
+    affected_count = 0
+
+    if action == "suspend":
+        affected_count = User.query.filter(User.id.in_(clean_ids)).update({"is_active": False}, synchronize_session=False)
+        seller_ids = [s.id for s in SellerProfile.query.filter(SellerProfile.user_id.in_(clean_ids)).all()]
+        if seller_ids:
+            Product.query.filter(Product.seller_id.in_(seller_ids)).update({"is_active": False}, synchronize_session=False)
+        db.session.commit()
+
+    elif action == "activate":
+        affected_count = User.query.filter(User.id.in_(clean_ids)).update({"is_active": True, "is_deleted": False}, synchronize_session=False)
+        seller_ids = [s.id for s in SellerProfile.query.filter(SellerProfile.user_id.in_(clean_ids), SellerProfile.is_approved == True).all()]
+        if seller_ids:
+            Product.query.filter(Product.seller_id.in_(seller_ids)).update({"is_active": True}, synchronize_session=False)
+        db.session.commit()
+
+    elif action == "delete":
+        affected_count = User.query.filter(User.id.in_(clean_ids)).update({"is_deleted": True, "is_active": False}, synchronize_session=False)
+        seller_ids = [s.id for s in SellerProfile.query.filter(SellerProfile.user_id.in_(clean_ids)).all()]
+        if seller_ids:
+            Product.query.filter(Product.seller_id.in_(seller_ids)).update({"is_active": False}, synchronize_session=False)
+        db.session.commit()
+
+    elif action == "purge":
+        for uid in clean_ids:
+            target = User.query.get(uid)
+            if not target:
+                continue
+
+            PasswordResetOTP.query.filter_by(user_id=uid).delete()
+            IdempotencyRecord.query.filter_by(user_id=uid).delete()
+            SavedItem.query.filter_by(user_id=uid).delete()
+            ChatMessage.query.filter_by(sender_id=uid).delete()
+            UserBlock.query.filter((UserBlock.blocker_id == uid) | (UserBlock.blocked_id == uid)).delete()
+            ModerationFlag.query.filter_by(reporter_id=uid).delete()
+            SupportTicket.query.filter_by(user_id=uid).delete()
+            ProductInquiry.query.filter_by(buyer_id=uid).delete()
+            Review.query.filter((Review.reviewer_id == uid) | (Review.reviewee_id == uid)).delete()
+
+            if target.seller_profile:
+                sid = target.seller_profile.id
+                orders_seller = Order.query.filter_by(seller_id=sid).all()
+                for o in orders_seller:
+                    Review.query.filter_by(order_id=o.id).delete()
+                    db.session.delete(o)
+
+                prods = Product.query.filter_by(seller_id=sid).all()
+                for p in prods:
+                    SavedItem.query.filter_by(product_id=p.id).delete()
+                    ProductInquiry.query.filter_by(product_id=p.id).delete()
+                    ChatThread.query.filter_by(product_id=p.id).delete()
+                    ModerationFlag.query.filter_by(target_type=FlagTarget.PRODUCT, target_id=p.id).delete()
+                    db.session.delete(p)
+
+                ModerationFlag.query.filter_by(target_type=FlagTarget.SELLER, target_id=sid).delete()
+                ChatThread.query.filter_by(seller_id=sid).delete()
+                db.session.delete(target.seller_profile)
+
+            orders_buyer = Order.query.filter_by(buyer_id=uid).all()
+            for o in orders_buyer:
+                Review.query.filter_by(order_id=o.id).delete()
+                db.session.delete(o)
+
+            ChatThread.query.filter_by(buyer_id=uid).delete()
+            db.session.delete(target)
+            affected_count += 1
+
+        db.session.commit()
+
+    logger.info(f"Admin {current_user.email} executed batch {action} on {affected_count} users")
+    return jsonify({
+        "message": f"Successfully executed batch {action} on {affected_count} user(s).",
+        "count": affected_count,
+        "action": action
+    }), 200
+
+
+@main_bp.route("/api/admin/sellers/batch", methods=["POST"])
+@token_required
+def admin_batch_sellers(current_user):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+
+    data = request.get_json() or {}
+    seller_ids = data.get("seller_ids", [])
+    action = str(data.get("action", "")).strip().lower()
+
+    if not isinstance(seller_ids, list) or len(seller_ids) == 0:
+        return jsonify({"error": "seller_ids must be a non-empty list of IDs."}), 400
+
+    valid_actions = {"approve", "reject", "verify", "unverify"}
+    if action not in valid_actions:
+        return jsonify({"error": f"Invalid action '{action}'. Allowed: {', '.join(valid_actions)}"}), 400
+
+    clean_ids = [int(sid) for sid in seller_ids if isinstance(sid, (int, str)) and str(sid).isdigit()]
+    if len(clean_ids) == 0:
+        return jsonify({"error": "No valid seller IDs provided."}), 400
+
+    affected_count = 0
+
+    if action == "approve":
+        affected_count = SellerProfile.query.filter(SellerProfile.id.in_(clean_ids)).update(
+            {"is_approved": True}, synchronize_session=False
+        )
+        Product.query.filter(Product.seller_id.in_(clean_ids)).update({"is_active": True}, synchronize_session=False)
+        db.session.commit()
+
+    elif action == "reject":
+        affected_count = SellerProfile.query.filter(SellerProfile.id.in_(clean_ids)).update(
+            {"is_approved": False}, synchronize_session=False
+        )
+        Product.query.filter(Product.seller_id.in_(clean_ids)).update({"is_active": False}, synchronize_session=False)
+        db.session.commit()
+
+    elif action == "verify":
+        affected_count = SellerProfile.query.filter(SellerProfile.id.in_(clean_ids)).update(
+            {"is_verified": True, "is_approved": True}, synchronize_session=False
+        )
+        db.session.commit()
+
+    elif action == "unverify":
+        affected_count = SellerProfile.query.filter(SellerProfile.id.in_(clean_ids)).update(
+            {"is_verified": False}, synchronize_session=False
+        )
+        db.session.commit()
+
+    logger.info(f"Admin {current_user.email} executed batch {action} on {affected_count} sellers")
+    return jsonify({
+        "message": f"Successfully executed batch {action} on {affected_count} seller(s).",
+        "count": affected_count,
+        "action": action
+    }), 200
+
+
+@main_bp.route("/api/admin/users/purge-all", methods=["POST"])
+@token_required
+def admin_purge_all_users(current_user):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+
+    data = request.get_json() or {}
+    confirmation = str(data.get("confirm", "")).strip()
+
+    if confirmation != "PURGE_ALL_USERS":
+        return jsonify({
+            "error": "Confirmation phrase 'PURGE_ALL_USERS' is required to execute this irreversible wipe."
+        }), 400
+
+    from purge_all_users import purge_all_users_and_reset_admin
+    purge_all_users_and_reset_admin()
+
+    logger.info("Total platform purge executed by admin.")
+    return jsonify({
+        "message": "All platform users and associated data have been completely wiped. Master admin reset."
+    }), 200
 
 
 @main_bp.route("/api/admin/announcements", methods=["POST"])
@@ -1482,18 +1956,34 @@ def get_inbox(current_user):
 
 @main_bp.route("/api/orders/accept-deal", methods=["POST"])
 @token_required
+@require_idempotency
 def accept_deal(current_user):
     if not current_user.seller_profile:
         return jsonify({"error": "You must be a seller."}), 403
     
-    data = request.get_json()
+    data = request.get_json() or {}
     product_id = data.get("product_id")
     buyer_id = data.get("buyer_id")
     
-    product = Product.query.get(product_id)
-    if not product or product.seller_id != current_user.seller_profile.id:
-        return jsonify({"error": "Unauthorized"}), 403
+    if not product_id or not buyer_id:
+        return jsonify({"error": "product_id and buyer_id required"}), 400
+
+    # Invariant 4: Pessimistic Locking to kill inventory race condition
+    product = Product.query.filter_by(id=product_id).with_for_update().first()
+    if not product or not product.is_active or product.seller_id != current_user.seller_profile.id:
+        return jsonify({"error": "Product is unavailable, sold, or unauthorized"}), 409
         
+    buyer = User.query.get(buyer_id)
+    if not buyer:
+        return jsonify({"error": "Buyer not found"}), 404
+
+    # Invariant 1: Zero Client Trust - recompute exact price strictly from database
+    now_utc = datetime.now(timezone.utc)
+    if product.discount_price_pesewas and product.discount_expires_at and product.discount_expires_at > now_utc:
+        effective_price = product.discount_price_pesewas
+    else:
+        effective_price = product.price_pesewas
+
     new_order = Order(
         buyer_id=buyer_id,
         seller_id=current_user.seller_profile.id,
@@ -1501,16 +1991,40 @@ def accept_deal(current_user):
         status=OrderStatus.AGREED
     )
     db.session.add(new_order)
+    db.session.flush()
+
+    # Invariant 3: Immutable Double-Entry Ledger Entry
+    ledger_lock = FinancialLedgerEntry(
+        order_id=new_order.id,
+        payer_id=buyer_id,
+        payee_id=current_user.id,
+        amount_pesewas=effective_price,
+        currency=product.currency or "GHS",
+        entry_type="ESCROW_LOCK",
+        created_at=now_utc
+    )
+    db.session.add(ledger_lock)
     product.is_active = False
     db.session.commit()
+    logger.info(f"Order #{new_order.id} agreed: {product.name} ({effective_price} Pesewas locked)")
     
-    return jsonify({"message": "Deal accepted."}), 200
+    return jsonify({"message": "Deal accepted.", "order_id": new_order.id}), 200
 
 @main_bp.route("/api/orders", methods=["GET"])
 @token_required
 def get_orders(current_user):
-    purchases = Order.query.filter_by(buyer_id=current_user.id).all()
-    sales = Order.query.filter_by(seller_id=current_user.seller_profile.id).all() if current_user.seller_profile else []
+    last_id = request.args.get("cursor_id")
+    limit = request.args.get("limit", 20)
+
+    # Invariant 8: Keyset Pagination on orders
+    buyer_query = Order.query.filter_by(buyer_id=current_user.id)
+    purchases = paginate_keyset(buyer_query, Order.id, last_id, limit)
+
+    if current_user.seller_profile:
+        seller_query = Order.query.filter_by(seller_id=current_user.seller_profile.id)
+        sales = paginate_keyset(seller_query, Order.id, last_id, limit)
+    else:
+        sales = []
     
     def format_order(order, is_sale):
         product = Product.query.get(order.product_id)
@@ -1535,30 +2049,52 @@ def get_orders(current_user):
 
 @main_bp.route("/api/orders/<int:order_id>/finalize", methods=["POST"])
 @token_required
+@require_idempotency
 def finalize_order(current_user, order_id):
     if not current_user.seller_profile:
         return jsonify({"error": "Unauthorized"}), 403
         
-    order = Order.query.get(order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order or order.seller_id != current_user.seller_profile.id:
-        return jsonify({"error": "Unauthorized"}), 403
+        return jsonify({"error": "Unauthorized or order not found"}), 403
+    if order.status == OrderStatus.COMPLETED:
+        return jsonify({"message": "Order already finalized."}), 200
         
     order.status = OrderStatus.COMPLETED
+    now_utc = datetime.now(timezone.utc)
+
+    # Invariant 1 & 3: Immutable double-entry settlement
+    product = Product.query.get(order.product_id)
+    settlement_amount = product.price_pesewas if product else 0
+    ledger_settle = FinancialLedgerEntry(
+        order_id=order.id,
+        payer_id=order.buyer_id,
+        payee_id=current_user.id,
+        amount_pesewas=settlement_amount,
+        currency="GHS",
+        entry_type="SETTLEMENT",
+        created_at=now_utc
+    )
+    db.session.add(ledger_settle)
     db.session.commit()
+    logger.info(f"Order #{order.id} finalized successfully.")
     return jsonify({"message": "Order finalized."}), 200
 
 @main_bp.route("/api/orders/<int:order_id>/cancel", methods=["POST"])
 @token_required
+@require_idempotency
 def cancel_order(current_user, order_id):
     if not current_user.seller_profile:
         return jsonify({"error": "Unauthorized"}), 403
         
-    data = request.get_json()
-    reason = data.get("reason", "")
+    data = request.get_json() or {}
+    reason = normalize_unicode(data.get("reason", "Cancelled by seller"))
     
-    order = Order.query.get(order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order or order.seller_id != current_user.seller_profile.id:
-        return jsonify({"error": "Unauthorized"}), 403
+        return jsonify({"error": "Unauthorized or order not found"}), 403
+    if order.status == OrderStatus.CANCELLED:
+        return jsonify({"message": "Order already cancelled."}), 200
         
     order.status = OrderStatus.CANCELLED
     order.cancellation_reason = reason
@@ -1568,6 +2104,7 @@ def cancel_order(current_user, order_id):
         product.is_active = True
         
     db.session.commit()
+    logger.info(f"Order #{order.id} cancelled. Reason: {reason}")
     return jsonify({"message": "Order cancelled."}), 200
 
 
@@ -1585,6 +2122,11 @@ def login_page():
 @main_bp.route("/register")
 def register_page():
     return render_template("register.html")
+
+
+@main_bp.route("/terms")
+def terms_page():
+    return render_template("terms.html")
 
 
 @main_bp.route("/dashboard")

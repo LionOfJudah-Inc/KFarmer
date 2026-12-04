@@ -43,7 +43,7 @@
             <!-- BRAND LOGO -->
             <a class="kf-brand" href="/" id="kf-brand-header">
                 <span class="kf-brand-icon">
-                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#fff;"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                    <svg class="kf-svg-icon stroke-white" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
                 </span>
                 <span class="kf-brand-text">
                     <span class="kf-brand-title">KFarmer</span>
@@ -86,18 +86,18 @@
                 <!-- SAVED ITEMS HEART WITH COUNTER -->
                 <a href="/saved" class="kf-header-heart" id="kf-header-saved-btn" title="View Saved Produce" onclick="return checkSavedAuth(event);">
                     <span class="kf-heart-glyph">
-                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--ink-700);"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                        <svg class="kf-svg-icon-sm stroke-ink" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                     </span>
                     <span class="kf-heart-badge" id="kf-saved-count">0</span>
                 </a>
 
                 <!-- GLOBAL THEME TOGGLE BUTTON -->
                 <button type="button" class="kf-header-theme-toggle" id="kf-header-theme-btn" title="Toggle Dark/Light Mode" onclick="toggleGlobalDarkMode()" aria-label="Toggle theme">
-                    <span id="kf-theme-icon-sun" style="display:none;">
-                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:#f59e0b;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <span id="kf-theme-icon-sun" class="hidden">
+                        <svg class="kf-svg-icon-sm stroke-gold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
                     </span>
                     <span id="kf-theme-icon-moon">
-                        <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--ink-700);"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <svg class="kf-svg-icon-sm stroke-ink" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                     </span>
                 </button>
 
@@ -157,7 +157,7 @@
         <div class="dock-fab-wrapper">
             <a href="/dashboard" class="dock-fab {{ 'active' if request.path == '/dashboard' }}" data-tooltip="Post Ad: List produce to the marketplace" onclick="return checkProtectedAuth(event, '/dashboard');">
                 <span class="dock-fab-plus">
-                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:#fff; stroke-width:2.5;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <svg class="kf-svg-icon stroke-white stroke-thick" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 </span>
             </a>
             <span class="dock-fab-label">Post Ad</span>
@@ -190,7 +190,7 @@
         <div class="kf-drawer-header">
             <div class="kf-drawer-title-group">
                 <span class="kf-drawer-icon">
-                    <svg class="kf-svg-icon" viewBox="0 0 24 24" style="stroke:var(--green-700);"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                    <svg class="kf-svg-icon stroke-green" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
                 </span>
                 <div>
                     <h3 class="kf-drawer-title">More Options</h3>
@@ -289,7 +289,7 @@
                         <span class="kf-drawer-chevron">→</span>
                     </a>
 
-                    <button type="button" class="kf-drawer-item" onclick="toggleGlobalDarkMode()" style="background:none; border:none; text-align:left; width:100%; cursor:pointer;">
+                    <button type="button" class="kf-drawer-item kf-drawer-theme-btn" onclick="toggleGlobalDarkMode()">
                         <div class="kf-drawer-item-icon">
                             <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                         </div>
@@ -297,15 +297,15 @@
                             <span class="kf-drawer-item-title">Appearance Theme</span>
                             <span class="kf-drawer-item-desc">Toggle between Light & Dark interface</span>
                         </div>
-                        <span id="kf-drawer-theme-status" style="font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:var(--line); color:var(--ink-700);">Light</span>
+                        <span id="kf-drawer-theme-status" class="kf-drawer-theme-pill">Light</span>
                     </button>
 
                     <a href="/settings?tab=danger" class="kf-drawer-item">
                         <div class="kf-drawer-item-icon">
-                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--red-600);"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            <svg class="kf-svg-icon-sm stroke-ink" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         </div>
                         <div class="kf-drawer-item-content">
-                            <span class="kf-drawer-item-title" style="color:var(--red-600);">Account Security & Deactivation</span>
+                            <span class="kf-drawer-item-title">Account Security & Controls</span>
                             <span class="kf-drawer-item-desc">Pause trading or delete your account</span>
                         </div>
                         <span class="kf-drawer-chevron">→</span>
@@ -313,7 +313,7 @@
 
                     <a href="/admin" id="kf-admin-drawer-link" class="kf-drawer-item" hidden>
                         <div class="kf-drawer-item-icon">
-                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:#b45309;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            <svg class="kf-svg-icon-sm stroke-gold" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         </div>
                         <div class="kf-drawer-item-content">
                             <span class="kf-drawer-item-title text-gold">Admin Command Center</span>
@@ -322,20 +322,20 @@
                         <span class="kf-drawer-chevron">→</span>
                     </a>
 
-                    <a href="https://wa.me/233000000000" target="_blank" class="kf-drawer-item">
+                    <button type="button" class="kf-drawer-item kf-drawer-btn" onclick="openSupportModal()">
                         <div class="kf-drawer-item-icon">
-                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="12" y1="7" x2="12" y2="13"/></svg>
                         </div>
                         <div class="kf-drawer-item-content">
-                            <span class="kf-drawer-item-title">WhatsApp Support Hotline</span>
-                            <span class="kf-drawer-item-desc">24/7 direct assistance for farmers & buyers</span>
+                            <span class="kf-drawer-item-title">Customer Support Hub</span>
+                            <span class="kf-drawer-item-desc">WhatsApp, hotline (0559477213), email &amp; support tickets</span>
                         </div>
                         <span class="kf-drawer-chevron">→</span>
-                    </a>
+                    </button>
 
                     <button type="button" onclick="logoutUser()" id="kf-drawer-logout-btn" class="kf-drawer-item kf-drawer-logout" hidden>
                         <div class="kf-drawer-item-icon">
-                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" style="stroke:var(--red-600);"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            <svg class="kf-svg-icon-sm stroke-red" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                         </div>
                         <div class="kf-drawer-item-content">
                             <span class="kf-drawer-item-title">Sign Out</span>
@@ -542,7 +542,7 @@
                         const avatarEl = document.getElementById('kf-header-avatar');
                         if (nameEl) nameEl.innerText = meData.full_name || meData.email.split('@')[0];
                         if (avatarEl && meData.profile_picture) {
-                            avatarEl.innerHTML = `<img src="/static/uploads/${meData.profile_picture}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+                            avatarEl.innerHTML = `<img src="/static/uploads/${meData.profile_picture}" class="avatar-img">`;
                         }
 
                         // Check Seller status
@@ -710,6 +710,206 @@
             const modal = document.getElementById('kf-ticker-modal');
             if (modal) modal.style.display = 'none';
         }
+
+        // =========================================================================
+        // UNIVERSAL REPORT USER / PRODUCE ENGINE
+        // =========================================================================
+        function openReportModal(targetType, targetId, targetName) {
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+                return;
+            }
+            const modal = document.getElementById('kf-report-modal');
+            const titleEl = document.getElementById('kf-report-modal-title');
+            const subEl = document.getElementById('kf-report-modal-sub');
+            const targetTypeInput = document.getElementById('kf-report-target-type');
+            const targetIdInput = document.getElementById('kf-report-target-id');
+            const catSelect = document.getElementById('kf-report-category-select');
+            const dynSection = document.getElementById('kf-report-dynamic-section');
+            const submitBtn = document.getElementById('kf-report-submit-btn');
+
+            if (targetTypeInput) targetTypeInput.value = targetType;
+            if (targetIdInput) targetIdInput.value = targetId;
+            if (titleEl) titleEl.innerText = `Report ${targetType === 'user' ? 'User Account' : 'Produce Listing'}`;
+            if (subEl) subEl.innerText = targetName ? `Reporting: ${targetName}` : 'Select a violation category to begin.';
+
+            if (catSelect) catSelect.value = '';
+            if (dynSection) dynSection.classList.add('hidden');
+            if (submitBtn) submitBtn.disabled = true;
+
+            const detailsInput = document.getElementById('kf-report-details-input');
+            const evidenceInput = document.getElementById('kf-report-evidence-file');
+            if (detailsInput) detailsInput.value = '';
+            if (evidenceInput) evidenceInput.value = '';
+
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeReportModal() {
+            const modal = document.getElementById('kf-report-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleReportCategoryChange() {
+            const catSelect = document.getElementById('kf-report-category-select');
+            const dynSection = document.getElementById('kf-report-dynamic-section');
+            const submitBtn = document.getElementById('kf-report-submit-btn');
+            const detailsInput = document.getElementById('kf-report-details-input');
+
+            if (catSelect && catSelect.value) {
+                if (dynSection) dynSection.classList.remove('hidden');
+                if (submitBtn) submitBtn.disabled = false;
+                if (detailsInput) detailsInput.required = true;
+            } else {
+                if (dynSection) dynSection.classList.add('hidden');
+                if (submitBtn) submitBtn.disabled = true;
+                if (detailsInput) detailsInput.required = false;
+            }
+        }
+
+        async function submitViolationReport(e) {
+            e.preventDefault();
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+
+            const targetType = document.getElementById('kf-report-target-type').value;
+            const targetId = document.getElementById('kf-report-target-id').value;
+            const category = document.getElementById('kf-report-category-select').value;
+            const details = document.getElementById('kf-report-details-input').value.trim();
+            const evidenceInput = document.getElementById('kf-report-evidence-file');
+            const submitBtn = document.getElementById('kf-report-submit-btn');
+
+            if (!category) {
+                alert('Please select a violation category.');
+                return;
+            }
+            if (!details) {
+                alert('Please provide specific details explaining the report.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('type', targetType);
+            formData.append('target_id', targetId);
+            formData.append('category', category);
+            formData.append('reason', details);
+
+            if (evidenceInput && evidenceInput.files && evidenceInput.files[0]) {
+                formData.append('evidence', evidenceInput.files[0]);
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerText = 'Submitting...';
+            }
+
+            try {
+                const res = await fetch('/api/report', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    alert('Your report has been submitted to Administration. We will investigate promptly.');
+                    closeReportModal();
+                } else {
+                    alert(data.error || 'Failed to submit report.');
+                }
+            } catch (err) {
+                alert('Network error submitting report.');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = 'Submit Report';
+                }
+            }
+        }
+
+        // =========================================================================
+        // OMNICHANNEL CUSTOMER SUPPORT & HELP DESK MODAL
+        // =========================================================================
+        function openSupportModal() {
+            closeMoreDrawer();
+            const modal = document.getElementById('kf-support-hub-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        function closeSupportModal(event) {
+            const modal = document.getElementById('kf-support-hub-modal');
+            if (event && event.target && event.target !== modal && !event.target.closest('.kf-support-close-btn') && event.target.tagName !== 'BUTTON') {
+                return;
+            }
+            if (modal) {
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        }
+
+        async function submitModalSupportTicket() {
+            const token = localStorage.getItem('kfarmer_access');
+            const statusEl = document.getElementById('kf-modal-support-status');
+            const btn = document.getElementById('kf-modal-support-submit-btn');
+
+            if (!token) {
+                statusEl.classList.remove('hidden', 'kf-support-status-ok', 'kf-support-status-err');
+                statusEl.classList.add('kf-support-status-err');
+                statusEl.innerHTML = 'You must be signed in to submit an internal ticket. Please <a href="/login?next=' + encodeURIComponent(window.location.pathname) + '" class="kf-support-signin-link">Sign In</a>, or reach out via WhatsApp, Call, or Email above.';
+                return;
+            }
+
+            const subject = document.getElementById('kf-modal-support-subject').value.trim();
+            const message = document.getElementById('kf-modal-support-message').value.trim();
+
+            if (!subject || !message) {
+                statusEl.classList.remove('hidden', 'kf-support-status-ok', 'kf-support-status-err');
+                statusEl.classList.add('kf-support-status-err');
+                statusEl.innerText = 'Please provide both a subject and message description.';
+                return;
+            }
+
+            btn.disabled = true;
+            statusEl.classList.remove('hidden', 'kf-support-status-ok', 'kf-support-status-err');
+            statusEl.innerText = 'Transmitting ticket to Admin Command Center...';
+
+            try {
+                const res = await fetch('/api/support', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ subject: subject, message: message })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    statusEl.classList.add('kf-support-status-ok');
+                    statusEl.innerText = 'Ticket successfully transmitted to Admin HQ! Our team will respond shortly.';
+                    document.getElementById('kf-modal-support-subject').value = '';
+                    document.getElementById('kf-modal-support-message').value = '';
+                    setTimeout(() => {
+                        if (statusEl) statusEl.classList.add('hidden');
+                    }, 5000);
+                } else {
+                    statusEl.classList.add('kf-support-status-err');
+                    statusEl.innerText = data.error || 'Failed to submit ticket. Please try again.';
+                }
+            } catch (e) {
+                statusEl.classList.add('kf-support-status-err');
+                statusEl.innerText = 'Network error. Please try reaching out via WhatsApp (0559477213) or Email (supportkfarmer@gmail.com).';
+            } finally {
+                btn.disabled = false;
+            }
+        }
     </script>
 
     <!-- FULL ANNOUNCEMENT & FLASH DEAL VIEW MODAL -->
@@ -725,8 +925,127 @@
             <div id="ticker-modal-time" class="kf-ticker-modal-meta">Time details</div>
             <div id="ticker-modal-body" class="kf-ticker-modal-body">Full message content goes here...</div>
             <div class="kf-ticker-modal-footer">
-                <a href="#" id="ticker-modal-action-btn" class="btn-primary" style="display:none; text-decoration:none;">View Deal in Market</a>
+                <a href="#" id="ticker-modal-action-btn" class="btn-primary hidden">View Deal in Market</a>
                 <button type="button" class="btn-secondary" onclick="closeTickerModal()">Close & Return to Browsing</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- UNIVERSAL REPORT VIOLATION MODAL -->
+    <div id="kf-report-modal" class="kf-report-modal-backdrop hidden" onclick="if(event.target===this) closeReportModal()">
+        <div class="kf-report-modal-card" onclick="event.stopPropagation()">
+            <h3 id="kf-report-modal-title">Report Violation</h3>
+            <p id="kf-report-modal-sub" class="sub-desc">Help keep KFarmer safe and fair for all farmers and buyers.</p>
+
+            <form id="kf-report-form" onsubmit="submitViolationReport(event)">
+                <input type="hidden" id="kf-report-target-type">
+                <input type="hidden" id="kf-report-target-id">
+
+                <label for="kf-report-category-select">Reason for Report</label>
+                <select id="kf-report-category-select" required onchange="handleReportCategoryChange()">
+                    <option value="">-- Select a Violation Reason --</option>
+                    <option value="scam_fraud">Scam or Financial Fraud</option>
+                    <option value="fake_produce">Fake, Misrepresented, or Non-existent Produce</option>
+                    <option value="spoiled_delivery">Spoiled or Decayed Delivery (Fair Trade Violation)</option>
+                    <option value="banned_chemicals">Banned Agro-Chemicals, Toxic Inputs, or Illicit Content</option>
+                    <option value="spam_abuse">Spam, Threats, or Abusive Communication</option>
+                    <option value="off_platform_diversion">Off-Platform Payment Diversion / Extortion</option>
+                    <option value="impersonation">Identity Theft / Impersonation</option>
+                    <option value="other">Other Policy Violation</option>
+                </select>
+
+                <div id="kf-report-dynamic-section" class="hidden">
+                    <label for="kf-report-details-input">Further Details & Explanation</label>
+                    <textarea id="kf-report-details-input" rows="3" placeholder="Provide specific details about what happened..."></textarea>
+
+                    <label for="kf-report-evidence-file">Pictorial / Document Evidence (Optional)</label>
+                    <input type="file" id="kf-report-evidence-file" accept="image/*,.pdf">
+                    <small class="hint-text">Accepted formats: JPG, PNG, WEBP, PDF (max 10MB)</small>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeReportModal()">Cancel</button>
+                    <button type="submit" id="kf-report-submit-btn" class="btn btn-danger" disabled>Submit Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FULL OMNICHANNEL SUPPORT HUB MODAL -->
+    <div id="kf-support-hub-modal" class="kf-support-modal-backdrop hidden" onclick="closeSupportModal(event)">
+        <div class="kf-support-modal-card" onclick="event.stopPropagation()">
+            <div class="kf-support-modal-header">
+                <div class="kf-support-header-title-group">
+                    <div class="kf-support-header-icon">
+                        <svg class="kf-svg-icon stroke-green" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="12" y1="7" x2="12" y2="13"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="kf-support-modal-title">Help &amp; Customer Support Hub</h3>
+                        <p class="kf-support-modal-sub">Direct access to KFarmer Administration &amp; 24/7 Assistance</p>
+                    </div>
+                </div>
+                <button type="button" class="kf-support-close-btn" onclick="closeSupportModal()" aria-label="Close modal">
+                    <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <div class="kf-support-modal-scroll">
+                <div class="kf-support-section-label">Direct Communication Channels</div>
+                <div class="kf-support-channels-grid">
+                    <a href="https://wa.me/233559477213" target="_blank" rel="noopener" class="kf-support-channel-card">
+                        <div class="kf-support-channel-icon kf-icon-wa">
+                            <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        </div>
+                        <div class="kf-support-channel-info">
+                            <div class="kf-support-channel-name">WhatsApp Support</div>
+                            <span class="kf-support-channel-desc">0559477213 • Instant chat assistance &amp; trade support</span>
+                        </div>
+                        <span class="kf-support-channel-arrow">→</span>
+                    </a>
+
+                    <a href="tel:+233559477213" class="kf-support-channel-card">
+                        <div class="kf-support-channel-icon kf-icon-phone">
+                            <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        </div>
+                        <div class="kf-support-channel-info">
+                            <div class="kf-support-channel-name">Call Hotline</div>
+                            <span class="kf-support-channel-desc">0559477213 • Direct customer care &amp; urgent phone help</span>
+                        </div>
+                        <span class="kf-support-channel-arrow">→</span>
+                    </a>
+
+                    <a href="mailto:supportkfarmer@gmail.com" class="kf-support-channel-card">
+                        <div class="kf-support-channel-icon kf-icon-mail">
+                            <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                        </div>
+                        <div class="kf-support-channel-info">
+                            <div class="kf-support-channel-name">Official Email Desk</div>
+                            <span class="kf-support-channel-desc">supportkfarmer@gmail.com • Verification &amp; formal inquiries</span>
+                        </div>
+                        <span class="kf-support-channel-arrow">→</span>
+                    </a>
+                </div>
+
+                <div class="kf-support-section-label kf-support-ticket-heading">Open an Internal Support Ticket</div>
+                <div class="kf-support-ticket-box">
+                    <p class="kf-support-ticket-desc">Send a ticket directly to the Admin Command Center. Our team reviews and responds to all submitted issues.</p>
+
+                    <div class="kf-support-form-group">
+                        <label for="kf-modal-support-subject">Issue Subject</label>
+                        <input type="text" id="kf-modal-support-subject" placeholder="e.g. Order inquiry, Verification question, Account issue..." class="kf-support-input">
+                    </div>
+
+                    <div class="kf-support-form-group">
+                        <label for="kf-modal-support-message">Message Details</label>
+                        <textarea id="kf-modal-support-message" placeholder="Describe your question or issue in detail..." class="kf-support-textarea" rows="4"></textarea>
+                    </div>
+
+                    <div class="kf-support-actions">
+                        <button type="button" class="btn-primary" onclick="submitModalSupportTicket()" id="kf-modal-support-submit-btn">Send Ticket to Admin HQ</button>
+                        <button type="button" class="btn-secondary" onclick="closeSupportModal()">Close</button>
+                    </div>
+                    <div id="kf-modal-support-status" class="kf-support-status-msg hidden"></div>
+                </div>
             </div>
         </div>
     </div>

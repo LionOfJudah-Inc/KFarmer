@@ -1,3 +1,50 @@
+// Modal controls for Terms & Conditions
+const termsModal = document.getElementById('kf-terms-modal');
+const openTermsLink = document.getElementById('kf_open_terms_modal');
+const closeTermsBtn = document.getElementById('kf_close_terms_modal_btn');
+const modalDeclineBtn = document.getElementById('kf_modal_decline_btn');
+const modalAcceptBtn = document.getElementById('kf_modal_accept_btn');
+const termsCheckbox = document.getElementById('kf_reg_terms');
+const errorDisplay = document.getElementById('kf_reg_error_msg');
+
+function showTermsModal(e) {
+    if (e) e.preventDefault();
+    if (termsModal) termsModal.style.display = 'flex';
+}
+
+function hideTermsModal() {
+    if (termsModal) termsModal.style.display = 'none';
+}
+
+if (openTermsLink) {
+    openTermsLink.addEventListener('click', showTermsModal);
+}
+if (closeTermsBtn) {
+    closeTermsBtn.addEventListener('click', hideTermsModal);
+}
+if (modalDeclineBtn) {
+    modalDeclineBtn.addEventListener('click', hideTermsModal);
+}
+if (modalAcceptBtn) {
+    modalAcceptBtn.addEventListener('click', function() {
+        if (termsCheckbox) {
+            termsCheckbox.checked = true;
+        }
+        if (errorDisplay) {
+            errorDisplay.style.display = 'none';
+        }
+        hideTermsModal();
+    });
+}
+if (termsModal) {
+    termsModal.addEventListener('click', function(e) {
+        if (e.target === termsModal) {
+            hideTermsModal();
+        }
+    });
+}
+
+// Form Submission & Validation
 document.getElementById('kfarmer-register-form').addEventListener('submit', async function(event) {
     event.preventDefault();
     
@@ -8,9 +55,9 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
     const emailValue = document.getElementById('kf_reg_email').value.trim();
     const passwordValue = document.getElementById('kf_reg_password').value;
     const confirmValue = document.getElementById('kf_reg_confirm').value;
-    const errorDisplay = document.getElementById('kf_reg_error_msg');
+    const termsChecked = termsCheckbox ? termsCheckbox.checked : false;
     
-    // 1. Frontend validation: passwords match
+    // 1. Passwords match check
     if (passwordValue !== confirmValue) {
         errorDisplay.style.color = 'var(--red-600)';
         errorDisplay.style.display = 'block';
@@ -18,15 +65,25 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
         return;
     }
 
+    // 2. Region check
     if (!regionValue) {
         errorDisplay.style.color = 'var(--red-600)';
         errorDisplay.style.display = 'block';
         errorDisplay.innerText = "Please select your region in Ghana.";
         return;
     }
+
+    // 3. Mandatory Terms & Conditions Agreement check
+    if (!termsChecked) {
+        errorDisplay.style.color = 'var(--red-600)';
+        errorDisplay.style.display = 'block';
+        errorDisplay.innerText = "You must read and agree to the Terms and Conditions before signing up.";
+        if (termsCheckbox) termsCheckbox.focus();
+        return;
+    }
     
     try {
-        // 2. Shoot complete payload to our Python /api/register route
+        // 4. Send complete payload with terms_agreed to Python /api/register route
         const serverResponse = await fetch('/api/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -36,7 +93,8 @@ document.getElementById('kfarmer-register-form').addEventListener('submit', asyn
                 gender: genderValue,
                 region: regionValue,
                 email: emailValue, 
-                password: passwordValue 
+                password: passwordValue,
+                terms_agreed: true
             })
         });
         

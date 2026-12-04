@@ -1,9 +1,10 @@
+import os
 import urllib.request
 import urllib.error
 import json
 import time
 
-BASE_URL = "http://127.0.0.1:5000"
+BASE_URL = os.environ.get("TEST_BASE_URL", "http://127.0.0.1:5000")
 
 def request(method, path, data=None, headers=None, follow_redirects=True):
     url = f"{BASE_URL}{path}"
@@ -45,13 +46,42 @@ def run_tests():
     print("=== STARTING PHASE 4 INTEGRATION TESTS ===")
     
     # 1. Test template rendering
-    pages = ["/", "/login", "/register", "/settings", "/shop-settings", "/saved", "/dashboard", "/chat", "/orders", "/inbox", "/upgrade"]
+    pages = ["/", "/login", "/register", "/terms", "/settings", "/shop-settings", "/saved", "/dashboard", "/chat", "/orders", "/inbox", "/upgrade"]
     for p in pages:
         status, _, _, _ = request("GET", p)
         assert status == 200, f"Page {p} returned {status}"
         print(f"[PASS] Page {p} rendered 200 OK")
 
-    # 2. Register/login a test seller
+    # 1b. Test Registration requires Terms and Conditions agreement
+    ts_pre = int(time.time())
+    fail_email = f"terms_fail_{ts_pre}@example.com"
+    status, fail_res, fail_body, _ = request("POST", "/api/register", {
+        "email": fail_email,
+        "password": "password123",
+        "full_name": "Terms Tester",
+        "dob": "1998-01-01",
+        "gender": "Male",
+        "region": "Greater Accra"
+        # terms_agreed omitted
+    })
+    assert status == 400, f"Expected 400 when terms_agreed omitted, got {status}: {fail_body}"
+    assert "terms" in (fail_res.get("error") or "").lower(), f"Expected terms error message, got: {fail_body}"
+    print("[PASS] Registration without Terms & Conditions agreement correctly rejected with HTTP 400")
+
+    # Also test terms_agreed explicitly False
+    status, fail_res, fail_body, _ = request("POST", "/api/register", {
+        "email": fail_email,
+        "password": "password123",
+        "full_name": "Terms Tester",
+        "dob": "1998-01-01",
+        "gender": "Male",
+        "region": "Greater Accra",
+        "terms_agreed": False
+    })
+    assert status == 400, f"Expected 400 when terms_agreed is False, got {status}: {fail_body}"
+    print("[PASS] Registration with terms_agreed: False correctly rejected with HTTP 400")
+
+    # 2. Register/login a test seller with terms_agreed: True
     ts = int(time.time())
     email = f"seller_test_{ts}@example.com"
     pwd = "password123"
@@ -62,12 +92,13 @@ def run_tests():
         "full_name": f"Tester {ts}",
         "dob": "1995-05-20",
         "gender": "Female",
-        "region": "Ashanti"
+        "region": "Ashanti",
+        "terms_agreed": True
     })
     assert status == 201, f"Register failed: {body}"
     token = tokens["access_token"]
     auth_headers = {"Authorization": f"Bearer {token}"}
-    print("[PASS] User registered successfully with FullName, DOB, Gender, and Region")
+    print("[PASS] User registered successfully with FullName, DOB, Gender, Region, and Terms Agreement")
 
     # 3. Upgrade to seller
     status, upg_res, body, _ = request("POST", "/api/upgrade-seller", {
@@ -207,7 +238,7 @@ def run_tests():
 
     # 11. Test account deactivation
     deact_email = f"deact_{ts}@example.com"
-    status, d_tok, _, _ = request("POST", "/api/register", {"email": deact_email, "password": pwd, "full_name": "Deact User"})
+    status, d_tok, _, _ = request("POST", "/api/register", {"email": deact_email, "password": pwd, "full_name": "Deact User", "terms_agreed": True})
     assert status == 201
     deact_headers = {"Authorization": f"Bearer {d_tok['access_token']}"}
 
@@ -222,7 +253,7 @@ def run_tests():
 
     # 12. Test account permanent deletion
     del_email = f"del_{ts}@example.com"
-    status, del_tok, _, _ = request("POST", "/api/register", {"email": del_email, "password": pwd, "full_name": "Delete User"})
+    status, del_tok, _, _ = request("POST", "/api/register", {"email": del_email, "password": pwd, "full_name": "Delete User", "terms_agreed": True})
     assert status == 201
     del_headers = {"Authorization": f"Bearer {del_tok['access_token']}"}
 
@@ -289,7 +320,8 @@ def run_tests():
             "email": test_u_email,
             "password": pwd,
             "full_name": "Archive Test",
-            "region": "Eastern"
+            "region": "Eastern",
+            "terms_agreed": True
         })
         assert status == 201
         u_id = next(u["id"] for u in (request("GET", "/api/admin/users", headers=adm_headers)[1]) if u["email"] == test_u_email)

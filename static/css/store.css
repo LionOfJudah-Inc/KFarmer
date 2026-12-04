@@ -196,3 +196,17 @@
     margin-bottom: 8px;
 }
 
+.store-actions-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.btn-store-action {
+    flex: 1;
+    justify-content: center;
+    text-decoration: none;
+    padding: 8px 12px;
+    font-size: 12px;
+}
+

@@ -1,4 +1,3 @@
-from app import app, db
 from sqlalchemy import text
 
 MIGRATION_SQL = """
@@ -14,19 +13,54 @@ IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AN
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'is_deleted')
     ALTER TABLE users ADD is_deleted BIT DEFAULT 0 NOT NULL;
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'terms_agreed')
+    ALTER TABLE users ADD terms_agreed BIT DEFAULT 0 NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'terms_agreed_at')
+    ALTER TABLE users ADD terms_agreed_at DATETIME NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'phone')
+    ALTER TABLE users ADD phone NVARCHAR(25) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('products') AND name = 'currency')
+    ALTER TABLE products ADD currency NVARCHAR(3) DEFAULT 'GHS' NOT NULL;
+
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('announcements') AND name = 'region')
     ALTER TABLE announcements ADD region NVARCHAR(100) DEFAULT 'All Regions' NOT NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('moderation_flags') AND name = 'category')
+    ALTER TABLE moderation_flags ADD category NVARCHAR(100) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('moderation_flags') AND name = 'evidence_file')
+    ALTER TABLE moderation_flags ADD evidence_file NVARCHAR(255) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('saved_items') AND name = 'saved_at_discount')
+    ALTER TABLE saved_items ADD saved_at_discount BIT DEFAULT 0 NOT NULL;
+
+UPDATE users SET role = 'admin' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'admin';
+UPDATE users SET role = 'buyer' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'buyer';
+UPDATE products SET logistics_type = LOWER(CAST(logistics_type AS VARCHAR(50)));
+
 """
 
-def run_migration():
-    with app.app_context():
-        # Execute each statement
+def run_migration(app=None):
+    from models import db
+    if app is not None:
+        ctx_app = app
+    else:
+        from app import app as ctx_app
+
+    with ctx_app.app_context():
         for stmt in MIGRATION_SQL.strip().split(";"):
             clean_stmt = stmt.strip()
             if clean_stmt:
-                db.session.execute(text(clean_stmt))
+                try:
+                    db.session.execute(text(clean_stmt))
+                except Exception as err:
+                    print(f"Stmt notice: {err}")
         db.session.commit()
         print("MIGRATION_V5_SUCCESS: Database columns added successfully!")
 
 if __name__ == "__main__":
-    run_migration()
+    from app import app
+    run_migration(app)

@@ -6,17 +6,88 @@
     max-width: 440px;
     margin: 24px auto;
     padding: 36px;
-    background: #fff;
-    border: 1px solid var(--line);
+    background: var(--clr-surface);
+    border: 1px solid var(--clr-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-soft);
+    color: var(--clr-text);
 }
 .kf-login-panel .eyebrow { text-align: center; }
-.kf-login-panel h2 { margin: 0 0 6px; text-align: center; font-size: 26px; font-weight: 800; }
-.kf-login-panel .panel-sub { margin: 0 0 24px; text-align: center; font-size: 13px; color: var(--ink-500); }
+.kf-login-panel h2 { margin: 0 0 6px; text-align: center; font-size: 26px; font-weight: 800; color: var(--clr-text); }
+.kf-login-panel .panel-sub { margin: 0 0 24px; text-align: center; font-size: 13px; color: var(--clr-text-muted); }
 
 .kf-input-row { margin-bottom: 18px; }
 .kf-submit-btn { width: 100%; padding: 14px; font-size: 15px; }
+
+.kf-forgot-link-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: -8px 0 18px;
+}
+
+.kf-forgot-back-row {
+    margin-top: 16px;
+    text-align: center;
+}
+
+.kf-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--clr-primary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+}
+.kf-link-btn:hover {
+    text-decoration: underline;
+}
+
+.kf-forgot-panel {
+    margin-top: 4px;
+}
+
+#kf-forgot-step-2 {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--clr-border);
+}
+
+.kf-forgot-status {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.kf-forgot-status.ok {
+    background: rgba(22, 163, 74, 0.12);
+    border: 1px solid rgba(22, 163, 74, 0.35);
+    color: var(--clr-primary);
+}
+.kf-forgot-status.err {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: var(--clr-danger);
+}
+
+.hidden {
+    display: none !important;
+}
+
+#kf_login_info_msg {
+    display: none;
+    color: var(--green-800, #166534);
+    background: var(--green-50, #f0fdf4);
+    border: 1px solid var(--green-200, #bbf7d0);
+    padding: 12px 16px;
+    border-radius: var(--radius-md, 8px);
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 18px;
+}
 
 /* login.js reveals this by setting display:block */
 .error-msg {
@@ -27,6 +98,6 @@
     color: var(--red-600);
 }
 
-.auth-redirect { margin: 20px 0 0; text-align: center; font-size: 13px; color: var(--ink-500); }
-.auth-redirect a { font-weight: 700; text-decoration: none; }
+.auth-redirect { margin: 20px 0 0; text-align: center; font-size: 13px; color: var(--clr-text-muted); }
+.auth-redirect a { font-weight: 700; text-decoration: none; color: var(--clr-primary); }
 .auth-redirect a:hover { text-decoration: underline; }

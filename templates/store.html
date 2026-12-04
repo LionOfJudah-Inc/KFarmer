@@ -49,7 +49,7 @@
                 `;
             } else {
                 actionButtons = `
-                    <button class="btn-store-report" onclick="reportFraud('user', ${data.id})">Report Account</button>
+                    <button class="btn-store-report" onclick="reportFraud('user', ${data.user_id}, '${data.business_name.replace(/'/g, "\\'")}')">Report Account</button>
                     <button class="btn-store-block" onclick="blockUser(${data.user_id})">Block User</button>
                 `;
             }
@@ -73,9 +73,9 @@
                 let msgBtn = '';
                 if (isOwner) {
                     msgBtn = `
-                        <div style="display:flex; gap:8px; margin-top:10px;">
-                            <a href="/dashboard" class="btn-store-owner-sec" style="flex:1; justify-content:center; text-decoration:none; padding:8px 12px; font-size:12px;">Edit</a>
-                            <button onclick="deleteProductFromStore(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="btn-store-report" style="flex:1; justify-content:center; padding:8px 12px; font-size:12px;">Delete</button>
+                        <div class="store-actions-row">
+                            <a href="/dashboard" class="btn-store-owner-sec btn-store-action">Edit</a>
+                            <button onclick="deleteProductFromStore(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="btn-store-report btn-store-action">Delete</button>
                         </div>
                     `;
                 } else {
@@ -130,17 +130,9 @@
         }
     }
 
-    async function reportFraud(type, targetId) {
-        if(!token) { alert('Login to report.'); return; }
-        const reason = prompt(`Why are you reporting this ${type}?`);
-        if(!reason) return;
-        
-        await fetch('/api/report', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify({ type: type, target_id: targetId, reason: reason })
-        });
-        alert('Account reported securely to the God-Mode Admin.');
+    // Open structured report modal
+    function reportFraud(type, targetId, targetName) {
+        openReportModal(type, targetId, targetName);
     }
 
     async function blockUser(userId) {

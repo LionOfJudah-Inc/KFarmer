@@ -69,7 +69,7 @@
 
         <div class="shop-save-bar">
             <button type="button" onclick="saveShopProfile()" class="btn-primary">Save Shop Profile</button>
-            <span id="shop-save-status" style="font-size: 13px; font-weight: bold;"></span>
+            <span id="shop-save-status" class="shop-save-status"></span>
         </div>
     </div>
 
@@ -80,17 +80,17 @@
 
         <div class="shop-upload-row">
             <img id="shop-current-pic" src="https://via.placeholder.com/150?text=No+Photo" alt="Store logo" class="shop-avatar-preview">
-            <div style="flex: 1;">
-                <input type="file" id="shop-pic-file" accept=".png, .jpg, .jpeg" style="margin-bottom: 10px;"><br>
+            <div class="shop-upload-content">
+                <input type="file" id="shop-pic-file" accept=".png, .jpg, .jpeg" class="shop-file-input"><br>
                 <button type="button" onclick="uploadShopPic()" class="btn-secondary">Upload New Storefront Photo</button>
-                <p id="shop-pic-status" style="font-size: 12px; margin-top: 6px; font-weight: bold;"></p>
+                <p id="shop-pic-status" class="shop-status-text"></p>
             </div>
         </div>
     </div>
 
     <!-- 03 BUSINESS CERTIFICATE & BADGE -->
     <div class="shop-card">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+        <div class="shop-header-row">
             <div>
                 <h3>03. Business Legitimacy & Verification</h3>
                 <p class="shop-card-desc">Upload business registration papers or farmer association ID to qualify for the VERIFIED seller badge.</p>
@@ -100,211 +100,13 @@
             </div>
         </div>
 
-        <div style="margin-top: 12px;">
-            <input type="file" id="shop-cert-file" accept=".png, .jpg, .jpeg, .pdf" style="margin-bottom: 10px;"><br>
+        <div class="shop-cert-section">
+            <input type="file" id="shop-cert-file" accept=".png, .jpg, .jpeg, .pdf" class="shop-file-input"><br>
             <button type="button" onclick="uploadShopCert()" class="btn-secondary">Upload Certificate Document</button>
-            <p id="shop-cert-status" style="font-size: 12px; margin-top: 6px; font-weight: bold;"></p>
+            <p id="shop-cert-status" class="shop-status-text"></p>
         </div>
     </div>
 </div>
 
-<script>
-    let currentSellerId = null;
-
-    document.addEventListener('DOMContentLoaded', loadShopSettings);
-
-    async function loadShopSettings() {
-        const token = localStorage.getItem('kfarmer_access');
-        if (!token) {
-            window.location.href = '/login';
-            return;
-        }
-
-        try {
-            const res = await fetch('/api/shop-settings', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
-            if (!res.ok) {
-                // Not upgraded to seller yet
-                alert('You have not upgraded to a Seller account yet. Redirecting to upgrade form...');
-                window.location.href = '/upgrade';
-                return;
-            }
-
-            const data = await res.json();
-            currentSellerId = data.id;
-
-            const bName = data.business_name || 'My';
-            const sType = (data.seller_type || 'shop').toLowerCase();
-            let headingText = `${bName} Shop Settings`;
-            if (sType === 'warehouse') headingText = `${bName} Warehouse Settings`;
-            else if (sType === 'farmer') headingText = `${bName} Farm Settings`;
-            const headerTitleEl = document.getElementById('shop-header-title');
-            if (headerTitleEl) headerTitleEl.innerText = headingText;
-
-            // Populate form
-            document.getElementById('shop-name').value = data.business_name || '';
-            document.getElementById('shop-type').value = data.seller_type || 'farmer';
-
-            if (data.region) {
-                if (data.region.includes(' - ')) {
-                    const parts = data.region.split(' - ');
-                    document.getElementById('shop-region').value = parts[0].trim();
-                    document.getElementById('shop-town').value = parts[1].trim();
-                } else {
-                    document.getElementById('shop-region').value = data.region;
-                }
-            }
-
-            if (data.profile_picture) {
-                document.getElementById('shop-current-pic').src = '/static/uploads/' + data.profile_picture;
-            }
-
-            // Preview store button
-            const previewBtn = document.getElementById('preview-store-btn');
-            if (previewBtn) previewBtn.href = `/store/${data.id}`;
-
-            // Verification badge status
-            const badgeIndicator = document.getElementById('shop-badge-indicator');
-            if (data.is_verified) {
-                badgeIndicator.className = 'shop-badge-status shop-badge-verified';
-                badgeIndicator.innerHTML = '<span class="kf-badge-verified">VERIFIED SELLER</span>';
-            } else {
-                badgeIndicator.className = 'shop-badge-status shop-badge-unverified';
-                badgeIndicator.innerText = 'Unverified (Certificate Pending)';
-            }
-        } catch (err) {
-            console.error(err);
-        }
-    }
-
-    async function saveShopProfile() {
-        const token = localStorage.getItem('kfarmer_access');
-        const name = document.getElementById('shop-name').value.trim();
-        const sellerType = document.getElementById('shop-type').value;
-        const region = document.getElementById('shop-region').value;
-        const town = document.getElementById('shop-town').value.trim();
-        const statusEl = document.getElementById('shop-save-status');
-
-        if (!name) {
-            alert('Please enter your Business or Farm Name.');
-            return;
-        }
-
-        let fullRegion = region;
-        if (region && town) fullRegion = `${region} - ${town}`;
-
-        statusEl.innerText = 'Saving...';
-        statusEl.style.color = 'var(--ink-500)';
-
-        try {
-            const res = await fetch('/api/shop-settings', {
-                method: 'PUT',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    business_name: name,
-                    seller_type: sellerType,
-                    region: fullRegion
-                })
-            });
-
-            const data = await res.json();
-            if (res.ok) {
-                statusEl.innerText = 'Saved successfully!';
-                statusEl.style.color = 'var(--green-700)';
-
-                let sTypeText = "Shop Settings";
-                if (sellerType === 'warehouse') sTypeText = "Warehouse Settings";
-                else if (sellerType === 'farmer') sTypeText = "Farm Settings";
-                const headerTitleEl = document.getElementById('shop-header-title');
-                if (headerTitleEl) headerTitleEl.innerText = `${name} ${sTypeText}`;
-
-                setTimeout(() => { statusEl.innerText = ''; }, 3000);
-            } else {
-                statusEl.innerText = data.error || 'Failed to save.';
-                statusEl.style.color = 'var(--red-600)';
-            }
-        } catch (e) {
-            statusEl.innerText = 'Network Error';
-            statusEl.style.color = 'var(--red-600)';
-        }
-    }
-
-    async function uploadShopPic() {
-        const token = localStorage.getItem('kfarmer_access');
-        const fileInput = document.getElementById('shop-pic-file');
-        const statusEl = document.getElementById('shop-pic-status');
-        if (!fileInput.files.length) {
-            alert('Please select an image file first.');
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('file', fileInput.files[0]);
-
-        statusEl.innerText = 'Uploading photo...';
-        statusEl.style.color = 'var(--ink-500)';
-
-        try {
-            const res = await fetch('/api/upload-picture', {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${token}` },
-                body: formData
-            });
-            const data = await res.json();
-            if (res.ok) {
-                statusEl.innerText = 'Uploaded successfully!';
-                statusEl.style.color = 'var(--green-700)';
-                if (data.filename) {
-                    document.getElementById('shop-current-pic').src = '/static/uploads/' + data.filename;
-                }
-            } else {
-                statusEl.innerText = data.error || 'Upload failed.';
-                statusEl.style.color = 'var(--red-600)';
-            }
-        } catch (e) {
-            statusEl.innerText = 'Network error.';
-            statusEl.style.color = 'var(--red-600)';
-        }
-    }
-
-    async function uploadShopCert() {
-        const token = localStorage.getItem('kfarmer_access');
-        const fileInput = document.getElementById('shop-cert-file');
-        const statusEl = document.getElementById('shop-cert-status');
-        if (!fileInput.files.length) {
-            alert('Please select a certificate document first.');
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('file', fileInput.files[0]);
-
-        statusEl.innerText = 'Uploading document...';
-        statusEl.style.color = 'var(--ink-500)';
-
-        try {
-            const res = await fetch('/api/upload-certificate', {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${token}` },
-                body: formData
-            });
-            const data = await res.json();
-            if (res.ok) {
-                statusEl.innerText = 'Document submitted for Admin review!';
-                statusEl.style.color = 'var(--green-700)';
-            } else {
-                statusEl.innerText = data.error || 'Upload failed.';
-                statusEl.style.color = 'var(--red-600)';
-            }
-        } catch (e) {
-            statusEl.innerText = 'Network error.';
-            statusEl.style.color = 'var(--red-600)';
-        }
-    }
-</script>
+<script src="{{ url_for('static', filename='js/shop_settings.js') }}"></script>
 {% endblock %}

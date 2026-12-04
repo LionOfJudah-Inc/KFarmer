@@ -1,4 +1,82 @@
 /* chats.css - Modern KFarmer Direct Chat Engine */
+.chat-sidebar-close-btn {
+    display: none;
+}
+.chat-sidebar-close-btn.visible {
+    display: inline-block;
+}
+
+.chat-placeholder-text {
+    padding: 16px;
+    color: var(--ink-500, #64748b);
+    font-size: 13px;
+}
+
+.chat-placeholder-error {
+    padding: 16px;
+    color: var(--red-600, #dc2626);
+    font-size: 13px;
+    text-align: center;
+}
+
+.chat-loading-text {
+    text-align: center;
+    padding: 20px;
+    font-size: 13px;
+    color: var(--ink-500, #64748b);
+}
+
+.chat-welcome-box {
+    text-align: center;
+    color: var(--ink-500, #64748b);
+    padding: 40px 20px;
+    font-size: 13px;
+}
+
+.chat-welcome-icon {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--green-50, #f0fdf4);
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    color: var(--green-700, #15803d);
+}
+
+.chat-welcome-title {
+    font-weight: 700;
+    color: var(--ink-800, #1e293b);
+    margin: 0 0 4px;
+}
+
+.chat-welcome-sub {
+    font-size: 12px;
+    color: var(--ink-400, #94a3b8);
+    margin: 0;
+}
+
+.chat-empty-convo {
+    text-align: center;
+    color: var(--ink-500, #64748b);
+    padding: 30px 10px;
+    font-size: 13px;
+}
+
+.chat-empty-sub {
+    font-size: 12px;
+    color: var(--ink-400, #94a3b8);
+}
+
+.pinned-product-banner.hidden {
+    display: none;
+}
+
+.chat-quick-chips.hidden {
+    display: none;
+}
+
 .chat-container {
     display: flex;
     max-width: 1040px;

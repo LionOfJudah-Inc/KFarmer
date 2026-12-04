@@ -42,6 +42,47 @@
     }
 }
 
+/* TERMS & CONDITIONS CHECKBOX */
+.kf-terms-checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 18px 0 16px;
+    padding: 12px 14px;
+    background: var(--green-50);
+    border: 1px solid var(--green-100);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    color: var(--ink-800);
+}
+
+.kf-terms-checkbox-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: var(--green-600);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.kf-terms-checkbox-row label {
+    line-height: 1.45;
+    cursor: pointer;
+    user-select: none;
+    font-weight: 500;
+}
+
+.kf-terms-checkbox-row a {
+    color: var(--green-800);
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.kf-terms-checkbox-row a:hover {
+    color: var(--green-600);
+}
+
 .kf-submit-btn { width: 100%; padding: 14px; font-size: 15px; margin-top: 8px; }
 
 /* register.js reveals this by setting display:block */
@@ -56,3 +97,149 @@
 .auth-redirect { margin: 20px 0 0; text-align: center; font-size: 13px; color: var(--ink-500); }
 .auth-redirect a { font-weight: 700; text-decoration: none; }
 .auth-redirect a:hover { text-decoration: underline; }
+
+/* TERMS PREVIEW MODAL */
+.kf-terms-modal-backdrop {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.kf-modal-title { margin: 0; font-size: 18px; font-weight: 800; color: var(--ink-900); }
+.kf-modal-subtitle { font-size: 12px; color: var(--ink-500); }
+.kf-modal-link-wrap { margin-top: 16px; }
+.kf-modal-full-link { color: var(--green-700); font-weight: 700; text-decoration: underline; }
+
+.kf-terms-modal-card {
+    background: #ffffff;
+    border-radius: var(--radius-lg);
+    max-width: 680px;
+    width: 100%;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-float);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    animation: kfModalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes kfModalFadeIn {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.kf-terms-modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #ffffff;
+}
+
+.kf-terms-modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--ink-700);
+}
+
+.kf-terms-modal-body h4 {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-900);
+    margin: 16px 0 6px;
+}
+
+.kf-terms-modal-body h4:first-of-type {
+    margin-top: 12px;
+}
+
+.kf-terms-modal-body p {
+    margin: 0 0 10px;
+}
+
+.kf-terms-modal-body ul {
+    margin: 0 0 12px;
+    padding-left: 20px;
+}
+
+.kf-terms-modal-body li {
+    margin-bottom: 6px;
+}
+
+.kf-modal-alert {
+    background: var(--green-50);
+    border: 1px solid var(--green-100);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-size: 12.5px;
+    color: var(--green-800);
+    line-height: 1.5;
+}
+
+.kf-terms-modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    background: #f8fafc;
+}
+
+/* Dark mode support */
+.dark-mode .kf-login-panel {
+    background: var(--ink-800);
+    border-color: var(--ink-700);
+    color: #f1f5f9;
+}
+.dark-mode .kf-input-row input,
+.dark-mode .kf-input-row select {
+    background: var(--ink-900);
+    border-color: var(--ink-700);
+    color: #f8fafc;
+}
+.dark-mode .kf-terms-checkbox-row {
+    background: rgba(20, 83, 45, 0.2);
+    border-color: rgba(34, 197, 94, 0.3);
+    color: var(--ink-300);
+}
+.dark-mode .kf-terms-checkbox-row a {
+    color: var(--green-500);
+}
+.dark-mode .kf-terms-modal-card {
+    background: var(--ink-800);
+    border-color: var(--ink-700);
+    color: #f1f5f9;
+}
+.dark-mode .kf-terms-modal-header {
+    background: var(--ink-800);
+    border-color: var(--ink-700);
+}
+.dark-mode .kf-terms-modal-body {
+    color: var(--ink-300);
+}
+.dark-mode .kf-terms-modal-body h4 {
+    color: #f8fafc;
+}
+.dark-mode .kf-modal-alert {
+    background: var(--ink-900);
+    border-color: var(--ink-700);
+    color: var(--green-500);
+}
+.dark-mode .kf-terms-modal-footer {
+    background: var(--ink-900);
+    border-color: var(--ink-700);
+}
