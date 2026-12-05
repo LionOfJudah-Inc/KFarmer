@@ -60,23 +60,6 @@
     text-align: right;
 }
 
-#kf_forgot_channel {
-    width: 100%;
-    padding: 11px 13px;
-    border: 1.5px solid var(--clr-border, var(--line));
-    border-radius: var(--radius-sm);
-    background: var(--clr-surface-alt, #f8fafc);
-    color: var(--clr-text, var(--ink-900));
-    font-size: 14px;
-    font-family: inherit;
-}
-
-body.dark-mode #kf_forgot_channel {
-    background: #121f17 !important;
-    border-color: #335941 !important;
-    color: #f8fafc !important;
-}
-
 .kf-forgot-status {
     margin: 14px 0 0;
     padding: 10px 14px;

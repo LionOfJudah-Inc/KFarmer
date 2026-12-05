@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
         infoMsg.innerText = "Email verified successfully! You can now sign in to KFarmer.";
     } else if (params.get('registered') && infoMsg) {
         infoMsg.style.display = 'block';
-        infoMsg.innerText = "Account created successfully! Please sign in with your email or phone number and password.";
+        infoMsg.innerText = "Account created successfully! Please sign in with your email and password.";
     }
 
     const loginForm = document.getElementById('kfarmer-login-form');
@@ -68,10 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
             resetForgotViews();
             clearForgotStatus();
             if (headingEl) headingEl.innerText = 'Reset Your Password';
-            if (subEl) subEl.innerText = 'Enter your email or phone number to receive a 6-digit OTP code.';
-            const loginIdent = document.getElementById('kf_user_email').value.trim();
-            if (loginIdent) {
-                document.getElementById('kf_forgot_email').value = loginIdent;
+            if (subEl) subEl.innerText = 'Enter your email address to receive a 6-digit OTP code.';
+            const loginEmail = document.getElementById('kf_user_email').value.trim();
+            if (loginEmail) {
+                document.getElementById('kf_forgot_email').value = loginEmail;
             }
         });
     }
@@ -88,10 +88,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function requestForgotOtp(triggerBtn) {
-        const identVal = document.getElementById('kf_forgot_email').value.trim();
-        const channelVal = document.getElementById('kf_forgot_channel')?.value || 'auto';
-        if (!identVal) {
-            setForgotStatus('Please enter your email address or phone number.', false);
+        const emailVal = document.getElementById('kf_forgot_email').value.trim();
+        if (!emailVal) {
+            setForgotStatus('Please enter your account email address.', false);
             return;
         }
 
@@ -111,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     'Content-Type': 'application/json',
                     'Idempotency-Key': createIdempotencyKey()
                 },
-                body: JSON.stringify({ identifier: identVal, channel: channelVal })
+                body: JSON.stringify({ email: emailVal })
             });
             const data = await res.json();
             if (res.ok) {
@@ -145,10 +144,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (verifyOtpBtn) {
         verifyOtpBtn.addEventListener('click', async () => {
-            const identVal = document.getElementById('kf_forgot_email').value.trim();
+            const emailVal = document.getElementById('kf_forgot_email').value.trim();
             const otpVal = document.getElementById('kf_reset_otp').value.trim();
 
-            if (!identVal || !otpVal) {
+            if (!emailVal || !otpVal) {
                 setForgotStatus('Please enter the 6-digit OTP code first.', false);
                 return;
             }
@@ -164,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         'Content-Type': 'application/json',
                         'Idempotency-Key': createIdempotencyKey()
                     },
-                    body: JSON.stringify({ identifier: identVal, otp: otpVal })
+                    body: JSON.stringify({ email: emailVal, otp: otpVal })
                 });
                 const data = await res.json();
                 if (res.ok && data.reset_token) {
@@ -191,7 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (confirmResetBtn) {
         confirmResetBtn.addEventListener('click', async () => {
-            const identVal = document.getElementById('kf_forgot_email').value.trim();
+            const emailVal = document.getElementById('kf_forgot_email').value.trim();
             const newPwd = document.getElementById('kf_reset_new_password').value;
             const confirmPwd = document.getElementById('kf_reset_confirm_password').value;
 
@@ -233,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     loginForm.classList.remove('hidden');
                     if (headingEl) headingEl.innerText = 'Access Your Account';
                     if (subEl) subEl.innerText = 'Sign in to message sellers, post ads and track orders.';
-                    document.getElementById('kf_user_email').value = identVal;
+                    document.getElementById('kf_user_email').value = emailVal;
 
                     const infoMsg = document.getElementById('kf_login_info_msg');
                     if (infoMsg) {
@@ -257,7 +256,7 @@ document.getElementById('kfarmer-login-form').addEventListener('submit', async f
     // Stop the browser from reloading the page
     event.preventDefault();
     
-    const identValue = document.getElementById('kf_user_email').value;
+    const emailValue = document.getElementById('kf_user_email').value;
     const passwordValue = document.getElementById('kf_user_password').value;
     const errorDisplay = document.getElementById('kf_login_error_msg');
     
@@ -266,7 +265,7 @@ document.getElementById('kfarmer-login-form').addEventListener('submit', async f
         const serverResponse = await fetch('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ identifier: identValue, email: identValue, password: passwordValue })
+            body: JSON.stringify({ email: emailValue, password: passwordValue })
         });
         
         const responseData = await serverResponse.json();

@@ -14,12 +14,10 @@ services:
         generateValue: true
       - key: BREVO_API_KEY
         sync: false
+      - key: BREVO_FROM
+        value: KFarmer Support <supportkfarmer@gmail.com>
       - key: RESEND_API_KEY
         sync: false
-      - key: ARKESEL_API_KEY
-        sync: false
-      - key: ARKESEL_SENDER_ID
-        value: KFarmer
       - key: OTP_TEST_MODE
         value: "0"
       - key: SMTP_HOST

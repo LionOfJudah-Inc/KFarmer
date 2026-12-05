@@ -1,4 +1,3 @@
-import base64
 import json
 import os
 import re
@@ -20,16 +19,6 @@ def has_email_provider():
         or (os.environ.get("RESEND_API_KEY") or "").strip()
         or (os.environ.get("SMTP_PASS") or "").strip()
     )
-
-
-def has_sms_provider():
-    """Return True if an SMS gateway API key is configured."""
-    arkesel = bool((os.environ.get("ARKESEL_API_KEY") or "").strip())
-    hubtel = bool(
-        (os.environ.get("HUBTEL_CLIENT_ID") or "").strip()
-        and (os.environ.get("HUBTEL_CLIENT_SECRET") or "").strip()
-    )
-    return arkesel or hubtel
 
 
 def _parse_sender(sender_raw):
@@ -171,67 +160,6 @@ def send_email_message(to_email, subject, text_body, html_body=None):
     if (os.environ.get("SMTP_PASS") or "").strip():
         return send_smtp_email(to_email, subject, text_body, html_body=html_body)
     logger.warning("No email provider configured (BREVO_API_KEY, RESEND_API_KEY, or SMTP_PASS).")
-    return False
-
-
-def send_sms_message(to_phone_e164, message):
-    """Deliver an SMS message using Arkesel or Hubtel HTTPS API."""
-    arkesel_key = (os.environ.get("ARKESEL_API_KEY") or "").strip()
-    if arkesel_key:
-        sender_id = (os.environ.get("ARKESEL_SENDER_ID") or "KFarmer").strip()[:11]
-        payload = {
-            "sender": sender_id,
-            "message": message,
-            "recipients": [str(to_phone_e164).lstrip("+")],
-        }
-        req = urllib.request.Request(
-            "https://sms.arkesel.com/api/v2/sms/send",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "api-key": arkesel_key,
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                ok = 200 <= resp.status < 300
-                if ok:
-                    logger.info(f"Arkesel SMS delivered to {to_phone_e164}")
-                return ok
-        except Exception as exc:
-            logger.error(f"Arkesel SMS failed for {to_phone_e164}: {exc}")
-            return False
-
-    hubtel_id = (os.environ.get("HUBTEL_CLIENT_ID") or "").strip()
-    hubtel_secret = (os.environ.get("HUBTEL_CLIENT_SECRET") or "").strip()
-    if hubtel_id and hubtel_secret:
-        auth_b64 = base64.b64encode(f"{hubtel_id}:{hubtel_secret}".encode("utf-8")).decode("ascii")
-        payload = {
-            "From": (os.environ.get("ARKESEL_SENDER_ID") or "KFarmer").strip()[:11],
-            "To": str(to_phone_e164).lstrip("+"),
-            "Content": message,
-        }
-        req = urllib.request.Request(
-            "https://smsc.hubtel.com/v1/messages/send",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": f"Basic {auth_b64}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                ok = 200 <= resp.status < 300
-                if ok:
-                    logger.info(f"Hubtel SMS delivered to {to_phone_e164}")
-                return ok
-        except Exception as exc:
-            logger.error(f"Hubtel SMS failed for {to_phone_e164}: {exc}")
-            return False
-
-    logger.warning("No SMS provider configured (ARKESEL_API_KEY or HUBTEL_CLIENT_ID/SECRET).")
     return False
 
 
