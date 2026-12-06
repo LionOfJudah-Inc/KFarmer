@@ -57,6 +57,29 @@
     background: #fee2e2;
 }
 
+.prod-photo-preview {
+    display: block;
+    margin-top: 10px;
+    width: 140px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+}
+
+.prod-photo-preview.hidden {
+    display: none !important;
+}
+
+.prod-card-thumb {
+    width: 100%;
+    height: 140px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+}
+
 /* Edit Modal Elements */
 .edit-modal-field {
     margin-bottom: 1rem;

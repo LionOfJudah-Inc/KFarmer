@@ -14,6 +14,12 @@ let allThreadsData = [];
 let typingTimeout = null;
 let partnerTypingFallbackTimer = null;
 let isCurrentlyTyping = false;
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceStream = null;
+let voiceTimerInterval = null;
+let voiceSeconds = 0;
+let cancelVoiceFlag = false;
 
 if (!token) {
     window.location.href = '/login';
@@ -77,7 +83,7 @@ function ensureSocket() {
     socket = io();
     socket.on('connect', () => {
         if (token) socket.emit('identify', { token: token });
-        if (currentThreadId) socket.emit('join', { room: currentThreadId });
+        if (currentThreadId) socket.emit('join', { room: currentThreadId, token: token });
     });
 
     socket.on('receive_message', (data) => {
@@ -92,12 +98,21 @@ function ensureSocket() {
                 hidePartnerTyping();
                 markThreadAsRead(msgThreadId);
             }
-            appendMessage(data.message, senderId === myUserId, data.created_at, data.image_url);
+            appendMessage(
+                data.message,
+                senderId === myUserId,
+                data.created_at,
+                data.image_url,
+                data.attachment_type,
+                data.attachment_url,
+                data.attachment_name
+            );
         }
 
         const match = allThreadsData.find(t => parseInt(t.thread_id) === msgThreadId);
         if (match) {
-            match.last_message = data.message || (data.image_url ? '[Photo]' : '');
+            const attLabels = { audio: '[Voice Note]', video: '[Video]', file: '[Document]', image: '[Photo]' };
+            match.last_message = data.message || (data.attachment_url || data.image_url ? (attLabels[data.attachment_type] || '[Photo]') : '');
             match.last_message_at = data.created_at || new Date().toISOString();
             if (!isCurrentThread && senderId !== myUserId) {
                 match.unread_count = (parseInt(match.unread_count) || 0) + 1;
@@ -168,9 +183,9 @@ async function initChat() {
         input.addEventListener('input', handleTypingInput);
     }
 
-    const photoInput = document.getElementById('chat-photo-input');
-    if (photoInput) {
-        photoInput.addEventListener('change', handleChatPhotoSelected);
+    const fileInput = document.getElementById('chat-file-input');
+    if (fileInput) {
+        fileInput.addEventListener('change', handleChatFileSelected);
     }
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -199,10 +214,13 @@ function showActiveThread() {
 }
 
 function backToThreadList() {
+    cancelVoiceRecording();
     stopTypingSignal();
     hidePartnerTyping();
     const photoBtn = document.getElementById('chat-photo-btn');
+    const voiceBtn = document.getElementById('chat-voice-btn');
     if (photoBtn) photoBtn.disabled = true;
+    if (voiceBtn) voiceBtn.disabled = true;
     currentThreadId = null;
     currentPartnerUserId = null;
     currentPartnerName = '';
@@ -272,59 +290,165 @@ function dismissSafetyBanner() {
 }
 
 function triggerChatPhotoUpload() {
-    const photoInput = document.getElementById('chat-photo-input');
-    if (photoInput && !photoInput.disabled) {
-        photoInput.click();
+    const fileInput = document.getElementById('chat-file-input');
+    if (fileInput && !fileInput.disabled) {
+        fileInput.click();
     }
 }
 
-async function handleChatPhotoSelected(e) {
+async function uploadAndEmitChatAttachment(fileObj, filenameHint) {
+    const msgInput = document.getElementById('chat-msg-input');
+    const formData = new FormData();
+    formData.append('file', fileObj, filenameHint || fileObj.name || 'attachment');
+    const res = await fetch('/api/chat/upload-file', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formData
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        if (typeof showKfToast === 'function') {
+            showKfToast(data.error || 'Could not upload attachment.', 'error');
+        }
+        return false;
+    }
+
+    const caption = msgInput ? msgInput.value.trim() : '';
+    stopTypingSignal();
+    const s = ensureSocket();
+    if (s) {
+        if (!s.connected) {
+            s.emit('identify', { token: token });
+            s.emit('join', { room: currentThreadId, token: token });
+        }
+        s.emit('send_message', {
+            token: token,
+            thread_id: currentThreadId,
+            message: caption,
+            image_filename: data.filename,
+            attachment_type: data.attachment_type,
+            attachment_name: data.attachment_name
+        });
+    }
+    if (msgInput) msgInput.value = '';
+    return true;
+}
+
+async function handleChatFileSelected(e) {
     const file = e.target.files && e.target.files[0];
     if (!file || !currentThreadId) return;
 
     const photoBtn = document.getElementById('chat-photo-btn');
-    const msgInput = document.getElementById('chat-msg-input');
     if (photoBtn) photoBtn.disabled = true;
 
     try {
-        const formData = new FormData();
-        formData.append('image', file);
-        const res = await fetch('/api/chat/upload-image', {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
-            body: formData
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            if (typeof showKfToast === 'function') {
-                showKfToast(data.error || 'Could not upload photo.', 'error');
-            }
-            return;
-        }
-
-        const caption = msgInput ? msgInput.value.trim() : '';
-        stopTypingSignal();
-        const s = ensureSocket();
-        if (s) {
-            if (!s.connected) {
-                s.emit('identify', { token: token });
-                s.emit('join', { room: currentThreadId });
-            }
-            s.emit('send_message', {
-                token: token,
-                thread_id: currentThreadId,
-                message: caption,
-                image_filename: data.filename
-            });
-        }
-        if (msgInput) msgInput.value = '';
+        await uploadAndEmitChatAttachment(file, file.name);
     } catch (err) {
         if (typeof showKfToast === 'function') {
-            showKfToast('Error uploading photo.', 'error');
+            showKfToast('Error uploading attachment.', 'error');
         }
     } finally {
         e.target.value = '';
         if (photoBtn && currentThreadId) photoBtn.disabled = false;
+    }
+}
+
+function formatVoiceSeconds(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+async function toggleVoiceRecording() {
+    if (voiceRecorder && voiceRecorder.state === 'recording') {
+        stopAndSendVoiceNote();
+        return;
+    }
+    if (!currentThreadId) return;
+    if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Voice recording is not supported in this browser.', 'error');
+        }
+        return;
+    }
+
+    try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        voiceChunks = [];
+        cancelVoiceFlag = false;
+        voiceSeconds = 0;
+
+        const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? 'audio/webm;codecs=opus'
+            : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        voiceRecorder = preferredMime ? new MediaRecorder(voiceStream, { mimeType: preferredMime }) : new MediaRecorder(voiceStream);
+
+        voiceRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data);
+        };
+
+        voiceRecorder.onstop = async () => {
+            if (voiceTimerInterval) {
+                clearInterval(voiceTimerInterval);
+                voiceTimerInterval = null;
+            }
+            const recBar = document.getElementById('chat-recording-bar');
+            if (recBar) recBar.classList.add('hidden');
+            if (voiceStream) {
+                voiceStream.getTracks().forEach(tr => tr.stop());
+                voiceStream = null;
+            }
+            if (cancelVoiceFlag || voiceChunks.length === 0 || !currentThreadId) {
+                voiceChunks = [];
+                return;
+            }
+            const mime = (voiceRecorder && voiceRecorder.mimeType) || 'audio/webm';
+            const ext = mime.includes('mp4') ? 'm4a' : 'webm';
+            const blob = new Blob(voiceChunks, { type: mime });
+            voiceChunks = [];
+            await uploadAndEmitChatAttachment(blob, `voice_note.${ext}`);
+        };
+
+        voiceRecorder.start();
+        const recBar = document.getElementById('chat-recording-bar');
+        const timerEl = document.getElementById('chat-recording-timer');
+        if (recBar) recBar.classList.remove('hidden');
+        if (timerEl) timerEl.innerText = 'Recording voice note... 0:00';
+
+        voiceTimerInterval = setInterval(() => {
+            voiceSeconds += 1;
+            if (timerEl) timerEl.innerText = `Recording voice note... ${formatVoiceSeconds(voiceSeconds)}`;
+            if (voiceSeconds >= 60) {
+                stopAndSendVoiceNote();
+            }
+        }, 1000);
+    } catch (err) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Microphone permission denied or unavailable.', 'error');
+        }
+    }
+}
+
+function stopAndSendVoiceNote() {
+    cancelVoiceFlag = false;
+    if (voiceRecorder && voiceRecorder.state === 'recording') {
+        voiceRecorder.stop();
+    }
+}
+
+function cancelVoiceRecording() {
+    cancelVoiceFlag = true;
+    if (voiceTimerInterval) {
+        clearInterval(voiceTimerInterval);
+        voiceTimerInterval = null;
+    }
+    const recBar = document.getElementById('chat-recording-bar');
+    if (recBar) recBar.classList.add('hidden');
+    if (voiceRecorder && voiceRecorder.state === 'recording') {
+        voiceRecorder.stop();
+    } else if (voiceStream) {
+        voiceStream.getTracks().forEach(tr => tr.stop());
+        voiceStream = null;
     }
 }
 
@@ -494,12 +618,14 @@ async function joinThread(threadId) {
     const input = document.getElementById('chat-msg-input');
     const sendBtn = document.getElementById('chat-send-btn');
     const photoBtn = document.getElementById('chat-photo-btn');
+    const voiceBtn = document.getElementById('chat-voice-btn');
     const quickChips = document.getElementById('chat-quick-chips');
     const actionsEl = document.getElementById('chat-header-actions');
     const safetyBanner = document.getElementById('chat-safety-banner');
     input.disabled = false;
     sendBtn.disabled = false;
     if (photoBtn) photoBtn.disabled = false;
+    if (voiceBtn) voiceBtn.disabled = false;
     if (actionsEl) actionsEl.innerHTML = '';
     quickChips.classList.remove('hidden');
     if (safetyBanner) {
@@ -581,7 +707,15 @@ async function joinThread(threadId) {
                 </div>
             `;
         } else {
-            messages.forEach(m => appendMessage(m.message, parseInt(m.sender_id) === myUserId, m.created_at, m.image_url));
+            messages.forEach(m => appendMessage(
+                m.message,
+                parseInt(m.sender_id) === myUserId,
+                m.created_at,
+                m.image_url,
+                m.attachment_type,
+                m.attachment_url,
+                m.attachment_name
+            ));
         }
     } catch (e) {
         box.innerHTML = '<p class="chat-placeholder-error">Failed to load messages.</p>';
@@ -589,7 +723,7 @@ async function joinThread(threadId) {
 
     const s = ensureSocket();
     if (s) {
-        s.emit('join', { room: threadId });
+        s.emit('join', { room: threadId, token: token });
     }
     input.focus();
 }
@@ -610,7 +744,7 @@ function sendMessage() {
     if (s) {
         if (!s.connected) {
             s.emit('identify', { token: token });
-            s.emit('join', { room: currentThreadId });
+            s.emit('join', { room: currentThreadId, token: token });
         }
         s.emit('send_message', {
             token: token,
@@ -623,24 +757,49 @@ function sendMessage() {
     input.focus();
 }
 
-function appendMessage(text, isMine, createdAt, imageUrl) {
+function appendMessage(text, isMine, createdAt, imageUrl, attachmentType, attachmentUrl, attachmentName) {
     const historyBox = document.getElementById('chat-history');
     const div = document.createElement('div');
     div.className = 'msg-bubble ' + (isMine ? 'msg-mine' : 'msg-theirs');
 
-    if (imageUrl) {
+    const mediaUrl = attachmentUrl || imageUrl;
+    const mediaType = attachmentType || (imageUrl ? 'image' : null);
+
+    if (mediaUrl && mediaType === 'image') {
         const imgLink = document.createElement('a');
-        imgLink.href = imageUrl;
+        imgLink.href = imageUrl || mediaUrl;
         imgLink.target = '_blank';
         imgLink.rel = 'noopener';
         imgLink.className = 'msg-image-link';
 
         const imgEl = document.createElement('img');
-        imgEl.src = imageUrl;
+        imgEl.src = imageUrl || mediaUrl;
         imgEl.alt = 'Shared produce photo';
         imgEl.className = 'msg-image';
         imgLink.appendChild(imgEl);
         div.appendChild(imgLink);
+    } else if (mediaUrl && mediaType === 'audio') {
+        const audioEl = document.createElement('audio');
+        audioEl.controls = true;
+        audioEl.src = mediaUrl;
+        audioEl.className = 'msg-audio';
+        div.appendChild(audioEl);
+    } else if (mediaUrl && mediaType === 'video') {
+        const videoEl = document.createElement('video');
+        videoEl.controls = true;
+        videoEl.playsInline = true;
+        videoEl.src = mediaUrl;
+        videoEl.className = 'msg-video';
+        div.appendChild(videoEl);
+    } else if (mediaUrl && mediaType === 'file') {
+        const fileLink = document.createElement('a');
+        fileLink.href = mediaUrl;
+        fileLink.target = '_blank';
+        fileLink.rel = 'noopener';
+        fileLink.download = attachmentName || 'document';
+        fileLink.className = 'msg-file-card';
+        fileLink.innerText = `Document: ${attachmentName || 'Download attachment'}`;
+        div.appendChild(fileLink);
     }
 
     if (text) {

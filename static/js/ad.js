@@ -44,8 +44,19 @@ function renderAd(p) {
     document.getElementById('ad-loading').classList.add('ad-hidden');
     document.getElementById('ad-content').classList.remove('ad-hidden');
 
+    const heroImg = document.getElementById('ad-hero-img');
+    const heroIcon = document.getElementById('ad-hero-icon');
     const emoji = EMOJI_MAP[p.category_name] || '🌾';
-    document.getElementById('ad-hero-icon').innerText = emoji;
+    if (heroImg && heroIcon && (p.image_url || p.image_filename)) {
+        heroImg.src = p.image_url || `/api/media/${p.image_filename}`;
+        heroImg.alt = p.name || 'Produce photo';
+        heroImg.classList.remove('ad-hidden');
+        heroIcon.classList.add('ad-hidden');
+    } else if (heroIcon) {
+        heroIcon.innerText = emoji;
+        heroIcon.classList.remove('ad-hidden');
+        if (heroImg) heroImg.classList.add('ad-hidden');
+    }
 
     document.getElementById('ad-title').innerText = p.name;
     document.getElementById('ad-cat-pill').innerText = p.category_name || 'Produce';

@@ -44,6 +44,13 @@
                     <label for="prod-desc">Description</label>
                     <textarea id="prod-desc" placeholder="Describe quality, origin, quantity available..."></textarea>
                 </div>
+
+                <div class="field span-2">
+                    <label for="prod-photo">Produce Photo <span class="optional">- Optional (PNG/JPG/WEBP, auto-compressed)</span></label>
+                    <input type="file" id="prod-photo" accept="image/png,image/jpeg,image/webp">
+                    <img id="prod-photo-preview" src="" alt="Produce photo preview" class="prod-photo-preview hidden">
+                    <p class="hint">Adding a real harvest photo builds trust and increases buyer inquiries.</p>
+                </div>
             </div>
         </div>
 
@@ -124,6 +131,10 @@
     <div class="field edit-modal-field">
         <label for="edit-desc">Description</label>
         <textarea id="edit-desc" class="edit-modal-input"></textarea>
+    </div>
+    <div class="field edit-modal-field">
+        <label for="edit-photo">Update Produce Photo (Optional)</label>
+        <input type="file" id="edit-photo" accept="image/png,image/jpeg,image/webp" class="edit-modal-input">
     </div>
     <div class="field edit-modal-field">
         <label for="edit-price">Selling Price (GH₵) *</label>

@@ -128,6 +128,7 @@ class Product(db.Model):
     currency = db.Column(db.String(3), default="GHS", nullable=False)
     discount_expires_at = db.Column(db.DateTime, nullable=True)
     weight_grams = db.Column(db.Integer, nullable=True)
+    image_filename = db.Column(db.String(255), nullable=True)
     logistics_type = db.Column(SmartEnum(LogisticsType), default=LogisticsType.PICKUP, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(
@@ -181,6 +182,8 @@ class ChatMessage(db.Model):
     message = db.Column(db.Text, nullable=False)
     is_read = db.Column(db.Boolean, default=False, nullable=False)
     image_filename = db.Column(db.String(255), nullable=True)
+    attachment_type = db.Column(db.String(20), nullable=True)
+    attachment_name = db.Column(db.String(255), nullable=True)
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )

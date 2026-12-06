@@ -541,8 +541,9 @@
                         const nameEl = document.getElementById('kf-header-name');
                         const avatarEl = document.getElementById('kf-header-avatar');
                         if (nameEl) nameEl.innerText = meData.full_name || meData.email.split('@')[0];
-                        if (avatarEl && meData.profile_picture) {
-                            avatarEl.innerHTML = `<img src="/static/uploads/${meData.profile_picture}" class="avatar-img">`;
+                        if (avatarEl && (meData.profile_picture_url || meData.profile_picture)) {
+                            const avSrc = meData.profile_picture_url || `/api/media/${meData.profile_picture}`;
+                            avatarEl.innerHTML = `<img src="${avSrc}" class="avatar-img">`;
                         }
 
                         // Check Seller status

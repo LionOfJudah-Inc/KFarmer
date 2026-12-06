@@ -46,6 +46,15 @@ IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messa
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'image_filename')
     ALTER TABLE chat_messages ADD image_filename NVARCHAR(255) NULL;
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('products') AND name = 'image_filename')
+    ALTER TABLE products ADD image_filename NVARCHAR(255) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'attachment_type')
+    ALTER TABLE chat_messages ADD attachment_type NVARCHAR(20) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'attachment_name')
+    ALTER TABLE chat_messages ADD attachment_name NVARCHAR(255) NULL;
+
 UPDATE users SET role = 'admin' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'admin';
 UPDATE users SET role = 'buyer' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'buyer';
 UPDATE products SET logistics_type = LOWER(CAST(logistics_type AS VARCHAR(50)));

@@ -1,3 +1,11 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const orderParam = new URLSearchParams(window.location.search).get('order_id');
+    const orderInput = document.getElementById('kf_rev_order_id');
+    if (orderParam && orderInput) {
+        orderInput.value = orderParam;
+    }
+});
+
 document.getElementById('kfarmer-review-form').addEventListener('submit', async function(event) {
     event.preventDefault();
     

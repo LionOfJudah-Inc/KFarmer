@@ -47,6 +47,12 @@
     margin-top: 10px;
 }
 
+.kf-rate-seller-link {
+    display: inline-block;
+    margin-top: 6px;
+    text-decoration: none;
+}
+
 .kf-modal {
     display: none;
     position: fixed;

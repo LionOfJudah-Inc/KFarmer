@@ -86,8 +86,8 @@ function populateSettingsUI(user) {
     if (updateNameInput) updateNameInput.value = user.full_name || '';
     if (displayEmailInput) displayEmailInput.value = user.email || '';
 
-    if (user.profile_picture) {
-        const imgSrc = `/static/uploads/${user.profile_picture}`;
+    if (user.profile_picture_url || user.profile_picture) {
+        const imgSrc = user.profile_picture_url || `/api/media/${user.profile_picture}`;
         if (heroAvatar) heroAvatar.innerHTML = `<img src="${imgSrc}" alt="Avatar">`;
         if (profilePreview) profilePreview.src = imgSrc;
     }
@@ -297,8 +297,8 @@ async function uploadProfilePic() {
         if (res.ok) {
             statusEl.innerText = 'Photo updated successfully!';
             statusEl.className = 'st-status-msg st-status-success';
-            if (data.filename) {
-                const newUrl = `/static/uploads/${data.filename}`;
+            if (data.url || data.filename) {
+                const newUrl = data.url || `/api/media/${data.filename}`;
                 document.getElementById('kf-profile-pic-preview').src = newUrl;
                 document.getElementById('kf-settings-hero-avatar').innerHTML = `<img src="${newUrl}" alt="Avatar">`;
                 const headAv = document.getElementById('kf-header-avatar');
@@ -444,6 +444,164 @@ async function deleteAccount() {
     }
 }
 
+async function changeAccountPassword() {
+    const token = localStorage.getItem('kfarmer_access');
+    const currPw = document.getElementById('kf-curr-password')?.value || '';
+    const newPw = document.getElementById('kf-new-password')?.value || '';
+    const confirmPw = document.getElementById('kf-confirm-new-password')?.value || '';
+    const statusEl = document.getElementById('kf-pw-change-status');
+
+    if (!currPw || !newPw) {
+        if (statusEl) {
+            statusEl.innerText = 'Please enter both your current password and new password.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+        return;
+    }
+    if (newPw.length < 8) {
+        if (statusEl) {
+            statusEl.innerText = 'New password must be at least 8 characters.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+        return;
+    }
+    if (newPw !== confirmPw) {
+        if (statusEl) {
+            statusEl.innerText = 'New passwords do not match.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+        return;
+    }
+
+    if (statusEl) {
+        statusEl.innerText = 'Updating password...';
+        statusEl.className = 'st-status-msg';
+    }
+
+    try {
+        const res = await fetch('/api/profile/change-password', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ current_password: currPw, new_password: newPw })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            if (statusEl) {
+                statusEl.innerText = data.message || 'Password updated!';
+                statusEl.className = 'st-status-msg st-status-success';
+            }
+            document.getElementById('kf-curr-password').value = '';
+            document.getElementById('kf-new-password').value = '';
+            document.getElementById('kf-confirm-new-password').value = '';
+        } else if (statusEl) {
+            statusEl.innerText = data.error || 'Failed to update password.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    } catch (e) {
+        if (statusEl) {
+            statusEl.innerText = 'Network error updating password.';
+            statusEl.className = 'st-status-msg st-status-error';
+        }
+    }
+}
+
+async function loadBlockedUsers() {
+    const token = localStorage.getItem('kfarmer_access');
+    const container = document.getElementById('kf-blocked-users-list');
+    if (!container || !token) return;
+    try {
+        const res = await fetch('/api/blocked-users', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const rows = await res.json();
+        container.innerHTML = '';
+        if (!Array.isArray(rows) || rows.length === 0) {
+            container.innerHTML = '<p class="st-card-desc">You have not blocked any accounts.</p>';
+            return;
+        }
+        rows.forEach(b => {
+            const item = document.createElement('div');
+            item.className = 'st-list-item';
+
+            const info = document.createElement('div');
+            const nameEl = document.createElement('strong');
+            nameEl.innerText = b.full_name || b.email;
+            const subEl = document.createElement('div');
+            subEl.className = 'st-card-desc';
+            subEl.innerText = b.email || '';
+            info.appendChild(nameEl);
+            info.appendChild(subEl);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-secondary';
+            btn.innerText = 'Unblock';
+            btn.onclick = () => unblockUserFromSettings(b.user_id, b.full_name || b.email);
+
+            item.appendChild(info);
+            item.appendChild(btn);
+            container.appendChild(item);
+        });
+    } catch (e) {
+        container.innerHTML = '<p class="st-card-desc">Could not load blocked users.</p>';
+    }
+}
+
+async function unblockUserFromSettings(userId, label) {
+    const token = localStorage.getItem('kfarmer_access');
+    try {
+        const res = await fetch('/api/unblock', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ user_id: userId })
+        });
+        if (res.ok) {
+            loadBlockedUsers();
+            if (typeof showKfToast === 'function') {
+                showKfToast(`${label} has been unblocked.`, 'success');
+            }
+        }
+    } catch (e) {}
+}
+
+async function loadMyAdminNotices() {
+    const token = localStorage.getItem('kfarmer_access');
+    const container = document.getElementById('kf-admin-notices-list');
+    if (!container || !token) return;
+    try {
+        const res = await fetch('/api/my-notices', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const rows = await res.json();
+        container.innerHTML = '';
+        if (!Array.isArray(rows) || rows.length === 0) {
+            container.innerHTML = '<p class="st-card-desc">No administrative notices yet.</p>';
+            return;
+        }
+        rows.forEach(n => {
+            const card = document.createElement('div');
+            card.className = 'st-notice-item';
+            const titleEl = document.createElement('h4');
+            titleEl.className = 'st-notice-title';
+            titleEl.innerText = n.subject || 'Notice';
+            const msgEl = document.createElement('p');
+            msgEl.className = 'st-notice-msg';
+            msgEl.innerText = n.message || '';
+            card.appendChild(titleEl);
+            card.appendChild(msgEl);
+            container.appendChild(card);
+        });
+    } catch (e) {
+        container.innerHTML = '<p class="st-card-desc">Could not load notices.</p>';
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const token = localStorage.getItem('kfarmer_access');
     if (!token) {
@@ -471,6 +629,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         currentUserData = await res.json();
         populateSettingsUI(currentUserData);
+        loadBlockedUsers();
+        loadMyAdminNotices();
 
         const urlParams = new URLSearchParams(window.location.search);
         const activeTab = urlParams.get('tab');

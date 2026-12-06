@@ -30,7 +30,8 @@
             const data = await response.json();
             
             let badge = data.is_verified ? '<span class="store-badge verified" title="Verified Seller">VERIFIED</span>' : '<span class="store-badge unverified">Unverified</span>';
-            let imgSrc = data.profile_picture ? '/static/uploads/' + data.profile_picture : 'https://via.placeholder.com/150?text=No+Photo';
+            const defaultAvatarSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23dcfce7'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2316a34a'/%3E%3Cpath d='M16 70c4-14 14-20 24-20s20 6 24 20' fill='%2316a34a'/%3E%3C/svg%3E";
+            let imgSrc = data.profile_picture_url || (data.profile_picture ? '/api/media/' + data.profile_picture : defaultAvatarSvg);
 
             let myUserId = null;
             if(token) {
@@ -86,10 +87,14 @@
                 const highlightClass = isHighlight ? ' kf-product-card-highlight' : '';
                 const highlightBadge = isHighlight ? '<span class="highlight-badge">Featured Selection</span><br>' : '';
                     
+                const pImg = p.image_url || (p.image_filename ? `/api/media/${p.image_filename}` : '');
+                const photoHtml = pImg ? `<a href="/ad/${p.id}" class="store-product-photo-link"><img src="${pImg}" alt="${p.name}" class="store-product-photo" loading="lazy"></a>` : '';
+
                 productHtml += `
                     <div class="kf-product-card${highlightClass}" id="product-card-${p.id}">
                         ${highlightBadge}
-                        <h3 class="product-title">${p.name}</h3>
+                        ${photoHtml}
+                        <h3 class="product-title"><a href="/ad/${p.id}" class="store-product-title-link">${p.name}</a></h3>
                         <p class="product-price"><strong>Price:</strong> ${(p.price_pesewas / 100).toFixed(2)} GHS</p>
                         ${msgBtn}
                     </div>

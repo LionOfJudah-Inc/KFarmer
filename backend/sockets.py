@@ -3,8 +3,31 @@ import threading
 import jwt
 from flask import request
 from flask_socketio import emit, join_room
-from models import db, ChatMessage, ChatThread
+from models import db, ChatMessage, ChatThread, User, SellerProfile, UserBlock
 from utils import SECRET_KEY
+
+
+def _socket_is_participant(thread, user_id):
+    if not thread or not user_id:
+        return False
+    if int(thread.buyer_id) == int(user_id):
+        return True
+    sp = SellerProfile.query.get(thread.seller_id)
+    return bool(sp and int(sp.user_id) == int(user_id))
+
+
+def _socket_is_blocked(thread, sender_user_id):
+    if not thread or not sender_user_id:
+        return False
+    sp = SellerProfile.query.get(thread.seller_id)
+    partner_uid = sp.user_id if (int(thread.buyer_id) == int(sender_user_id) and sp) else thread.buyer_id
+    if not partner_uid:
+        return False
+    blk = UserBlock.query.filter(
+        ((UserBlock.blocker_id == sender_user_id) & (UserBlock.blocked_id == partner_uid))
+        | ((UserBlock.blocker_id == partner_uid) & (UserBlock.blocked_id == sender_user_id))
+    ).first()
+    return blk is not None
 
 _PRESENCE_LOCK = threading.Lock()
 ONLINE_USERS = {}
@@ -80,8 +103,24 @@ def init_sockets(socketio):
 
     @socketio.on("join")
     def on_join(data):
-        room = str(data["room"])  # the thread_id
-        join_room(room)
+        token = (data or {}).get("token")
+        room_raw = (data or {}).get("room")
+        if not token or not room_raw:
+            emit("error", {"msg": "Unauthorized room access"})
+            return
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+            user_id = int(payload["sub"])
+            thread_id = int(room_raw)
+        except Exception:
+            emit("error", {"msg": "Unauthorized room access"})
+            return
+
+        thread = ChatThread.query.get(thread_id)
+        if not _socket_is_participant(thread, user_id):
+            emit("error", {"msg": "Forbidden: You are not a participant in this chat."})
+            return
+        join_room(str(thread_id))
 
     @socketio.on("typing")
     def on_typing(data):
@@ -92,23 +131,28 @@ def init_sockets(socketio):
         try:
             payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
             user_id = int(payload["sub"])
+            tid = int(thread_id)
         except Exception:
+            return
+
+        thread = ChatThread.query.get(tid)
+        if not _socket_is_participant(thread, user_id):
             return
 
         emit(
             "user_typing",
             {
-                "thread_id": int(thread_id),
+                "thread_id": tid,
                 "user_id": user_id,
                 "is_typing": bool((data or {}).get("is_typing")),
             },
-            room=str(thread_id),
+            room=str(tid),
             include_self=False,
         )
 
     @socketio.on("send_message")
     def handle_message(data):
-        token = data.get("token")
+        token = (data or {}).get("token")
         if not token:
             emit("error", {"msg": "Unauthorized"})
             return
@@ -120,30 +164,48 @@ def init_sockets(socketio):
             emit("error", {"msg": "Invalid token"})
             return
 
-        thread_id = data.get("thread_id")
-        message = (data.get("message") or "").strip()
-        image_filename = (data.get("image_filename") or "").strip() or None
+        thread_id = (data or {}).get("thread_id")
+        message = ((data or {}).get("message") or "").strip()
+        image_filename = ((data or {}).get("image_filename") or "").strip() or None
+        attachment_type = ((data or {}).get("attachment_type") or "").strip() or None
+        attachment_name = ((data or {}).get("attachment_name") or "").strip() or None
+
+        if image_filename and not attachment_type:
+            attachment_type = "image"
 
         if not thread_id or (not message and not image_filename):
             return
 
+        try:
+            tid = int(thread_id)
+        except (TypeError, ValueError):
+            return
+
+        thread = ChatThread.query.get(tid)
+        if not _socket_is_participant(thread, user_id):
+            emit("error", {"msg": "Forbidden: You are not a participant in this chat."})
+            return
+
+        if _socket_is_blocked(thread, user_id):
+            emit("error", {"msg": "Messaging disabled because one participant has blocked the other."})
+            return
+
         now_utc = datetime.now(timezone.utc)
         new_msg = ChatMessage(
-            thread_id=thread_id,
+            thread_id=tid,
             sender_id=user_id,
             message=message,
             image_filename=image_filename,
+            attachment_type=attachment_type,
+            attachment_name=attachment_name,
             is_read=False,
             created_at=now_utc,
         )
         db.session.add(new_msg)
-
-        thread = ChatThread.query.get(thread_id)
-        if thread:
-            thread.updated_at = now_utc
-
+        thread.updated_at = now_utc
         db.session.commit()
 
+        att_url = f"/api/chat/file/{image_filename}" if image_filename else None
         emit(
             "receive_message",
             {
@@ -151,9 +213,12 @@ def init_sockets(socketio):
                 "sender_id": user_id,
                 "message": message,
                 "image_filename": image_filename,
-                "image_url": f"/api/chat/image/{image_filename}" if image_filename else None,
-                "thread_id": thread_id,
+                "image_url": (f"/api/chat/image/{image_filename}" if (image_filename and attachment_type == "image") else None),
+                "attachment_type": attachment_type,
+                "attachment_name": attachment_name,
+                "attachment_url": att_url,
+                "thread_id": tid,
                 "created_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
             },
-            room=str(thread_id),
+            room=str(tid),
         )

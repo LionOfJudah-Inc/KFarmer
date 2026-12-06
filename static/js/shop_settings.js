@@ -50,7 +50,7 @@ async function loadShopSettings() {
         }
 
         if (data.profile_picture) {
-            document.getElementById('shop-current-pic').src = '/static/uploads/' + data.profile_picture;
+            document.getElementById('shop-current-pic').src = '/api/media/' + data.profile_picture;
         }
 
         const previewBtn = document.getElementById('preview-store-btn');
@@ -151,8 +151,8 @@ async function uploadShopPic() {
         if (res.ok) {
             statusEl.innerText = 'Uploaded successfully!';
             statusEl.className = 'shop-status-text status-success';
-            if (data.filename) {
-                document.getElementById('shop-current-pic').src = '/static/uploads/' + data.filename;
+            if (data.url || data.filename) {
+                document.getElementById('shop-current-pic').src = data.url || ('/api/media/' + data.filename);
             }
         } else {
             statusEl.innerText = data.error || 'Upload failed.';

@@ -840,3 +840,58 @@ body.dark-mode .support-channel-card:hover {
     background: #243d2d !important;
     border-color: #22c55e !important;
 }
+
+.st-notices-list,
+.st-blocked-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.st-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: #f8fafc;
+}
+
+.st-notice-item {
+    display: block;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--green-600);
+    border-radius: var(--radius-sm);
+    background: #f8fafc;
+}
+
+.st-notice-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink-900);
+    margin: 0 0 4px;
+}
+
+.st-notice-msg {
+    font-size: 13px;
+    color: var(--ink-700);
+    margin: 0;
+    white-space: pre-line;
+}
+
+body.dark-mode .st-list-item,
+body.dark-mode .st-notice-item {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .st-notice-title {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .st-notice-msg {
+    color: #cbd5e1 !important;
+}

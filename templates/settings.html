@@ -79,10 +79,10 @@
             <h3>Personal Profile Picture</h3>
             <p class="st-card-desc">Upload a clear photo of yourself for verified buyer and seller recognition.</p>
             <div class="st-upload-box">
-                <img id="kf-profile-pic-preview" src="/static/uploads/default-avatar.png" onerror="this.src='https://via.placeholder.com/80?text=Avatar'" class="st-preview-avatar" alt="Avatar">
+                <img id="kf-profile-pic-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23dcfce7'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2316a34a'/%3E%3Cpath d='M16 70c4-14 14-20 24-20s20 6 24 20' fill='%2316a34a'/%3E%3C/svg%3E" class="st-preview-avatar" alt="Avatar">
                 <div class="st-file-picker">
-                    <input type="file" id="kf-pic-upload" accept=".png, .jpg, .jpeg" class="st-input">
-                    <p class="st-file-help">Supported formats: PNG, JPG, JPEG (Max 5MB)</p>
+                    <input type="file" id="kf-pic-upload" accept=".png, .jpg, .jpeg, .webp" class="st-input">
+                    <p class="st-file-help">Supported formats: PNG, JPG, JPEG, WEBP (Max 3MB)</p>
                 </div>
             </div>
             <button onclick="uploadProfilePic()" class="btn-secondary">Upload New Photo</button>
@@ -306,6 +306,14 @@
         </div>
 
         <div class="st-card">
+            <h3>Official Notices from Administration</h3>
+            <p class="st-card-desc">Direct messages, verification updates, and support replies sent to your account.</p>
+            <div id="kf-admin-notices-list" class="st-notices-list">
+                <p class="st-card-desc">Loading notices...</p>
+            </div>
+        </div>
+
+        <div class="st-card">
             <h3>Support & Dispute Policy</h3>
             <p class="st-card-desc">All inquiries are reviewed directly by the administrative team under our fair-trade protocol.</p>
             <ul class="st-support-policy-list">
@@ -351,6 +359,44 @@
                 <h2>Account Security & Controls</h2>
             </div>
             <p>Manage your active session, temporarily pause trading, or permanently close your account.</p>
+        </div>
+
+        <div class="st-card">
+            <h3>Change Password</h3>
+            <p class="st-card-desc">Update your account password securely while signed in.</p>
+            <div class="st-grid-2">
+                <div class="st-form-row">
+                    <label for="kf-curr-password">Current Password</label>
+                    <div class="kf-password-wrap">
+                        <input type="password" id="kf-curr-password" placeholder="Enter current password" class="st-input">
+                        <button type="button" class="kf-pw-toggle" data-target="kf-curr-password" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+                <div class="st-form-row">
+                    <label for="kf-new-password">New Password (Min 8 chars)</label>
+                    <div class="kf-password-wrap">
+                        <input type="password" id="kf-new-password" placeholder="Enter new password" class="st-input">
+                        <button type="button" class="kf-pw-toggle" data-target="kf-new-password" aria-label="Show password">Show</button>
+                    </div>
+                </div>
+            </div>
+            <div class="st-form-row">
+                <label for="kf-confirm-new-password">Confirm New Password</label>
+                <div class="kf-password-wrap">
+                    <input type="password" id="kf-confirm-new-password" placeholder="Re-enter new password" class="st-input">
+                    <button type="button" class="kf-pw-toggle" data-target="kf-confirm-new-password" aria-label="Show password">Show</button>
+                </div>
+            </div>
+            <button type="button" onclick="changeAccountPassword()" class="btn-primary">Update Password</button>
+            <p id="kf-pw-change-status" class="st-status-msg"></p>
+        </div>
+
+        <div class="st-card">
+            <h3>Blocked Users</h3>
+            <p class="st-card-desc">Accounts you have blocked cannot message you. You can unblock them anytime here.</p>
+            <div id="kf-blocked-users-list" class="st-blocked-list">
+                <p class="st-card-desc">Loading blocked accounts...</p>
+            </div>
         </div>
 
         <div class="st-card st-security-card">

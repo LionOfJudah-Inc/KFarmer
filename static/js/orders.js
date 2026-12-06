@@ -1,3 +1,12 @@
+function escOrdersHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', loadOrders);
 
 async function loadOrders() {
@@ -18,13 +27,13 @@ async function loadOrders() {
         data.purchases.forEach(o => {
             let actionBtn = '';
             if (o.status === 'completed') {
-                actionBtn = `<br><a href="/review" class="kf-btn-success" style="display:inline-block; margin-top:5px; text-decoration:none;">Rate Seller</a>`;
+                actionBtn = `<br><a href="/review?order_id=${parseInt(o.order_id)}" class="kf-btn-success kf-rate-seller-link">Rate Seller</a>`;
             }
             purchaseList.innerHTML += `
                 <div class="kf-order-card">
-                    <strong>${o.product_name}</strong> (Order #${o.order_id})<br>
-                    Seller: ${o.seller_name}<br>
-                    Status: <span class="kf-status">${o.status.toUpperCase()}</span>
+                    <strong>${escOrdersHtml(o.product_name)}</strong> (Order #${parseInt(o.order_id)})<br>
+                    Seller: ${escOrdersHtml(o.seller_name)}<br>
+                    Status: <span class="kf-status">${escOrdersHtml((o.status || '').toUpperCase())}</span>
                     ${actionBtn}
                 </div>
             `;
@@ -37,16 +46,16 @@ async function loadOrders() {
             let buttons = '';
             if (o.status === 'agreed') {
                 buttons = `
-                    <button onclick="finalizeOrder(${o.order_id})" class="kf-btn-success">Finalize Sale</button>
-                    <button onclick="openCancelModal(${o.order_id})" class="kf-btn-danger">Cancel Order</button>
+                    <button onclick="finalizeOrder(${parseInt(o.order_id)})" class="kf-btn-success">Finalize Sale</button>
+                    <button onclick="openCancelModal(${parseInt(o.order_id)})" class="kf-btn-danger">Cancel Order</button>
                 `;
             }
             
             salesList.innerHTML += `
                 <div class="kf-order-card">
-                    <strong>${o.product_name}</strong> (Order #${o.order_id})<br>
-                    Buyer: ${o.buyer_email}<br>
-                    Status: <span class="kf-status">${o.status.toUpperCase()}</span><br>
+                    <strong>${escOrdersHtml(o.product_name)}</strong> (Order #${parseInt(o.order_id)})<br>
+                    Buyer: ${escOrdersHtml(o.buyer_email)}<br>
+                    Status: <span class="kf-status">${escOrdersHtml((o.status || '').toUpperCase())}</span><br>
                     <div class="kf-order-actions">${buttons}</div>
                 </div>
             `;

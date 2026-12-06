@@ -28,8 +28,9 @@
 .pinned-product-banner.hidden,
 .chat-safety-banner.hidden,
 .chat-typing-indicator.hidden,
+.chat-recording-bar.hidden,
 .chat-quick-chips.hidden,
-#chat-photo-input.hidden {
+#chat-file-input.hidden {
     display: none !important;
 }
 
@@ -540,6 +541,95 @@
     border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
+.msg-video {
+    max-width: 240px;
+    max-height: 220px;
+    border-radius: 10px;
+    display: block;
+    background: #0f172a;
+}
+
+.msg-audio {
+    width: 225px;
+    max-width: 100%;
+    height: 36px;
+}
+
+.msg-file-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.07);
+    color: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.msg-file-card:hover {
+    text-decoration: underline;
+}
+
+.chat-recording-bar {
+    padding: 8px 16px;
+    background: #fef2f2;
+    border-top: 1px solid #fecaca;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.chat-recording-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #dc2626;
+    animation: recPulse 1s infinite;
+    flex-shrink: 0;
+}
+
+@keyframes recPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.chat-recording-timer {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #991b1b;
+    flex: 1;
+}
+
+.chat-recording-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.chat-rec-cancel-btn,
+.chat-rec-send-btn {
+    padding: 5px 11px;
+    border-radius: var(--radius-full);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.chat-rec-cancel-btn {
+    background: #fff;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+
+.chat-rec-send-btn {
+    background: #dc2626;
+    color: #fff;
+}
+
 .chat-typing-indicator {
     padding: 5px 18px;
     font-size: 12px;
@@ -773,6 +863,27 @@ body.dark-mode .chat-header-action-btn.danger {
 }
 
 body.dark-mode .chat-photo-btn {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #cbd5e1 !important;
+}
+
+body.dark-mode .msg-file-card {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .chat-recording-bar {
+    background: rgba(153, 27, 27, 0.25) !important;
+    border-top-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+body.dark-mode .chat-recording-timer {
+    color: #fecaca !important;
+}
+
+body.dark-mode .chat-rec-cancel-btn {
     background: #121f17 !important;
     border-color: #335941 !important;
     color: #cbd5e1 !important;

@@ -6,6 +6,8 @@
 
 let allUsersData = [];
 let allSellersData = [];
+let allFlagsData = [];
+let allTicketsData = [];
 let currentUserSegment = 'all';
 let currentSellerSegment = 'all';
 let targetMsgUserId = null;
@@ -286,9 +288,6 @@ function renderUsersTable(users) {
             statusBadge = '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Suspended</span>';
         }
 
-        const safeEmailJs = (u.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const safeNameJs = (u.full_name || u.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
         let bizText = u.business_name
             ? `<strong class="text-slate-900">${escHtml(u.business_name)}</strong><br><small class="text-slate-500">${escHtml(u.region || 'Ghana')}</small>`
             : `<strong class="text-slate-900">${escHtml(u.region || 'Ghana')}</strong><br><small class="text-slate-500">${escHtml(u.gender || '')} ${u.dob ? '• Born ' + escHtml(u.dob) : ''}</small>`;
@@ -296,16 +295,16 @@ function renderUsersTable(users) {
         let actionButtons = '';
         if (u.is_deleted) {
             actionButtons = `
-                <button type="button" onclick="restoreUserAccount(${u.id}, '${safeEmailJs}')" class="${TW_BTN_SUCCESS}" title="Restore back to Active Users">Restore</button>
-                <button type="button" onclick="wipeUserPermanently(${u.id}, '${safeEmailJs}')" class="${TW_BTN_DANGER}" title="Permanently delete from database">Purge User</button>
+                <button type="button" onclick="restoreUserById(${u.id})" class="${TW_BTN_SUCCESS}" title="Restore back to Active Users">Restore</button>
+                <button type="button" onclick="wipeUserById(${u.id})" class="${TW_BTN_DANGER}" title="Permanently delete from database">Purge User</button>
             `;
         } else {
             let toggleBtnText = u.is_active ? 'Suspend' : 'Activate';
             let toggleBtnClass = u.is_active ? TW_BTN_WARNING : TW_BTN_SUCCESS;
             actionButtons = `
-                <button type="button" onclick="openMsgModal(${u.id}, '${safeEmailJs}', '${safeNameJs}')" class="${TW_BTN_OUTLINE}" title="Send Direct Message">Message</button>
+                <button type="button" onclick="openMsgModalById(${u.id})" class="${TW_BTN_OUTLINE}" title="Send Direct Message">Message</button>
                 <button type="button" onclick="toggleUserStatus(${u.id})" class="${toggleBtnClass}" title="Toggle Active / Suspended">${toggleBtnText}</button>
-                <button type="button" onclick="deleteUserAccount(${u.id}, '${safeEmailJs}')" class="${TW_BTN_DANGER}" title="Move to Deleted Archive">Delete</button>
+                <button type="button" onclick="deleteUserById(${u.id})" class="${TW_BTN_DANGER}" title="Move to Deleted Archive">Delete</button>
             `;
         }
 
@@ -454,6 +453,34 @@ async function toggleUserStatus(userId) {
     }
 }
 
+function findUserById(userId) {
+    return allUsersData.find(u => parseInt(u.id) === parseInt(userId));
+}
+
+function deleteUserById(userId) {
+    const u = findUserById(userId);
+    deleteUserAccount(userId, u ? u.email : `User #${userId}`);
+}
+
+function restoreUserById(userId) {
+    const u = findUserById(userId);
+    restoreUserAccount(userId, u ? u.email : `User #${userId}`);
+}
+
+function wipeUserById(userId) {
+    const u = findUserById(userId);
+    wipeUserPermanently(userId, u ? u.email : `User #${userId}`);
+}
+
+function openMsgModalById(userId) {
+    const u = findUserById(userId);
+    const s = !u ? allSellersData.find(x => parseInt(x.user_id) === parseInt(userId)) : null;
+    const email = u ? u.email : (s ? s.user_email : '');
+    const name = u ? (u.full_name || u.email) : (s ? (s.user_name || s.business_name) : `User #${userId}`);
+    openMsgModal(userId, email, name);
+}
+
+// Move user to soft-delete archive
 async function deleteUserAccount(userId, email) {
     const token = localStorage.getItem('kfarmer_access');
     if (!confirm(`Move user '${email}' to the Deleted Users archive?\n\n• Login will be blocked.\n• Product listings will be deactivated.`)) {
@@ -549,7 +576,6 @@ function openMsgModal(userId, email, name) {
             if (res.ok) {
                 alert("Message sent successfully to user!");
                 closeMsgModal();
-                loadSupportTickets();
             } else {
                 alert(data.error || 'Failed to send message.');
             }
@@ -753,13 +779,8 @@ function renderSellersTable(sellers) {
         else if (st === 'farmer') typeBadge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Farmer</span>';
         else typeBadge = '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Retail Shop</span>';
 
-        const safeCertJs = (s.business_certificate || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const safeBizJs = (s.business_name || s.name || 'Seller').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const safeUserEmailJs = (s.user_email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const safeOwnerJs = (s.user_name || s.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
         let certLink = s.business_certificate
-            ? `<button type="button" onclick="openAdminDocument('${safeCertJs}', '${safeBizJs} Certificate')" class="${TW_BTN_OUTLINE}">View Doc</button>`
+            ? `<button type="button" onclick="openSellerDocById(${s.id})" class="${TW_BTN_OUTLINE}">View Doc</button>`
             : `<span class="text-xs text-slate-400">No Document</span>`;
 
         let approvalBadge = s.is_approved
@@ -771,14 +792,15 @@ function renderSellersTable(sellers) {
             : `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Unverified</span>`;
 
         let approvalBtn = s.is_approved
-            ? `<button type="button" onclick="rejectSeller(${s.id}, '${safeBizJs}')" class="${TW_BTN_WARNING}">Revoke Access</button>`
-            : `<button type="button" onclick="approveSeller(${s.id}, '${safeBizJs}')" class="${TW_BTN_SUCCESS}">Approve Seller</button>`;
+            ? `<button type="button" onclick="rejectSellerById(${s.id})" class="${TW_BTN_WARNING}">Revoke Access</button>`
+            : `<button type="button" onclick="approveSellerById(${s.id})" class="${TW_BTN_SUCCESS}">Approve Seller</button>
+               <button type="button" onclick="declineSellerById(${s.id})" class="${TW_BTN_DANGER}">Decline</button>`;
 
         let badgeBtn = s.is_verified
             ? `<button type="button" onclick="unverifySeller(${s.id})" class="${TW_BTN_OUTLINE}">Revoke Badge</button>`
             : `<button type="button" onclick="verifySeller(${s.id})" class="${TW_BTN_PRIMARY}">Grant Badge</button>`;
 
-        let msgBtn = `<button type="button" onclick="openMsgModal(${s.user_id}, '${safeUserEmailJs}', '${safeOwnerJs}')" class="${TW_BTN_OUTLINE}">Message</button>`;
+        let msgBtn = `<button type="button" onclick="openMsgModalById(${s.user_id})" class="${TW_BTN_OUTLINE}">Message</button>`;
 
         const isChecked = selectedSellerIds.has(s.id) ? 'checked' : '';
 
@@ -883,6 +905,53 @@ async function executeSellerBatch(action) {
     }
 }
 
+function findSellerById(sellerId) {
+    return allSellersData.find(s => parseInt(s.id) === parseInt(sellerId));
+}
+
+function openSellerDocById(sellerId) {
+    const s = findSellerById(sellerId);
+    if (s && s.business_certificate) {
+        openAdminDocument(s.business_certificate, `${s.business_name || s.name || 'Seller'} Certificate`);
+    }
+}
+
+function approveSellerById(sellerId) {
+    const s = findSellerById(sellerId);
+    approveSeller(sellerId, s ? (s.business_name || s.name) : `Seller #${sellerId}`);
+}
+
+function rejectSellerById(sellerId) {
+    const s = findSellerById(sellerId);
+    rejectSeller(sellerId, s ? (s.business_name || s.name) : `Seller #${sellerId}`);
+}
+
+function declineSellerById(sellerId) {
+    const s = findSellerById(sellerId);
+    declineSeller(sellerId, s ? (s.business_name || s.name) : `Seller #${sellerId}`);
+}
+
+async function declineSeller(sellerId, name) {
+    const token = localStorage.getItem('kfarmer_access');
+    const reason = prompt(`Decline shop/seller application for '${name}'?\n\nOptional: Enter a reason to send to the applicant (or leave blank):`);
+    if (reason === null) return;
+    try {
+        const res = await fetch(`/api/admin/sellers/${sellerId}/decline`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason: reason.trim() })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alert(data.message);
+            loadAdminSellers();
+            loadAdminUsers();
+        } else {
+            alert(data.error || 'Failed to decline seller application.');
+        }
+    } catch (e) { alert("Network error."); }
+}
+
 async function approveSeller(sellerId, name) {
     const token = localStorage.getItem('kfarmer_access');
     if (!confirm(`Approve seller '${name}' to start listing produce in the marketplace?`)) return;
@@ -950,6 +1019,7 @@ async function loadAdminFlags() {
     try {
         const res = await fetch('/api/admin/flags', { headers: { 'Authorization': `Bearer ${token}` } });
         const data = await res.json();
+        allFlagsData = Array.isArray(data) ? data : [];
         const flagsTbody = document.getElementById('flags-table-body');
         const accountsTbody = document.getElementById('reported-accounts-body');
 
@@ -975,9 +1045,8 @@ async function loadAdminFlags() {
                         : '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Pending</span>';
                     const actionBtn = f.resolved ? '' : `<button type="button" onclick="resolveFlag(${f.id})" class="${TW_BTN_PRIMARY}">Mark Resolved</button>`;
                     const catLabel = f.category_label || categoryLabels[f.category] || f.category || 'General Flag';
-                    const safeEvJs = (f.evidence_file || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                     const evidenceLink = f.evidence_file
-                        ? `<button type="button" onclick="openAdminDocument('${safeEvJs}', 'Report #${f.id} Evidence')" class="${TW_BTN_OUTLINE}">View Doc</button>`
+                        ? `<button type="button" onclick="openFlagDocById(${f.id})" class="${TW_BTN_OUTLINE}">View Doc</button>`
                         : '<span class="text-xs text-slate-400">None</span>';
 
                     flagsTbody.innerHTML += `
@@ -1012,9 +1081,8 @@ async function loadAdminFlags() {
                         ? '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>'
                         : '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">Open Report</span>';
                     const catLabel = f.category_label || categoryLabels[f.category] || f.category || 'Account Misconduct';
-                    const safeEvJs = (f.evidence_file || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                     const evidenceBtn = f.evidence_file
-                        ? `<button type="button" onclick="openAdminDocument('${safeEvJs}', 'Evidence for ${escHtml(f.target_name || 'Account')}')" class="${TW_BTN_OUTLINE}">View Doc</button>`
+                        ? `<button type="button" onclick="openFlagDocById(${f.id})" class="${TW_BTN_OUTLINE}">View Doc</button>`
                         : '<span class="text-xs text-slate-400">No Document</span>';
 
                     const suspendBtn = f.target_user_id
@@ -1054,6 +1122,13 @@ async function loadAdminFlags() {
     } catch (e) { console.error(e); }
 }
 
+function openFlagDocById(flagId) {
+    const f = allFlagsData.find(x => parseInt(x.id) === parseInt(flagId));
+    if (f && f.evidence_file) {
+        openAdminDocument(f.evidence_file, `Report #${f.id} Evidence (${f.target_name || 'Account'})`);
+    }
+}
+
 async function resolveFlag(flagId) {
     const token = localStorage.getItem('kfarmer_access');
     try {
@@ -1073,17 +1148,16 @@ async function loadSupportTickets() {
     try {
         const response = await fetch('/api/admin/support', { headers: { 'Authorization': `Bearer ${token}` } });
         const data = await response.json();
+        allTicketsData = Array.isArray(data) ? data : [];
         const box = document.getElementById('kf-support-box');
         box.innerHTML = '';
 
-        if (!Array.isArray(data) || data.length === 0) {
+        if (allTicketsData.length === 0) {
             box.innerHTML = '<p class="text-sm text-slate-400">No support tickets pending.</p>';
             return;
         }
 
-        data.forEach(t => {
-            const safeEmailJs = (t.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            const safeSubJs = (t.subject || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        allTicketsData.forEach(t => {
             box.innerHTML += `
                 <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1091,11 +1165,17 @@ async function loadSupportTickets() {
                         ${t.resolved ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>' : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Needs Reply</span>'}
                     </div>
                     <p class="text-sm text-slate-700 whitespace-pre-line">${escHtml(t.message)}</p>
-                    ${t.resolved ? '' : `<button type="button" onclick="replyToTicket(${t.id}, '${safeEmailJs}', '${safeSubJs}')" class="${TW_BTN_PRIMARY}">Reply to Ticket</button>`}
+                    ${t.resolved ? '' : `<button type="button" onclick="replyToTicketById(${t.id})" class="${TW_BTN_PRIMARY}">Reply to Ticket</button>`}
                 </div>
             `;
         });
     } catch (err) { console.error(err); }
+}
+
+function replyToTicketById(ticketId) {
+    const t = allTicketsData.find(x => parseInt(x.id) === parseInt(ticketId));
+    if (!t) return;
+    replyToTicket(t.id, t.email || '', t.subject || '');
 }
 
 function replyToTicket(ticketId, email, subject) {
@@ -1106,11 +1186,12 @@ function replyToTicket(ticketId, email, subject) {
     const btn = document.getElementById('reply-modal-btn');
     btn.onclick = async () => {
         const token = localStorage.getItem('kfarmer_access');
+        const replyVal = document.getElementById('reply-modal-msg').value.trim();
         try {
             const response = await fetch(`/api/admin/support/${ticketId}/reply`, {
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: document.getElementById('reply-modal-msg').value })
+                body: JSON.stringify({ reply: replyVal, message: replyVal })
             });
             const data = await response.json();
             alert(data.message || data.error);
@@ -1127,7 +1208,17 @@ function closeReplyModal() {
     document.getElementById('reply-modal-msg').value = '';
 }
 
-function adminLogout() {
+async function adminLogout() {
+    const token = localStorage.getItem('kfarmer_access');
+    if (token) {
+        try {
+            await fetch('/api/logout', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+        } catch (e) {}
+    }
     localStorage.removeItem('kfarmer_access');
+    localStorage.removeItem('kfarmer_refresh');
     window.location.href = '/login';
 }

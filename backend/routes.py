@@ -550,6 +550,7 @@ def get_me(current_user):
         "is_approved": sp.is_approved if sp else False,
         "is_verified": sp.is_verified if sp else False,
         "profile_picture": sp.profile_picture if sp else None,
+        "profile_picture_url": f"/api/media/{sp.profile_picture}" if (sp and sp.profile_picture) else None,
         "business_certificate": sp.business_certificate if sp else None
     }), 200
 
@@ -636,11 +637,74 @@ def delete_account(current_user):
 @main_bp.route("/api/profile", methods=["PUT"])
 @token_required
 def update_profile(current_user):
-    data = request.get_json()
+    data = request.get_json() or {}
     if "full_name" in data:
-        current_user.full_name = data["full_name"]
+        current_user.full_name = normalize_unicode(data["full_name"])
         db.session.commit()
     return jsonify({"message": "Profile updated successfully."}), 200
+
+
+@main_bp.route("/api/profile/change-password", methods=["POST"])
+@rate_limit(10, 900, "change_pw")
+@token_required
+def change_password(current_user):
+    data = request.get_json() or {}
+    current_pw = data.get("current_password") or ""
+    new_pw = data.get("new_password") or ""
+
+    if not current_pw or not new_pw:
+        return jsonify({"error": "Current password and new password are required."}), 400
+    if len(new_pw) < 8:
+        return jsonify({"error": "New password must be at least 8 characters."}), 400
+    if not check_password_hash(current_user.password_hash, current_pw):
+        return jsonify({"error": "Current password is incorrect."}), 401
+
+    current_user.password_hash = generate_password_hash(
+        new_pw, method="pbkdf2:sha256", salt_length=16
+    )
+    db.session.commit()
+    return jsonify({"message": "Password changed successfully!"}), 200
+
+
+@main_bp.route("/api/blocked-users", methods=["GET"])
+@token_required
+def list_blocked_users(current_user):
+    blocks = UserBlock.query.filter_by(blocker_id=current_user.id).order_by(UserBlock.id.desc()).all()
+    results = []
+    for b in blocks:
+        u = User.query.get(b.blocked_id)
+        if not u:
+            continue
+        results.append({
+            "user_id": u.id,
+            "full_name": u.full_name or u.email,
+            "email": u.email,
+            "blocked_at": _format_utc_iso(b.created_at),
+        })
+    return jsonify(results), 200
+
+
+@main_bp.route("/api/my-notices", methods=["GET"])
+@token_required
+def get_my_notices(current_user):
+    all_user_tickets = (
+        SupportTicket.query.filter_by(user_id=current_user.id)
+        .order_by(SupportTicket.id.desc())
+        .all()
+    )
+    tickets = [
+        t for t in all_user_tickets
+        if (t.message or "").startswith("[ADMIN MESSAGE]:")
+    ]
+    return jsonify([
+        {
+            "id": t.id,
+            "subject": t.subject,
+            "message": t.message.replace("[ADMIN MESSAGE]:", "", 1).strip(),
+            "created_at": _format_utc_iso(t.created_at),
+        }
+        for t in tickets
+    ]), 200
 
 @main_bp.route("/api/upgrade", methods=["POST"])
 @main_bp.route("/api/upgrade-seller", methods=["POST"])
@@ -670,6 +734,31 @@ def upgrade_seller(current_user):
 
 
 # --- PHASE 3 FILE UPLOAD ENGINE ---
+@main_bp.route("/api/media/<path:filename>", methods=["GET"])
+def serve_public_media(filename):
+    safe_name = os.path.basename(filename or "").strip()
+    if not safe_name or not (safe_name.startswith("seller_") or safe_name.startswith("prod_")):
+        return jsonify({"error": "Forbidden media access."}), 403
+
+    doc = UploadedDocument.query.filter_by(filename=safe_name).first()
+    if doc:
+        return Response(
+            doc.data,
+            mimetype=doc.content_type or "image/jpeg",
+            headers={
+                "Content-Disposition": f'inline; filename="{safe_name}"',
+                "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    candidate = os.path.join(UPLOAD_FOLDER, safe_name)
+    if os.path.isfile(candidate):
+        return send_file(candidate)
+
+    return jsonify({"error": "Media file not found."}), 404
+
+
 @main_bp.route("/api/upload-picture", methods=["POST"])
 @token_required
 def upload_picture(current_user):
@@ -681,18 +770,36 @@ def upload_picture(current_user):
     if file.filename == "":
         return jsonify({"error": "No selected file"}), 400
 
-    if file and allowed_file(file.filename):
-        filename = secure_filename(
-            f"seller_{current_user.seller_profile.id}_{file.filename}"
-        )
-        file.save(os.path.join(UPLOAD_FOLDER, filename))
-        current_user.seller_profile.profile_picture = filename
-        db.session.commit()
-        return (
-            jsonify({"message": "File uploaded successfully!", "filename": filename}),
-            200,
-        )
-    return jsonify({"error": "Invalid file format. Allowed: png, jpg, jpeg, pdf"}), 400
+    clean_orig = secure_filename(file.filename)
+    ext = clean_orig.rsplit(".", 1)[-1].lower() if "." in clean_orig else ""
+    if ext not in {"png", "jpg", "jpeg", "webp"}:
+        return jsonify({"error": "Invalid image format. Allowed: png, jpg, jpeg, webp"}), 400
+
+    raw_bytes = file.read()
+    if not raw_bytes or len(raw_bytes) > 3 * 1024 * 1024:
+        return jsonify({"error": "Profile picture must be non-empty and under 3 MB."}), 400
+
+    filename = f"seller_{current_user.seller_profile.id}_{int(time.time())}_{clean_orig}"
+    content_type = file.mimetype or f"image/{'jpeg' if ext == 'jpg' else ext}"
+    _store_uploaded_document(filename, raw_bytes, content_type)
+    current_user.seller_profile.profile_picture = filename
+    db.session.commit()
+
+    try:
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        with open(os.path.join(UPLOAD_FOLDER, filename), "wb") as fp:
+            fp.write(raw_bytes)
+    except Exception as exc:
+        logger.warning(f"Local picture disk cache skipped: {exc}")
+
+    return (
+        jsonify({
+            "message": "File uploaded successfully!",
+            "filename": filename,
+            "url": f"/api/media/{filename}",
+        }),
+        200,
+    )
 
 
 # --- SEARCH & CATALOG ---
@@ -844,6 +951,8 @@ def get_products():
             "discount_expires_at": (p.discount_expires_at.strftime('%Y-%m-%dT%H:%M:%SZ') if p.discount_expires_at else None),
             "weight_grams": p.weight_grams,
             "weight_kg": round(p.weight_grams / 1000, 2) if p.weight_grams else None,
+            "image_filename": p.image_filename,
+            "image_url": f"/api/media/{p.image_filename}" if p.image_filename else None,
             "description": p.description,
             "logistics": p.logistics_type.value,
             "is_saved": p.id in saved_product_ids
@@ -851,6 +960,43 @@ def get_products():
         for p, s, c in query.all()
     ]
     return jsonify(result), 200
+
+
+@main_bp.route("/api/products/upload-image", methods=["POST"])
+@rate_limit(30, 900, "prod_image")
+@token_required
+def upload_product_image(current_user):
+    if not current_user.seller_profile or not current_user.seller_profile.is_approved:
+        return jsonify({"error": "Only approved sellers can upload produce photos."}), 403
+    file_obj = request.files.get("image") or request.files.get("file")
+    if not file_obj or not file_obj.filename:
+        return jsonify({"error": "Produce image file is required."}), 400
+
+    filename = secure_filename(file_obj.filename)
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in {"png", "jpg", "jpeg", "webp"}:
+        return jsonify({"error": "Invalid image type. Allowed: png, jpg, jpeg, webp."}), 400
+
+    raw_bytes = file_obj.read()
+    if not raw_bytes or len(raw_bytes) > 3 * 1024 * 1024:
+        return jsonify({"error": "Produce photo must be non-empty and under 3 MB."}), 400
+
+    unique_name = f"prod_{current_user.seller_profile.id}_{int(time.time())}_{uuid.uuid4().hex[:6]}_{filename}"
+    content_type = file_obj.mimetype or f"image/{'jpeg' if ext == 'jpg' else ext}"
+    _store_uploaded_document(unique_name, raw_bytes, content_type)
+    db.session.commit()
+
+    try:
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        with open(os.path.join(UPLOAD_FOLDER, unique_name), "wb") as fp:
+            fp.write(raw_bytes)
+    except Exception as exc:
+        logger.warning(f"Local product image disk cache skipped: {exc}")
+
+    return jsonify({
+        "filename": unique_name,
+        "url": f"/api/media/{unique_name}",
+    }), 201
 
 
 @main_bp.route("/api/products/<int:product_id>", methods=["GET"])
@@ -926,6 +1072,8 @@ def get_product_detail(product_id):
             "is_deal_active": is_deal_active,
             "weight_grams": product.weight_grams,
             "weight_kg": round(product.weight_grams / 1000, 2) if product.weight_grams else None,
+            "image_filename": product.image_filename,
+            "image_url": f"/api/media/{product.image_filename}" if product.image_filename else None,
             "seller_id": product.seller_id,
             "seller_name": seller_prof.business_name if seller_prof else "Market Seller",
             "seller_type": (
@@ -998,6 +1146,11 @@ def update_product(current_user, id):
         product.name = data["name"]
     if "description" in data:
         product.description = data["description"]
+    if "image_filename" in data:
+        img_fn = (data.get("image_filename") or "").strip() or None
+        if img_fn and not img_fn.startswith("prod_"):
+            return jsonify({"error": "Invalid product image reference."}), 400
+        product.image_filename = img_fn
         
     db.session.commit()
     return jsonify({"message": "Product updated"}), 200
@@ -1022,6 +1175,8 @@ def get_my_products(current_user):
                 "discount_expires_at": p.discount_expires_at.isoformat() if p.discount_expires_at else None,
                 "is_active": p.is_active,
                 "weight_grams": p.weight_grams,
+                "image_filename": p.image_filename,
+                "image_url": f"/api/media/{p.image_filename}" if p.image_filename else None,
                 "logistics_type": p.logistics_type.value if hasattr(p.logistics_type, 'value') else str(p.logistics_type)
             }
             for p in products
@@ -1141,6 +1296,8 @@ def get_saved_items(current_user):
             "deal_expired": deal_expired,
             "weight_grams": p.weight_grams,
             "weight_kg": round(p.weight_grams / 1000, 2) if p.weight_grams else None,
+            "image_filename": p.image_filename,
+            "image_url": f"/api/media/{p.image_filename}" if p.image_filename else None,
             "logistics": p.logistics_type.value if hasattr(p.logistics_type, 'value') else str(p.logistics_type),
             "is_saved": True,
             "rating": seller_ratings.get(s.id)
@@ -1299,6 +1456,10 @@ def create_product(current_user):
         from datetime import datetime
         discount_expires = datetime.fromisoformat(data["discount_expires_at"].replace("Z", "+00:00"))
 
+    img_fn = (data.get("image_filename") or "").strip() or None
+    if img_fn and not img_fn.startswith("prod_"):
+        return jsonify({"error": "Invalid product image reference."}), 400
+
     new_product = Product(
         seller_id=current_user.seller_profile.id,
         category_id=int(data["category_id"]),
@@ -1309,6 +1470,7 @@ def create_product(current_user):
         discount_price_pesewas=discount_pesewas,
         discount_expires_at=discount_expires,
         weight_grams=weight_grams,
+        image_filename=img_fn,
         logistics_type=LogisticsType(data.get("logistics_type", "seller_delivery").lower()),
     )
     db.session.add(new_product)
@@ -1328,6 +1490,7 @@ def get_seller(seller_id):
                 "business_name": seller.business_name,
                 "is_verified": seller.is_verified,
                 "profile_picture": seller.profile_picture,
+                "profile_picture_url": f"/api/media/{seller.profile_picture}" if seller.profile_picture else None,
                 "region": seller.region,
                 "products": [
                     {
@@ -1341,6 +1504,8 @@ def get_seller(seller_id):
                         "discount_expires_at": (p.discount_expires_at.strftime('%Y-%m-%dT%H:%M:%SZ') if p.discount_expires_at else None),
                         "weight_grams": p.weight_grams,
                         "weight_kg": round(p.weight_grams / 1000, 2) if p.weight_grams else None,
+                        "image_filename": p.image_filename,
+                        "image_url": f"/api/media/{p.image_filename}" if p.image_filename else None,
                         "logistics": p.logistics_type.value
                     }
                     for p in products
@@ -1351,12 +1516,38 @@ def get_seller(seller_id):
     )
 
 
+def _is_thread_participant(thread, user):
+    if not thread or not user:
+        return False
+    if int(thread.buyer_id) == int(user.id):
+        return True
+    sp = user.seller_profile
+    return bool(sp and int(sp.id) == int(thread.seller_id))
+
+
+def _is_blocked_between(user_id_a, user_id_b):
+    if not user_id_a or not user_id_b:
+        return False
+    return bool(
+        UserBlock.query.filter(
+            ((UserBlock.blocker_id == user_id_a) & (UserBlock.blocked_id == user_id_b))
+            | ((UserBlock.blocker_id == user_id_b) & (UserBlock.blocked_id == user_id_a))
+        ).first()
+    )
+
+
 # --- PHASE 3 SOCIAL & MODERATION ---
 @main_bp.route("/api/chat/thread", methods=["POST"])
 @token_required
 def create_thread(current_user):
-    data = request.get_json()
+    data = request.get_json() or {}
     product = Product.query.get_or_404(data["product_id"])
+    seller_prof = SellerProfile.query.get(product.seller_id)
+    if seller_prof and seller_prof.user_id == current_user.id:
+        return jsonify({"error": "You cannot start a chat with yourself."}), 400
+    if seller_prof and _is_blocked_between(current_user.id, seller_prof.user_id):
+        return jsonify({"error": "Cannot start chat because one account has blocked the other."}), 403
+
     thread = ChatThread.query.filter_by(
         buyer_id=current_user.id, seller_id=product.seller_id, product_id=product.id
     ).first()
@@ -1425,7 +1616,17 @@ def get_threads(current_user):
         ).count()
         last_message_preview = ""
         if last_msg:
-            last_message_preview = last_msg.message or ("[Photo]" if last_msg.image_filename else "")
+            if last_msg.message:
+                last_message_preview = last_msg.message
+            elif last_msg.image_filename:
+                att = getattr(last_msg, "attachment_type", None) or "image"
+                preview_labels = {
+                    "audio": "[Voice Note]",
+                    "video": "[Video]",
+                    "file": "[Document]",
+                    "image": "[Photo]",
+                }
+                last_message_preview = preview_labels.get(att, "[Attachment]")
 
         result.append(
             {
@@ -1472,6 +1673,8 @@ def get_chat_unread_count(current_user):
 @token_required
 def get_thread_detail(current_user, thread_id):
     t = ChatThread.query.get_or_404(thread_id)
+    if not _is_thread_participant(t, current_user):
+        return jsonify({"error": "Forbidden: Not a participant in this conversation."}), 403
     p = Product.query.get(t.product_id)
     seller_prof = SellerProfile.query.get(t.seller_id)
     partner_name, partner_user_id, partner_online, partner_last_seen = _resolve_thread_partner(
@@ -1489,6 +1692,7 @@ def get_thread_detail(current_user, thread_id):
         "partner_user_id": partner_user_id,
         "partner_online": partner_online,
         "partner_last_seen": partner_last_seen,
+        "is_blocked": _is_blocked_between(current_user.id, partner_user_id),
         "region": seller_prof.region if seller_prof else "Ghana",
     }), 200
 
@@ -1496,7 +1700,9 @@ def get_thread_detail(current_user, thread_id):
 @main_bp.route("/api/chat/messages/<int:thread_id>", methods=["GET"])
 @token_required
 def get_messages(current_user, thread_id):
-    ChatThread.query.get_or_404(thread_id)
+    t = ChatThread.query.get_or_404(thread_id)
+    if not _is_thread_participant(t, current_user):
+        return jsonify({"error": "Forbidden: Not a participant in this conversation."}), 403
     unread_msgs = ChatMessage.query.filter(
         ChatMessage.thread_id == thread_id,
         ChatMessage.sender_id != current_user.id,
@@ -1512,26 +1718,30 @@ def get_messages(current_user, thread_id):
         .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .all()
     )
-    return (
-        jsonify([
-            {
-                "id": m.id,
-                "sender_id": m.sender_id,
-                "message": m.message,
-                "image_filename": m.image_filename,
-                "image_url": f"/api/chat/image/{m.image_filename}" if m.image_filename else None,
-                "created_at": _format_utc_iso(m.created_at),
-            }
-            for m in messages
-        ]),
-        200,
-    )
+    out = []
+    for m in messages:
+        att_type = getattr(m, "attachment_type", None) or ("image" if m.image_filename else None)
+        att_url = f"/api/chat/file/{m.image_filename}" if m.image_filename else None
+        out.append({
+            "id": m.id,
+            "sender_id": m.sender_id,
+            "message": m.message,
+            "image_filename": m.image_filename,
+            "image_url": (f"/api/chat/image/{m.image_filename}" if (m.image_filename and att_type == "image") else None),
+            "attachment_type": att_type,
+            "attachment_name": getattr(m, "attachment_name", None) or m.image_filename,
+            "attachment_url": att_url,
+            "created_at": _format_utc_iso(m.created_at),
+        })
+    return jsonify(out), 200
 
 
 @main_bp.route("/api/chat/threads/<int:thread_id>/read", methods=["POST"])
 @token_required
 def mark_thread_read(current_user, thread_id):
-    ChatThread.query.get_or_404(thread_id)
+    t = ChatThread.query.get_or_404(thread_id)
+    if not _is_thread_participant(t, current_user):
+        return jsonify({"error": "Forbidden: Not a participant in this conversation."}), 403
     unread_msgs = ChatMessage.query.filter(
         ChatMessage.thread_id == thread_id,
         ChatMessage.sender_id != current_user.id,
@@ -1548,21 +1758,58 @@ def mark_thread_read(current_user, thread_id):
 @rate_limit(20, 900, "chat_image")
 @token_required
 def upload_chat_image(current_user):
-    file_obj = request.files.get("image") or request.files.get("file")
-    if not file_obj or not file_obj.filename:
-        return jsonify({"error": "Image file is required."}), 400
+    return _save_chat_attachment(current_user, allowed_only_images=True)
 
-    filename = secure_filename(file_obj.filename)
+
+@main_bp.route("/api/chat/upload-file", methods=["POST"])
+@rate_limit(20, 900, "chat_file")
+@token_required
+def upload_chat_file(current_user):
+    return _save_chat_attachment(current_user, allowed_only_images=False)
+
+
+def _save_chat_attachment(current_user, allowed_only_images=False):
+    file_obj = request.files.get("file") or request.files.get("image") or request.files.get("audio")
+    if not file_obj or not file_obj.filename:
+        return jsonify({"error": "Attachment file is required."}), 400
+
+    filename = secure_filename(file_obj.filename) or "attachment"
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    if ext not in {"png", "jpg", "jpeg", "webp"}:
-        return jsonify({"error": "Invalid image type. Allowed: png, jpg, jpeg, webp."}), 400
+    mimetype = (file_obj.mimetype or "").lower()
+
+    image_exts = {"png", "jpg", "jpeg", "webp"}
+    audio_exts = {"ogg", "m4a", "mp3", "wav"}
+    video_exts = {"mp4", "mov"}
+    doc_exts = {"pdf", "doc", "docx", "txt", "xls", "xlsx", "csv"}
+
+    att_type = None
+    max_bytes = 5 * 1024 * 1024
+    if ext in image_exts:
+        att_type = "image"
+        max_bytes = 5 * 1024 * 1024
+    elif not allowed_only_images:
+        if ext in audio_exts or (ext == "webm" and (mimetype.startswith("audio/") or "audio" in request.files)):
+            att_type = "audio"
+            max_bytes = 3 * 1024 * 1024
+        elif ext in video_exts or (ext == "webm"):
+            att_type = "video"
+            max_bytes = 8 * 1024 * 1024
+        elif ext in doc_exts:
+            att_type = "file"
+            max_bytes = 5 * 1024 * 1024
+
+    if not att_type:
+        return jsonify({
+            "error": "Unsupported attachment format. Allowed: photos (png/jpg/webp), voice notes (webm/ogg/mp3/m4a/wav), videos (mp4/webm/mov), docs (pdf/doc/docx/xls/xlsx/csv/txt)."
+        }), 400
 
     raw_bytes = file_obj.read()
-    if not raw_bytes or len(raw_bytes) > 5 * 1024 * 1024:
-        return jsonify({"error": "Image must be non-empty and under 5 MB."}), 400
+    if not raw_bytes or len(raw_bytes) > max_bytes:
+        limit_mb = max_bytes // (1024 * 1024)
+        return jsonify({"error": f"Attachment must be non-empty and under {limit_mb} MB."}), 400
 
     unique_name = f"chat_{current_user.id}_{int(time.time())}_{uuid.uuid4().hex[:6]}_{filename}"
-    content_type = file_obj.mimetype or f"image/{'jpeg' if ext == 'jpg' else ext}"
+    content_type = mimetype or "application/octet-stream"
     _store_uploaded_document(unique_name, raw_bytes, content_type)
     db.session.commit()
 
@@ -1571,36 +1818,52 @@ def upload_chat_image(current_user):
         with open(os.path.join(UPLOAD_FOLDER, unique_name), "wb") as fp:
             fp.write(raw_bytes)
     except Exception as exc:
-        logger.warning(f"Local chat image disk cache skipped: {exc}")
+        logger.warning(f"Local chat attachment disk cache skipped: {exc}")
 
     return jsonify({
         "filename": unique_name,
-        "url": f"/api/chat/image/{unique_name}",
+        "url": f"/api/chat/file/{unique_name}" if att_type != "image" else f"/api/chat/image/{unique_name}",
+        "attachment_type": att_type,
+        "attachment_name": filename,
     }), 201
 
 
 @main_bp.route("/api/chat/image/<path:filename>", methods=["GET"])
 def serve_chat_image(filename):
+    return _serve_chat_stored_file(filename, force_download=False)
+
+
+@main_bp.route("/api/chat/file/<path:filename>", methods=["GET"])
+def serve_chat_file(filename):
+    return _serve_chat_stored_file(filename, force_download=None)
+
+
+def _serve_chat_stored_file(filename, force_download=None):
     safe_name = os.path.basename(filename or "").strip()
-    if not safe_name:
-        return jsonify({"error": "Invalid image name."}), 400
+    if not safe_name or not safe_name.startswith("chat_"):
+        return jsonify({"error": "Forbidden attachment access."}), 403
+
+    ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    inline_safe = {"png", "jpg", "jpeg", "webp", "mp4", "webm", "mov", "ogg", "mp3", "m4a", "wav", "pdf"}
+    disp = "attachment" if (force_download is True or (force_download is None and ext not in inline_safe)) else "inline"
 
     doc = UploadedDocument.query.filter_by(filename=safe_name).first()
     if doc:
         return Response(
             doc.data,
-            mimetype=doc.content_type or "image/jpeg",
+            mimetype=doc.content_type or "application/octet-stream",
             headers={
-                "Content-Disposition": f'inline; filename="{safe_name}"',
+                "Content-Disposition": f'{disp}; filename="{safe_name}"',
                 "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
             },
         )
 
     candidate = os.path.join(UPLOAD_FOLDER, safe_name)
     if os.path.isfile(candidate):
-        return send_file(candidate)
+        return send_file(candidate, as_attachment=(disp == "attachment"))
 
-    return jsonify({"error": "Image not found."}), 404
+    return jsonify({"error": "Attachment not found."}), 404
 
 
 @main_bp.route("/api/report", methods=["POST"])
@@ -1797,12 +2060,68 @@ def admin_reject_seller(current_user, seller_id):
     return jsonify({"message": f"Seller '{seller.business_name}' approval revoked."}), 200
 
 
+@main_bp.route("/api/admin/sellers/<int:seller_id>/decline", methods=["POST"])
+@token_required
+def admin_decline_seller(current_user, seller_id):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+    seller = SellerProfile.query.get_or_404(seller_id)
+    biz_name = seller.business_name
+    owner = User.query.get(seller.user_id)
+    data = request.get_json(silent=True) or {}
+    reason = normalize_unicode(data.get("reason") or "").strip()
+
+    # Clean up any draft products/orders/threads tied to this seller profile before deleting
+    for o in Order.query.filter_by(seller_id=seller.id).all():
+        Review.query.filter_by(order_id=o.id).delete()
+        db.session.delete(o)
+    for t in ChatThread.query.filter_by(seller_id=seller.id).all():
+        ChatMessage.query.filter_by(thread_id=t.id).delete()
+        db.session.delete(t)
+    for p in Product.query.filter_by(seller_id=seller.id).all():
+        SavedItem.query.filter_by(product_id=p.id).delete()
+        ProductInquiry.query.filter_by(product_id=p.id).delete()
+        ModerationFlag.query.filter_by(target_type=FlagTarget.PRODUCT, target_id=p.id).delete()
+        db.session.delete(p)
+
+    db.session.delete(seller)
+
+    if owner:
+        reason_suffix = f" Reason: {reason}" if reason else ""
+        notice = SupportTicket(
+            user_id=owner.id,
+            subject="Shop / Seller Application Declined",
+            message=f"[ADMIN MESSAGE]: Your seller application for '{biz_name}' was declined.{reason_suffix} You can update your details and re-apply anytime.",
+            is_resolved=True,
+        )
+        db.session.add(notice)
+        if has_email_provider() and owner.email:
+            outbox = enqueue_email(
+                owner.email,
+                f"KFarmer Shop Application Update — '{biz_name}'",
+                (
+                    f"Hello {owner.full_name or 'KFarmer Member'},\n\n"
+                    f"Your seller application for '{biz_name}' was declined by Administration."
+                    f"{reason_suffix}\n\n"
+                    f"Your buyer account remains active and you may re-apply anytime."
+                ),
+            )
+            db.session.commit()
+            deliver_email_now(outbox.id)
+        else:
+            db.session.commit()
+    else:
+        db.session.commit()
+
+    return jsonify({"message": f"Seller application '{biz_name}' declined and removed."}), 200
+
+
 @main_bp.route("/api/admin/verify/<int:seller_id>", methods=["POST"])
 @token_required
 def admin_verify_seller(current_user, seller_id):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
-    seller = SellerProfile.query.get(seller_id)
+    seller = SellerProfile.query.get_or_404(seller_id)
     seller.is_verified = True
     seller.is_approved = True
     db.session.commit()
@@ -1814,7 +2133,7 @@ def admin_verify_seller(current_user, seller_id):
 def admin_unverify_seller(current_user, seller_id):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
-    seller = SellerProfile.query.get(seller_id)
+    seller = SellerProfile.query.get_or_404(seller_id)
     seller.is_verified = False
     db.session.commit()
     return jsonify({"message": f"Verification Badge removed from '{seller.business_name}'."}), 200
@@ -1941,8 +2260,12 @@ def create_support_ticket(current_user):
 def admin_get_support(current_user):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
-    tickets = SupportTicket.query.all()
-    from models import User
+    all_tickets = SupportTicket.query.order_by(SupportTicket.id.desc()).all()
+    tickets = [
+        t for t in all_tickets
+        if not (t.message or "").startswith("[ADMIN MESSAGE]:")
+        and not (t.subject or "").startswith("[ANNOUNCEMENT:")
+    ]
     res = []
     for t in tickets:
         u = User.query.get(t.user_id)
@@ -1961,7 +2284,29 @@ def admin_reply_support(current_user, ticket_id):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
     ticket = SupportTicket.query.get_or_404(ticket_id)
+    data = request.get_json(silent=True) or {}
+    reply_text = normalize_unicode(data.get("reply") or data.get("message") or "").strip()
+
     ticket.is_resolved = True
+    if reply_text:
+        notice = SupportTicket(
+            user_id=ticket.user_id,
+            subject=f"Re: {ticket.subject}"[:150],
+            message=f"[ADMIN MESSAGE]: {reply_text}",
+            is_resolved=True,
+        )
+        db.session.add(notice)
+        target_user = User.query.get(ticket.user_id)
+        if target_user and target_user.email and has_email_provider():
+            outbox = enqueue_email(
+                target_user.email,
+                f"KFarmer Support Reply: {ticket.subject}",
+                f"Hello {target_user.full_name or 'KFarmer Member'},\n\n{reply_text}\n\nKFarmer Support",
+            )
+            db.session.commit()
+            deliver_email_now(outbox.id)
+            return jsonify({"message": "Reply sent and ticket marked resolved."}), 200
+
     db.session.commit()
     return jsonify({"message": "Reply sent securely and ticket marked resolved."}), 200
 
@@ -2120,17 +2465,26 @@ def admin_message_user(current_user, user_id):
     target = User.query.get_or_404(user_id)
     data = request.get_json() or {}
     subject = data.get("subject", "Official Message from Administration")
-    message = data.get("message")
+    message = normalize_unicode(data.get("message") or "").strip()
     if not message:
         return jsonify({"error": "Message content is required."}), 400
     ticket = SupportTicket(
         user_id=target.id,
         subject=subject,
         message=f"[ADMIN MESSAGE]: {message}",
-        is_resolved=False
+        is_resolved=True,
     )
     db.session.add(ticket)
-    db.session.commit()
+    if target.email and has_email_provider():
+        outbox = enqueue_email(
+            target.email,
+            subject,
+            f"Hello {target.full_name or 'KFarmer Member'},\n\n{message}\n\nKFarmer Administration",
+        )
+        db.session.commit()
+        deliver_email_now(outbox.id)
+    else:
+        db.session.commit()
     return jsonify({"message": f"Direct message sent to {target.email}."}), 200
 
 
@@ -2329,30 +2683,10 @@ def admin_broadcast_announcement(current_user):
     # Save persistent Announcement with target region
     new_announcement = Announcement(title=title, message=message, region=region, is_active=True)
     db.session.add(new_announcement)
-
-    # If targeted to specific region, notify matching users; otherwise notify all
-    if region and region.lower() not in ["all", "all regions"]:
-        users = User.query.filter(
-            (User.region.ilike(f"%{region}%")) |
-            (User.seller_profile.has(SellerProfile.region.ilike(f"%{region}%")))
-        ).all()
-        if not users:
-            users = User.query.all()
-    else:
-        users = User.query.all()
-
-    for u in users:
-        ticket = SupportTicket(
-            user_id=u.id,
-            subject=f"[ANNOUNCEMENT: {region}] {title}",
-            message=message,
-            is_resolved=False
-        )
-        db.session.add(ticket)
     db.session.commit()
     target_desc = f"{region} region" if region.lower() not in ["all", "all regions"] else "Nationwide (All Regions)"
     return jsonify({
-        "message": f"Broadcast successfully published to ticker for {target_desc} and sent to {len(users)} users.",
+        "message": f"Broadcast successfully published to ticker for {target_desc}.",
         "announcement_id": new_announcement.id,
         "region": region
     }), 200
@@ -2724,6 +3058,55 @@ def upgrade_page():
 @main_bp.route("/orders")
 def orders_page():
     return render_template("orders.html")
+
+
+@main_bp.route("/review")
+def review_page():
+    return render_template("review.html")
+
+
+@main_bp.route("/api/reviews", methods=["POST"])
+@rate_limit(10, 900, "reviews")
+@token_required
+def create_review(current_user):
+    data = request.get_json() or {}
+    order_id_raw = data.get("order_id")
+    rating_raw = data.get("rating")
+    comment = normalize_unicode(data.get("comment") or "").strip() or None
+
+    try:
+        order_id = int(order_id_raw)
+        rating = int(rating_raw)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Valid order_id and integer rating (1-5) are required."}), 400
+
+    if rating < 1 or rating > 5:
+        return jsonify({"error": "Rating must be between 1 and 5."}), 400
+
+    order = Order.query.get(order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    if order.buyer_id != current_user.id:
+        return jsonify({"error": "Only the buyer of this order can leave a review."}), 403
+    if order.status != OrderStatus.COMPLETED:
+        return jsonify({"error": "You can only review completed orders."}), 400
+    if Review.query.filter_by(order_id=order.id).first():
+        return jsonify({"error": "A review has already been submitted for this order."}), 409
+
+    seller_prof = SellerProfile.query.get(order.seller_id)
+    if not seller_prof:
+        return jsonify({"error": "Seller profile not found."}), 404
+
+    review = Review(
+        order_id=order.id,
+        reviewer_id=current_user.id,
+        reviewee_id=seller_prof.user_id,
+        rating=rating,
+        comment=comment,
+    )
+    db.session.add(review)
+    db.session.commit()
+    return jsonify({"message": "Review submitted successfully!", "review_id": review.id}), 201
 
 
 @main_bp.route("/settings")

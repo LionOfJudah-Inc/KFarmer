@@ -4,7 +4,91 @@
 
 let isSellerApproved = false;
 
-document.addEventListener('DOMContentLoaded', checkSellerApproval);
+document.addEventListener('DOMContentLoaded', () => {
+    checkSellerApproval();
+    const prodPhotoInput = document.getElementById('prod-photo');
+    const prodPhotoPreview = document.getElementById('prod-photo-preview');
+    if (prodPhotoInput && prodPhotoPreview) {
+        prodPhotoInput.addEventListener('change', () => {
+            const file = prodPhotoInput.files && prodPhotoInput.files[0];
+            if (!file) {
+                prodPhotoPreview.classList.add('hidden');
+                prodPhotoPreview.src = '';
+                return;
+            }
+            const url = URL.createObjectURL(file);
+            prodPhotoPreview.src = url;
+            prodPhotoPreview.classList.remove('hidden');
+        });
+    }
+});
+
+// Compresses an image client-side (max 1000px JPEG) before uploading to Render DB storage.
+function compressProductImage(file) {
+    return new Promise((resolve) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
+            resolve(file);
+            return;
+        }
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+            URL.revokeObjectURL(objUrl);
+            const maxDim = 1000;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+                if (w >= h) {
+                    h = Math.round((h * maxDim) / w);
+                    w = maxDim;
+                } else {
+                    w = Math.round((w * maxDim) / h);
+                    h = maxDim;
+                }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            canvas.toBlob(
+                (blob) => {
+                    if (blob && blob.size > 0 && blob.size < file.size) {
+                        const baseName = (file.name || 'produce').replace(/\.[^.]+$/, '');
+                        resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+                    } else {
+                        resolve(file);
+                    }
+                },
+                'image/jpeg',
+                0.8
+            );
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            resolve(file);
+        };
+        img.src = objUrl;
+    });
+}
+
+async function uploadSelectedProductImage(fileInputEl, token) {
+    const file = fileInputEl && fileInputEl.files && fileInputEl.files[0];
+    if (!file) return null;
+    const optimizedFile = await compressProductImage(file);
+    const fd = new FormData();
+    fd.append('image', optimizedFile);
+    const upRes = await fetch('/api/products/upload-image', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: fd
+    });
+    const upData = await upRes.json();
+    if (!upRes.ok) {
+        throw new Error(upData.error || 'Failed to upload product photo.');
+    }
+    return upData.filename;
+}
 
 // Checks if the current authenticated seller has admin approval.
 async function checkSellerApproval() {
@@ -99,6 +183,12 @@ async function postProduct() {
     }
 
     try {
+        const photoInput = document.getElementById('prod-photo');
+        if (photoInput && photoInput.files && photoInput.files.length > 0) {
+            setPostStatus('Uploading produce photo...', '');
+            payload.image_filename = await uploadSelectedProductImage(photoInput, token);
+        }
+
         const response = await fetch('/api/products', {
             method: 'POST',
             headers: {
@@ -116,7 +206,7 @@ async function postProduct() {
             setPostStatus(data.error || 'Failed to publish product.', 'is-error');
         }
     } catch (err) {
-        setPostStatus('Network Error: Server unreachable.', 'is-error');
+        setPostStatus(err.message || 'Network Error: Server unreachable.', 'is-error');
     }
 }
 
@@ -141,6 +231,14 @@ async function fetchMyProducts() {
         products.forEach(p => {
             const el = document.createElement('div');
             el.className = 'kf-product-card';
+
+            if (p.image_url) {
+                const thumbEl = document.createElement('img');
+                thumbEl.src = p.image_url;
+                thumbEl.alt = p.name || 'Produce photo';
+                thumbEl.className = 'prod-card-thumb';
+                el.appendChild(thumbEl);
+            }
 
             const titleEl = document.createElement('h4');
             titleEl.innerText = p.name || '';
@@ -208,6 +306,8 @@ function openEditModal(id, name, desc, pricePesewas, discountPesewas, expires) {
     } else {
         durSelect.value = '';
     }
+    const editPhotoInput = document.getElementById('edit-photo');
+    if (editPhotoInput) editPhotoInput.value = '';
     const backdrop = document.getElementById('edit-modal-backdrop');
     if (backdrop) backdrop.classList.remove('hidden');
     document.getElementById('edit-modal').classList.remove('hidden');
@@ -215,6 +315,8 @@ function openEditModal(id, name, desc, pricePesewas, discountPesewas, expires) {
 
 // Closes the product edit modal dialog.
 function closeEditModal() {
+    const editPhotoInput = document.getElementById('edit-photo');
+    if (editPhotoInput) editPhotoInput.value = '';
     const backdrop = document.getElementById('edit-modal-backdrop');
     if (backdrop) backdrop.classList.add('hidden');
     document.getElementById('edit-modal').classList.add('hidden');
@@ -255,6 +357,11 @@ async function submitEdit() {
     }
 
     try {
+        const editPhotoInput = document.getElementById('edit-photo');
+        if (editPhotoInput && editPhotoInput.files && editPhotoInput.files.length > 0) {
+            payload.image_filename = await uploadSelectedProductImage(editPhotoInput, token);
+        }
+
         const response = await fetch(`/api/products/${id}`, {
             method: 'PUT',
             headers: {
@@ -272,7 +379,7 @@ async function submitEdit() {
             alert('Update failed: ' + (data.error || 'Unknown error'));
         }
     } catch(e) {
-        alert('Update failed.');
+        alert(e.message || 'Update failed.');
     }
 }
 

@@ -57,7 +57,7 @@ def set_security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(self), camera=()")
     return response
 
 
@@ -84,6 +84,15 @@ with app.app_context():
             )
             db.session.execute(
                 text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS image_filename VARCHAR(255) NULL;")
+            )
+            db.session.execute(
+                text("ALTER TABLE products ADD COLUMN IF NOT EXISTS image_filename VARCHAR(255) NULL;")
+            )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachment_type VARCHAR(20) NULL;")
+            )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255) NULL;")
             )
             db.session.commit()
         except Exception as e:

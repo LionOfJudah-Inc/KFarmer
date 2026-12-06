@@ -134,6 +134,20 @@
     color: var(--ink-900);
 }
 
+.saved-card-photo-link {
+    display: block;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.saved-card-photo {
+    width: 100%;
+    height: 145px;
+    object-fit: cover;
+    display: block;
+}
+
 .saved-card-title-link {
     color: inherit;
     text-decoration: none;

@@ -46,6 +46,17 @@
     }
 }
 
+.ad-hero-img {
+    width: 100%;
+    max-width: 340px;
+    max-height: 290px;
+    object-fit: cover;
+    border-radius: var(--radius-lg, 12px);
+    border: 2px solid var(--clr-primary, var(--green-600));
+    box-shadow: 0 8px 24px rgba(22, 163, 74, 0.16);
+    margin-bottom: 16px;
+}
+
 .ad-icon-hero {
     width: 140px;
     height: 140px;
