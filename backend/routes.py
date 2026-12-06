@@ -2155,7 +2155,7 @@ def admin_get_sellers(current_user):
     )
 
 
-def _notify_user_from_admin(user_obj, subject, message_text, email_subject=None):
+def _notify_user_from_admin(user_obj, subject, message_text, email_subject=None, async_email=False):
     """Store an administrative notice for the user's inbox and deliver an email copy."""
     if not user_obj:
         return None, False
@@ -2177,12 +2177,16 @@ def _notify_user_from_admin(user_obj, subject, message_text, email_subject=None)
     email_sent = False
     if user_obj.email and has_email_provider():
         mail_subj = (email_subject or f"KFarmer: {subj}").strip()[:200]
-        greeting_name = user_obj.full_name or "KFarmer Member"
-        plain_body = (
-            f"Hello {greeting_name},\n\n"
-            f"{body_txt}\n\n"
-            f"--\nKFarmer Administration & Support"
-        )
+        greeting_name = _user_display_name(user_obj)
+        body_lower = body_txt.lower()
+        if body_lower.startswith("dear ") or body_lower.startswith("hello "):
+            plain_body = f"{body_txt}\n\n--\nKFarmer Administration & Support"
+        else:
+            plain_body = (
+                f"Hello {greeting_name},\n\n"
+                f"{body_txt}\n\n"
+                f"--\nKFarmer Administration & Support"
+            )
         html_body = (
             "<div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;"
             "padding:20px;border:1px solid #e2e8f0;border-radius:12px;'>"
@@ -2195,11 +2199,60 @@ def _notify_user_from_admin(user_obj, subject, message_text, email_subject=None)
         )
         outbox = enqueue_email(user_obj.email, mail_subj, plain_body, html_body=html_body)
         db.session.commit()
-        email_sent = bool(deliver_email_now(outbox.id))
+        if async_email:
+            dispatch_outbox_async(current_app._get_current_object(), outbox.id)
+            email_sent = True
+        else:
+            email_sent = bool(deliver_email_now(outbox.id))
     else:
         db.session.commit()
 
     return notice, email_sent
+
+
+def _user_display_name(user_obj):
+    if not user_obj:
+        return "KFarmer Member"
+    name = (user_obj.full_name or "").strip()
+    if name:
+        return name
+    if user_obj.email:
+        return user_obj.email.split("@")[0]
+    return "KFarmer Member"
+
+
+def _notify_user_suspension(user_obj, async_email=False):
+    name = _user_display_name(user_obj)
+    msg = (
+        f"Dear {name},\n\n"
+        "Your KFarmer account has been suspended by Administration due to a platform policy or fair-trade review. "
+        "While suspended, you cannot sign in or trade on the marketplace, and any active listings are temporarily hidden.\n\n"
+        "If you believe this was a mistake or would like to appeal, please contact KFarmer Support at supportkfarmer@gmail.com or 0559477213."
+    )
+    return _notify_user_from_admin(
+        user_obj,
+        "Account Suspended",
+        msg,
+        email_subject="KFarmer Account Suspended",
+        async_email=async_email,
+    )
+
+
+def _notify_user_reactivation(user_obj, async_email=False):
+    name = _user_display_name(user_obj)
+    msg = (
+        f"Dear {name},\n\n"
+        "Good news! Your KFarmer account has been reactivated by Administration. "
+        "You can now sign in and resume buying, selling, and messaging on KFarmer.\n\n"
+        "Welcome back to KFarmer!"
+    )
+    return _notify_user_from_admin(
+        user_obj,
+        "Account Reactivated",
+        msg,
+        email_subject="KFarmer Account Reactivated",
+        async_email=async_email,
+    )
 
 
 @main_bp.route("/api/admin/sellers/<int:seller_id>/approve", methods=["POST"])
@@ -2622,11 +2675,14 @@ def admin_restore_user(current_user, user_id):
     target_user = User.query.get_or_404(user_id)
     target_user.is_deleted = False
     target_user.is_active = True
-    if target_user.seller_profile:
+    if target_user.seller_profile and target_user.seller_profile.is_approved:
         for p in Product.query.filter_by(seller_id=target_user.seller_profile.id).all():
             p.is_active = True
-    db.session.commit()
-    return jsonify({"message": f"User {target_user.email} successfully restored to Active Users."}), 200
+    _, email_sent = _notify_user_reactivation(target_user)
+    return jsonify({
+        "message": f"User {target_user.email} successfully restored to Active Users.",
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/users/<int:user_id>/toggle-status", methods=["POST"])
@@ -2638,12 +2694,22 @@ def admin_toggle_user_status(current_user, user_id):
         return jsonify({"error": "You cannot deactivate your own admin account."}), 400
     target = User.query.get_or_404(user_id)
     target.is_active = not target.is_active
-    if not target.is_active and target.seller_profile:
-        for p in Product.query.filter_by(seller_id=target.seller_profile.id).all():
-            p.is_active = False
-    db.session.commit()
+    if not target.is_active:
+        if target.seller_profile:
+            for p in Product.query.filter_by(seller_id=target.seller_profile.id).all():
+                p.is_active = False
+        _, email_sent = _notify_user_suspension(target)
+    else:
+        if target.seller_profile and target.seller_profile.is_approved:
+            for p in Product.query.filter_by(seller_id=target.seller_profile.id).all():
+                p.is_active = True
+        _, email_sent = _notify_user_reactivation(target)
     status_label = "activated" if target.is_active else "suspended / deactivated"
-    return jsonify({"message": f"User {target.email} is now {status_label}.", "is_active": target.is_active}), 200
+    return jsonify({
+        "message": f"User {target.email} is now {status_label}.",
+        "is_active": target.is_active,
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/users/<int:user_id>/message", methods=["POST"])
@@ -2698,6 +2764,8 @@ def admin_batch_users(current_user):
         if seller_ids:
             Product.query.filter(Product.seller_id.in_(seller_ids)).update({"is_active": False}, synchronize_session=False)
         db.session.commit()
+        for u in User.query.filter(User.id.in_(clean_ids)).all():
+            _notify_user_suspension(u, async_email=True)
 
     elif action == "activate":
         affected_count = User.query.filter(User.id.in_(clean_ids)).update({"is_active": True, "is_deleted": False}, synchronize_session=False)
@@ -2705,6 +2773,8 @@ def admin_batch_users(current_user):
         if seller_ids:
             Product.query.filter(Product.seller_id.in_(seller_ids)).update({"is_active": True}, synchronize_session=False)
         db.session.commit()
+        for u in User.query.filter(User.id.in_(clean_ids)).all():
+            _notify_user_reactivation(u, async_email=True)
 
     elif action == "delete":
         affected_count = User.query.filter(User.id.in_(clean_ids)).update({"is_deleted": True, "is_active": False}, synchronize_session=False)
