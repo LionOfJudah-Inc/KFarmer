@@ -743,11 +743,11 @@ function openAdminNoticesThread() {
     if (quickChips) quickChips.classList.add('hidden');
 
     if (input) {
-        input.disabled = true;
+        input.disabled = false;
         input.value = '';
-        input.placeholder = 'Official notices are read-only — tap Contact Support to reply';
+        input.placeholder = 'Reply directly to KFarmer Administration...';
     }
-    if (sendBtn) sendBtn.disabled = true;
+    if (sendBtn) sendBtn.disabled = false;
     if (photoBtn) photoBtn.disabled = true;
     if (voiceBtn) voiceBtn.disabled = true;
 
@@ -780,26 +780,29 @@ function openAdminNoticesThread() {
 
     const chronological = [...allAdminNotices].reverse();
     chronological.forEach(n => {
+        const isUserReply = n.sender === 'user';
         const div = document.createElement('div');
-        div.className = 'msg-bubble msg-admin-notice';
+        div.className = isUserReply ? 'msg-bubble msg-mine' : 'msg-bubble msg-admin-notice';
 
-        const subjEl = document.createElement('div');
-        subjEl.className = 'msg-admin-subject';
-        subjEl.innerText = n.subject || 'Official Notice';
+        if (!isUserReply && n.subject) {
+            const subjEl = document.createElement('div');
+            subjEl.className = 'msg-admin-subject';
+            subjEl.innerText = n.subject;
+            div.appendChild(subjEl);
+        }
 
         const bodyEl = document.createElement('div');
-        bodyEl.className = 'msg-admin-body';
+        bodyEl.className = isUserReply ? 'msg-text' : 'msg-admin-body';
         bodyEl.innerText = n.message || '';
+        div.appendChild(bodyEl);
 
         const timeEl = document.createElement('span');
         timeEl.className = 'msg-time';
         const tsIso = n.created_at || new Date().toISOString();
         timeEl.setAttribute('data-ts', tsIso);
         timeEl.innerText = formatRelativeTime(tsIso);
-
-        div.appendChild(subjEl);
-        div.appendChild(bodyEl);
         div.appendChild(timeEl);
+
         box.appendChild(div);
     });
     box.scrollTop = box.scrollHeight;
@@ -1170,7 +1173,45 @@ async function markProductSoldFromChat() {
     }
 }
 
-function sendMessage() {
+async function sendMessage() {
+    if (viewingAdminNotices) {
+        const input = document.getElementById('chat-msg-input');
+        const msgText = (input ? input.value : '').trim();
+        if (!msgText) return;
+        const sendBtn = document.getElementById('chat-send-btn');
+        if (sendBtn) sendBtn.disabled = true;
+        try {
+            const res = await fetch('/api/my-notices/reply', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    subject: 'Reply to KFarmer Administration',
+                    message: msgText
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                allAdminNotices.unshift(data);
+                input.value = '';
+                openAdminNoticesThread();
+                renderThreadList();
+            } else if (typeof showKfToast === 'function') {
+                showKfToast(data.error || 'Could not send reply to Admin.', 'error');
+            }
+        } catch (err) {
+            if (typeof showKfToast === 'function') {
+                showKfToast('Network error replying to Admin.', 'error');
+            }
+        } finally {
+            if (sendBtn) sendBtn.disabled = false;
+            if (input) input.focus();
+        }
+        return;
+    }
+
     if (currentBlockedByMe || currentBlockedByPartner) return;
     const input = document.getElementById('chat-msg-input');
     const msgText = input.value.trim();

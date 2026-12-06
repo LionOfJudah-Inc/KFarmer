@@ -46,7 +46,13 @@ from mailer import (
     deliver_email_now,
     has_email_provider,
 )
-from sockets import is_user_online, get_last_seen_iso
+from sockets import (
+    is_user_online,
+    get_last_seen_iso,
+    record_site_activity,
+    get_live_site_pulse_counts,
+    is_user_active_on_site,
+)
 
 main_bp = Blueprint("main", __name__)
 
@@ -542,6 +548,7 @@ def _resolve_user_avatar(user_obj, seller_prof=None):
 @main_bp.route("/api/me", methods=["GET"])
 @token_required
 def get_me(current_user):
+    record_site_activity(f"user:{current_user.id}", user_id=current_user.id, path="/api/me")
     sp = current_user.seller_profile
     saved_count = SavedItem.query.filter_by(user_id=current_user.id).count()
     seller_prof_id = sp.id if sp else -1
@@ -697,6 +704,47 @@ def list_blocked_users(current_user):
     return jsonify(results), 200
 
 
+@main_bp.route("/api/pulse/heartbeat", methods=["POST"])
+def pulse_heartbeat():
+    data = request.get_json(silent=True) or {}
+    path = str(data.get("path") or "").strip()[:120]
+    opt_user = get_current_user_optional()
+    if opt_user:
+        record_site_activity(f"user:{opt_user.id}", user_id=opt_user.id, path=path)
+    else:
+        cid = str(data.get("client_id") or "").strip()[:48] or (request.remote_addr or "anon")
+        record_site_activity(f"guest:{cid}", user_id=None, path=path)
+    return jsonify({"ok": True}), 200
+
+
+@main_bp.route("/api/admin/pulse", methods=["GET"])
+@token_required
+def admin_get_pulse(current_user):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+    record_site_activity(f"user:{current_user.id}", user_id=current_user.id, path="/admin")
+    live = get_live_site_pulse_counts()
+    active_accounts = User.query.filter_by(is_active=True, is_deleted=False).count()
+    pending_sellers = SellerProfile.query.filter_by(is_approved=False).count()
+    open_flags = ModerationFlag.query.filter_by(is_resolved=False).count()
+    unresolved_tickets = SupportTicket.query.filter_by(is_resolved=False).all()
+    open_tickets = sum(
+        1
+        for t in unresolved_tickets
+        if not (t.message or "").startswith("[ADMIN MESSAGE]:")
+        and not (t.subject or "").startswith("[ANNOUNCEMENT:")
+    )
+    return jsonify({
+        "online_now": live["online_now"],
+        "online_members": live["online_members"],
+        "online_guests": live["online_guests"],
+        "active_accounts": active_accounts,
+        "pending_sellers": pending_sellers,
+        "open_flags": open_flags,
+        "open_tickets": open_tickets,
+    }), 200
+
+
 @main_bp.route("/api/my-notices", methods=["GET"])
 @token_required
 def get_my_notices(current_user):
@@ -705,19 +753,50 @@ def get_my_notices(current_user):
         .order_by(SupportTicket.id.desc())
         .all()
     )
-    tickets = [
-        t for t in all_user_tickets
-        if (t.message or "").startswith("[ADMIN MESSAGE]:")
-    ]
-    return jsonify([
-        {
+    items = []
+    for t in all_user_tickets:
+        subj = t.subject or ""
+        raw_msg = t.message or ""
+        if subj.startswith("[ANNOUNCEMENT:"):
+            continue
+        is_admin_msg = raw_msg.startswith("[ADMIN MESSAGE]:")
+        clean_msg = raw_msg.replace("[ADMIN MESSAGE]:", "", 1).strip() if is_admin_msg else raw_msg
+        items.append({
             "id": t.id,
-            "subject": t.subject,
-            "message": t.message.replace("[ADMIN MESSAGE]:", "", 1).strip(),
+            "sender": "admin" if is_admin_msg else "user",
+            "subject": subj,
+            "message": clean_msg,
             "created_at": _format_utc_iso(t.created_at),
-        }
-        for t in tickets
-    ]), 200
+        })
+    return jsonify(items), 200
+
+
+@main_bp.route("/api/my-notices/reply", methods=["POST"])
+@rate_limit(20, 900, "admin_reply")
+@token_required
+def reply_to_admin_notices(current_user):
+    data = request.get_json(silent=True) or {}
+    msg_text = normalize_unicode(data.get("message") or "").strip()
+    subj_text = normalize_unicode(data.get("subject") or "Reply to KFarmer Administration").strip()[:150]
+    if not msg_text:
+        return jsonify({"error": "Message content is required."}), 400
+    if len(msg_text) > 2000:
+        return jsonify({"error": "Message cannot exceed 2000 characters."}), 400
+    ticket = SupportTicket(
+        user_id=current_user.id,
+        subject=subj_text or "Reply to KFarmer Administration",
+        message=msg_text,
+        is_resolved=False,
+    )
+    db.session.add(ticket)
+    db.session.commit()
+    return jsonify({
+        "id": ticket.id,
+        "sender": "user",
+        "subject": ticket.subject,
+        "message": ticket.message,
+        "created_at": _format_utc_iso(ticket.created_at),
+    }), 201
 
 @main_bp.route("/api/upgrade", methods=["POST"])
 @main_bp.route("/api/upgrade-seller", methods=["POST"])
@@ -2721,6 +2800,45 @@ def admin_toggle_user_status(current_user, user_id):
     }), 200
 
 
+@main_bp.route("/api/admin/users/<int:user_id>/conversation", methods=["GET"])
+@token_required
+def admin_get_user_conversation(current_user, user_id):
+    if current_user.role != UserRole.ADMIN:
+        return jsonify({"error": "Admin only."}), 403
+    target = User.query.get_or_404(user_id)
+    rows = (
+        SupportTicket.query.filter_by(user_id=target.id)
+        .order_by(SupportTicket.id.asc())
+        .all()
+    )
+    messages = []
+    for t in rows:
+        subj = t.subject or ""
+        raw_msg = t.message or ""
+        if subj.startswith("[ANNOUNCEMENT:"):
+            continue
+        is_admin_msg = raw_msg.startswith("[ADMIN MESSAGE]:")
+        clean_msg = raw_msg.replace("[ADMIN MESSAGE]:", "", 1).strip() if is_admin_msg else raw_msg
+        messages.append({
+            "id": t.id,
+            "sender": "admin" if is_admin_msg else "user",
+            "subject": subj,
+            "message": clean_msg,
+            "created_at": _format_utc_iso(t.created_at),
+        })
+    return jsonify({
+        "user": {
+            "id": target.id,
+            "full_name": target.full_name,
+            "email": target.email,
+            "phone": getattr(target, "phone", None),
+            "is_active": target.is_active,
+            "online_now": is_user_active_on_site(target.id),
+        },
+        "messages": messages,
+    }), 200
+
+
 @main_bp.route("/api/admin/users/<int:user_id>/message", methods=["POST"])
 @token_required
 def admin_message_user(current_user, user_id):
@@ -2732,7 +2850,7 @@ def admin_message_user(current_user, user_id):
     message = normalize_unicode(data.get("message") or "").strip()
     if not message:
         return jsonify({"error": "Message content is required."}), 400
-    _, email_sent = _notify_user_from_admin(target, subject, message)
+    ticket, email_sent = _notify_user_from_admin(target, subject, message)
     return jsonify({
         "message": (
             f"Direct message delivered to {target.email} (inbox & email)."
@@ -2740,6 +2858,13 @@ def admin_message_user(current_user, user_id):
             else f"Direct message delivered to {target.email}'s inbox."
         ),
         "email_sent": email_sent,
+        "sent_message": {
+            "id": ticket.id if ticket else None,
+            "sender": "admin",
+            "subject": subject,
+            "message": message,
+            "created_at": _format_utc_iso(ticket.created_at if ticket else datetime.now(timezone.utc)),
+        },
     }), 200
 
 

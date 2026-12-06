@@ -634,6 +634,35 @@
                 if (sellerSection) sellerSection.hidden = true;
                 if (upgradeSection) upgradeSection.hidden = false;
             }
+
+            let pulseClientId = '';
+            try {
+                pulseClientId = sessionStorage.getItem('kf_client_id') || '';
+                if (!pulseClientId) {
+                    pulseClientId = 'cid-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+                    sessionStorage.setItem('kf_client_id', pulseClientId);
+                }
+            } catch (e) {}
+
+            function sendSitePulseHeartbeat() {
+                try {
+                    if (document.visibilityState === 'hidden') return;
+                    const hdrs = { 'Content-Type': 'application/json' };
+                    const tok = localStorage.getItem('kfarmer_access');
+                    if (tok) hdrs['Authorization'] = `Bearer ${tok}`;
+                    fetch('/api/pulse/heartbeat', {
+                        method: 'POST',
+                        headers: hdrs,
+                        body: JSON.stringify({ client_id: pulseClientId, path: window.location.pathname })
+                    }).catch(() => {});
+                } catch (e) {}
+            }
+
+            sendSitePulseHeartbeat();
+            setInterval(sendSitePulseHeartbeat, 45000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') sendSitePulseHeartbeat();
+            });
         });
 
         // =========================================================================

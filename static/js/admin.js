@@ -20,6 +20,8 @@ const TW_BTN_PRIMARY = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-70
 const TW_BTN_SUCCESS = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer';
 const TW_BTN_WARNING = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors cursor-pointer';
 const TW_BTN_DANGER = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer';
+const TW_BTN_CHAT_REPORTER = 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition-colors cursor-pointer';
+const TW_BTN_CHAT_REPORTED = 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 transition-colors cursor-pointer';
 
 function escHtml(str) {
     return String(str == null ? '' : str)
@@ -33,12 +35,40 @@ function escHtml(str) {
 // Initialize admin dashboard panels when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
     initAdminTheme();
+    loadAdminPulse();
     loadAdminUsers();
     loadAdminSellers();
     loadAdminFlags();
     loadSupportTickets();
     loadAdminAnnouncements();
+    setInterval(loadAdminPulse, 15000);
 });
+
+// Live System Pulse: active online users + platform queue counters
+async function loadAdminPulse() {
+    const token = localStorage.getItem('kfarmer_access');
+    if (!token) return;
+    try {
+        const res = await fetch('/api/admin/pulse', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const p = await res.json();
+        const onlineLabel = `${p.online_now ?? 0} (${p.online_members ?? 0}m / ${p.online_guests ?? 0}g)`;
+        const sideOnline = document.getElementById('side-stat-online');
+        const headOnline = document.getElementById('header-online-count');
+        const sideUsers = document.getElementById('side-stat-users');
+        const sidePending = document.getElementById('side-stat-pending-sellers');
+        const sideFlags = document.getElementById('side-stat-open-flags');
+        const sideTickets = document.getElementById('side-stat-open-tickets');
+        if (sideOnline) sideOnline.innerText = onlineLabel;
+        if (headOnline) headOnline.innerText = onlineLabel;
+        if (sideUsers && typeof p.active_accounts === 'number') sideUsers.innerText = p.active_accounts;
+        if (sidePending && typeof p.pending_sellers === 'number') sidePending.innerText = p.pending_sellers;
+        if (sideFlags && typeof p.open_flags === 'number') sideFlags.innerText = p.open_flags;
+        if (sideTickets && typeof p.open_tickets === 'number') sideTickets.innerText = p.open_tickets;
+    } catch (e) {}
+}
 
 // Initialize dark mode state
 function initAdminTheme() {
@@ -571,25 +601,107 @@ async function wipeUserPermanently(userId, email) {
     }
 }
 
-// Open direct message dispatch modal
+async function loadAdminConversation(userId) {
+    const threadBox = document.getElementById('msg-modal-thread');
+    const onlineBadge = document.getElementById('msg-modal-online-badge');
+    const recipientInput = document.getElementById('msg-modal-recipient');
+    if (!threadBox || !userId) return;
+
+    const token = localStorage.getItem('kfarmer_access');
+    threadBox.innerHTML = '<p class="text-slate-400 text-center py-4">Loading conversation history...</p>';
+    try {
+        const res = await fetch(`/api/admin/users/${userId}/conversation`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) {
+            threadBox.innerHTML = '<p class="text-red-500 text-center py-4">Could not load conversation history.</p>';
+            return;
+        }
+        const data = await res.json();
+        const u = data.user || {};
+        if (recipientInput && u.email) {
+            recipientInput.value = u.full_name ? `${u.full_name} (${u.email})` : u.email;
+        }
+        if (onlineBadge) {
+            if (u.online_now) {
+                onlineBadge.innerText = 'Online Now';
+                onlineBadge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+            } else {
+                onlineBadge.innerText = 'Offline';
+                onlineBadge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+            }
+        }
+
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        if (msgs.length === 0) {
+            threadBox.innerHTML = '<p class="text-slate-400 text-center py-4">No messages yet. Send the first inquiry below — the user can reply directly from their Chat inbox.</p>';
+            return;
+        }
+
+        threadBox.innerHTML = '';
+        msgs.forEach(m => {
+            const isAdmin = m.sender === 'admin';
+            const wrap = document.createElement('div');
+            wrap.className = isAdmin ? 'flex flex-col items-end' : 'flex flex-col items-start';
+            const bubble = document.createElement('div');
+            bubble.className = isAdmin
+                ? 'max-w-[85%] rounded-xl px-3 py-2 bg-emerald-700 text-white shadow-sm'
+                : 'max-w-[85%] rounded-xl px-3 py-2 bg-white border border-slate-200 text-slate-800 shadow-sm';
+            const meta = document.createElement('div');
+            meta.className = isAdmin ? 'text-[10px] font-bold text-emerald-200 mb-0.5' : 'text-[10px] font-bold text-slate-500 mb-0.5';
+            const dateStr = m.created_at ? new Date(m.created_at).toLocaleString() : '';
+            meta.innerText = `${isAdmin ? 'Admin' : (u.full_name || 'User')} • ${m.subject || 'Notice'} • ${dateStr}`;
+            const body = document.createElement('div');
+            body.className = 'whitespace-pre-line break-words';
+            body.innerText = m.message || '';
+            bubble.appendChild(meta);
+            bubble.appendChild(body);
+            wrap.appendChild(bubble);
+            threadBox.appendChild(wrap);
+        });
+        threadBox.scrollTop = threadBox.scrollHeight;
+    } catch (e) {
+        threadBox.innerHTML = '<p class="text-red-500 text-center py-4">Network error loading conversation.</p>';
+    }
+}
+
+function refreshAdminConversation() {
+    if (targetMsgUserId) {
+        loadAdminConversation(targetMsgUserId);
+    }
+}
+
+// Open 2-way Admin Conversation modal
 function openMsgModal(userId, email, name, defaultSubject) {
     targetMsgUserId = userId;
     document.getElementById('msg-modal-recipient').value = email ? `${name} (${email})` : name;
     document.getElementById('msg-modal-subject').value = defaultSubject || 'Official Administrative Notice';
     document.getElementById('msg-modal-content').value = '';
+    const statusEl = document.getElementById('msg-modal-status');
+    if (statusEl) statusEl.innerText = '';
+    const onlineBadge = document.getElementById('msg-modal-online-badge');
+    if (onlineBadge) {
+        onlineBadge.innerText = 'Checking...';
+        onlineBadge.className = 'px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+    }
     const modal = document.getElementById('kf-msg-modal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    loadAdminConversation(userId);
 
     document.getElementById('msg-modal-send-btn').onclick = async () => {
         const token = localStorage.getItem('kfarmer_access');
         const subject = document.getElementById('msg-modal-subject').value.trim();
         const content = document.getElementById('msg-modal-content').value.trim();
+        const sendBtn = document.getElementById('msg-modal-send-btn');
 
         if (!content) {
             alert("Please write a message content.");
             return;
         }
+
+        if (sendBtn) sendBtn.disabled = true;
+        if (statusEl) statusEl.innerText = 'Sending to user inbox & email...';
 
         try {
             const res = await fetch(`/api/admin/users/${targetMsgUserId}/message`, {
@@ -599,13 +711,18 @@ function openMsgModal(userId, email, name, defaultSubject) {
             });
             const data = await res.json();
             if (res.ok) {
-                alert(data.message || "Message sent successfully to user!");
-                closeMsgModal();
+                document.getElementById('msg-modal-content').value = '';
+                if (statusEl) statusEl.innerText = data.message || 'Sent to inbox & email.';
+                await loadAdminConversation(targetMsgUserId);
             } else {
-                alert(data.error || 'Failed to send message.');
+                if (statusEl) statusEl.innerText = data.error || 'Failed to send message.';
+                else alert(data.error || 'Failed to send message.');
             }
         } catch (e) {
-            alert("Network error.");
+            if (statusEl) statusEl.innerText = 'Network error sending message.';
+            else alert("Network error.");
+        } finally {
+            if (sendBtn) sendBtn.disabled = false;
         }
     };
 }
@@ -1074,10 +1191,10 @@ async function loadAdminFlags() {
                         ? '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>'
                         : '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Pending</span>';
                     const msgReporterBtn = f.reporter_id
-                        ? `<button type="button" onclick="messageFlagReporterById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reporter</button>`
+                        ? `<button type="button" onclick="messageFlagReporterById(${f.id})" class="${TW_BTN_CHAT_REPORTER}" title="Message & ask the reporter for details or evidence">Chat Reporter</button>`
                         : '';
                     const msgTargetBtn = f.target_user_id
-                        ? `<button type="button" onclick="messageFlagTargetById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reported</button>`
+                        ? `<button type="button" onclick="messageFlagTargetById(${f.id})" class="${TW_BTN_CHAT_REPORTED}" title="Message the reported account for clarification">Chat Reported</button>`
                         : '';
                     const resolveBtn = f.resolved ? '' : `<button type="button" onclick="resolveFlag(${f.id})" class="${TW_BTN_PRIMARY}">Mark Resolved</button>`;
                     const catLabel = f.category_label || categoryLabels[f.category] || f.category || 'General Flag';
@@ -1129,10 +1246,10 @@ async function loadAdminFlags() {
                         : '<span class="text-xs text-slate-400">No Document</span>';
 
                     const msgReporterBtn = f.reporter_id
-                        ? `<button type="button" onclick="messageFlagReporterById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reporter</button>`
+                        ? `<button type="button" onclick="messageFlagReporterById(${f.id})" class="${TW_BTN_CHAT_REPORTER}" title="Message & ask the reporter for details or evidence">Chat Reporter</button>`
                         : '';
                     const msgTargetBtn = f.target_user_id
-                        ? `<button type="button" onclick="messageFlagTargetById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reported</button>`
+                        ? `<button type="button" onclick="messageFlagTargetById(${f.id})" class="${TW_BTN_CHAT_REPORTED}" title="Message the reported account for clarification">Chat Reported</button>`
                         : '';
                     const suspendBtn = f.target_user_id
                         ? `<button type="button" onclick="toggleUserStatus(${f.target_user_id})" class="${TW_BTN_WARNING}">Suspend / Toggle</button>`

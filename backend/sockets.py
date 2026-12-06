@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import threading
+import time
 import jwt
 from flask import request
 from flask_socketio import emit, join_room
@@ -53,6 +54,67 @@ _PRESENCE_LOCK = threading.Lock()
 ONLINE_USERS = {}
 SID_TO_USER = {}
 USER_LAST_SEEN = {}
+ACTIVE_SITE_SESSIONS = {}
+_ACTIVE_TTL_SECONDS = 120
+_MAX_ACTIVE_SESSIONS = 5000
+
+
+def _prune_expired_site_sessions(now_mono=None):
+    if now_mono is None:
+        now_mono = time.monotonic()
+    cutoff = now_mono - _ACTIVE_TTL_SECONDS
+    expired = [k for k, v in ACTIVE_SITE_SESSIONS.items() if v.get("ts", 0) < cutoff]
+    for k in expired:
+        ACTIVE_SITE_SESSIONS.pop(k, None)
+
+
+def record_site_activity(session_key, user_id=None, path=None):
+    """Record a recent active page or API heartbeat for live pulse detection."""
+    if not session_key:
+        return
+    now_mono = time.monotonic()
+    with _PRESENCE_LOCK:
+        _prune_expired_site_sessions(now_mono)
+        if len(ACTIVE_SITE_SESSIONS) >= _MAX_ACTIVE_SESSIONS:
+            ACTIVE_SITE_SESSIONS.clear()
+        ACTIVE_SITE_SESSIONS[str(session_key)] = {
+            "ts": now_mono,
+            "user_id": int(user_id) if user_id else None,
+            "path": (path or "")[:120],
+        }
+
+
+def is_user_active_on_site(user_id):
+    """Return True if the user is connected via SocketIO or sent a recent heartbeat."""
+    if not user_id:
+        return False
+    uid = int(user_id)
+    now_mono = time.monotonic()
+    with _PRESENCE_LOCK:
+        if len(ONLINE_USERS.get(uid, ())) > 0:
+            return True
+        _prune_expired_site_sessions(now_mono)
+        return f"user:{uid}" in ACTIVE_SITE_SESSIONS
+
+
+def get_live_site_pulse_counts():
+    """Return active member, guest, and combined live online visitor counts."""
+    now_mono = time.monotonic()
+    with _PRESENCE_LOCK:
+        _prune_expired_site_sessions(now_mono)
+        member_ids = {uid for uid, sids in ONLINE_USERS.items() if sids}
+        guest_keys = set()
+        for key, info in ACTIVE_SITE_SESSIONS.items():
+            uid = info.get("user_id")
+            if uid:
+                member_ids.add(uid)
+            else:
+                guest_keys.add(key)
+        return {
+            "online_members": len(member_ids),
+            "online_guests": len(guest_keys),
+            "online_now": len(member_ids) + len(guest_keys),
+        }
 
 
 def is_user_online(user_id):

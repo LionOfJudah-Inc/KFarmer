@@ -29,23 +29,33 @@
 
         <div class="hidden lg:block px-3 pb-3 mt-auto">
             <div class="bg-emerald-900/60 border border-emerald-800/80 rounded-xl p-3.5 space-y-2.5">
-                <div class="text-xs font-bold uppercase tracking-wider text-emerald-300">Live System Pulse</div>
-                <div class="flex items-center justify-between text-xs text-emerald-100/90">
-                    <span>Active Users</span>
-                    <span id="side-stat-users" class="font-extrabold text-white">-</span>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">Live System Pulse</span>
+                    </div>
+                    <span class="text-xs font-semibold text-emerald-300/80">Real-time</span>
                 </div>
-                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                <div class="flex items-center justify-between text-xs text-emerald-100/90 bg-emerald-950/60 px-2.5 py-1.5 rounded-lg border border-emerald-800/60">
+                    <span>Online Now</span>
+                    <span id="side-stat-online" class="font-extrabold text-emerald-300">-</span>
+                </div>
+                <button type="button" onclick="switchTab('users')" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
+                    <span>Active Accounts</span>
+                    <span id="side-stat-users" class="font-extrabold text-white">-</span>
+                </button>
+                <button type="button" onclick="switchTab('verification')" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
                     <span>Pending Shops</span>
                     <span id="side-stat-pending-sellers" class="font-extrabold text-amber-300">-</span>
-                </div>
-                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                </button>
+                <button type="button" onclick="switchTab('moderation')" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
                     <span>Open Reports</span>
                     <span id="side-stat-open-flags" class="font-extrabold text-red-300">-</span>
-                </div>
-                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                </button>
+                <button type="button" onclick="switchTab('support')" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
                     <span>Open Tickets</span>
                     <span id="side-stat-open-tickets" class="font-extrabold text-emerald-200">-</span>
-                </div>
+                </button>
             </div>
         </div>
 
@@ -63,6 +73,11 @@
                 <p id="panel-desc" class="text-sm text-slate-500 mt-1">Manage all registered platform accounts, suspensions, direct messages, and removals.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
+                <div id="header-online-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Live Online:</span>
+                    <span id="header-online-count">-</span>
+                </div>
                 <button type="button" onclick="triggerPurgeAllUsers()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors" title="Irreversibly wipe all non-admin users and reset database">Purge All Users</button>
                 <button type="button" onclick="adminLogout()" class="px-3.5 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition-colors">Secure Logout</button>
             </div>
@@ -350,28 +365,41 @@
         </section>
     </main>
 
-    <!-- DIRECT MESSAGE MODAL -->
-    <div id="kf-msg-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
-        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
-            <div>
-                <h3 class="text-lg font-extrabold text-slate-900">Direct Message User</h3>
-                <p id="msg-modal-sub" class="text-xs text-slate-500 mt-0.5">Send an official administrative dispatch to the user.</p>
+    <!-- 2-WAY ADMIN CONVERSATION & DIRECT MESSAGE MODAL -->
+    <div id="kf-msg-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeMsgModal()">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-lg font-extrabold text-slate-900">Admin Conversation</h3>
+                        <span id="msg-modal-online-badge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Checking...</span>
+                    </div>
+                    <p id="msg-modal-sub" class="text-xs text-slate-500 mt-0.5">2-way communication (In-App Chat Inbox &amp; Email).</p>
+                </div>
+                <button type="button" onclick="refreshAdminConversation()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh</button>
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Recipient</label>
-                <input type="text" id="msg-modal-recipient" disabled class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-500">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Participant</label>
+                <input type="text" id="msg-modal-recipient" disabled class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Conversation History</label>
+                <div id="msg-modal-thread" class="max-h-56 overflow-y-auto space-y-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                    <p class="text-slate-400 text-center py-4">Loading conversation...</p>
+                </div>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Subject</label>
-                <input type="text" id="msg-modal-subject" placeholder="e.g. Profile Verification Request, Warning..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                <input type="text" id="msg-modal-subject" placeholder="e.g. Evidence Request, Account Warning, Clarification..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Message Content</label>
-                <textarea id="msg-modal-content" rows="4" placeholder="Type your message to this user..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+                <label class="block text-xs font-bold text-slate-600 mb-1">New Message / Question</label>
+                <textarea id="msg-modal-content" rows="3" placeholder="Ask for evidence, clarify a dispute, or send instructions..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
             </div>
-            <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="closeMsgModal()" class="px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Cancel</button>
-                <button type="button" id="msg-modal-send-btn" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Send Message</button>
+            <p id="msg-modal-status" class="text-xs font-bold min-h-[16px] text-emerald-700"></p>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeMsgModal()" class="px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Close</button>
+                <button type="button" id="msg-modal-send-btn" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Send (In-App + Email)</button>
             </div>
         </div>
     </div>
