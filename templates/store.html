@@ -14,6 +14,14 @@
 <h2 class="section-title">Live Inventory</h2>
 <div class="product-list" id="store-products"></div>
 
+<section id="store-reviews" class="store-reviews-section">
+    <h2 class="section-title">Verified Customer Reviews &amp; Public Audit</h2>
+    <div id="store-reviews-summary" class="store-reviews-summary"></div>
+    <div id="store-reviews-list" class="store-reviews-list">
+        <p class="store-reviews-empty">Loading seller reviews...</p>
+    </div>
+</section>
+
 <script>
     const sellerId = {{ seller_id }};
     const token = localStorage.getItem('kfarmer_access');
@@ -66,9 +74,14 @@
                 `;
             }
 
+            const storeRatingSummary = data.review_count
+                ? `<a href="#store-reviews" class="store-rating-summary-pill">${kfRenderStars(data.avg_rating)} <span>${Number(data.avg_rating).toFixed(1)} / 5.0</span> <span class="store-rating-count">(${data.review_count} verified ${data.review_count === 1 ? 'review' : 'reviews'})</span></a>`
+                : `<a href="#store-reviews" class="store-rating-summary-pill muted">☆☆☆☆☆ <span>No reviews yet</span></a>`;
+
             document.getElementById('store-data').innerHTML = `
                 <img src="${kfEscHtml(imgSrc)}" id="store-profile-img" class="store-img store-img-clickable" title="Tap to view profile photo" alt="Store Image">
                 <h1 class="store-title">${safeBizName} ${badge}</h1>
+                <div class="store-rating-bar">${storeRatingSummary}</div>
                 <p class="store-location">Based in: ${safeRegion}</p>
                 <div class="store-actions">
                     ${actionButtons}
@@ -151,6 +164,8 @@
                 });
             }
 
+            renderStoreReviews(data, isOwner);
+
             if (highlightId) {
                 setTimeout(() => {
                     const el = document.getElementById(`product-card-${highlightId}`);
@@ -159,6 +174,147 @@
             }
 
         } catch (err) { console.error(err); }
+    }
+
+    function renderStoreReviews(data, isOwner) {
+        const sumEl = document.getElementById('store-reviews-summary');
+        const listEl = document.getElementById('store-reviews-list');
+        if (!sumEl || !listEl) return;
+
+        const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+        const breakdown = data.rating_breakdown || { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+        const count = parseInt(data.review_count || reviews.length) || 0;
+        const avg = count && data.avg_rating ? Number(data.avg_rating).toFixed(1) : '0.0';
+
+        if (count === 0) {
+            sumEl.innerHTML = '';
+            listEl.innerHTML = '<p class="store-reviews-empty">No verified customer reviews yet. Reviews appear here automatically once buyers rate completed purchases.</p>';
+            return;
+        }
+
+        const barsHtml = [5, 4, 3, 2, 1].map(star => {
+            const c = parseInt(breakdown[String(star)] || 0);
+            return `<span class="store-breakdown-pill">${star} ★ <strong>${c}</strong></span>`;
+        }).join('');
+
+        sumEl.innerHTML = `
+            <div class="store-reviews-overview">
+                <div class="store-score-big">${kfEscHtml(avg)}<span>/ 5</span></div>
+                <div>
+                    <div class="store-score-stars">${kfRenderStars(avg)}</div>
+                    <div class="store-score-sub">Based on <strong>${count}</strong> verified ${count === 1 ? 'purchase' : 'purchases'}</div>
+                    <div class="store-breakdown-row">${barsHtml}</div>
+                </div>
+            </div>
+        `;
+
+        listEl.innerHTML = '';
+        reviews.forEach(r => {
+            const card = document.createElement('article');
+            card.className = 'store-review-card';
+            const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString() : '';
+            const safeComment = r.comment ? kfEscHtml(r.comment) : '<em>No written comment provided.</em>';
+
+            const replyBlock = r.seller_reply
+                ? `
+                    <div class="store-seller-reply-box">
+                        <div class="store-seller-reply-head">
+                            <span>Public Response from ${kfEscHtml(data.business_name || 'Seller')}</span>
+                            <small>${r.seller_replied_at ? kfEscHtml(new Date(r.seller_replied_at).toLocaleDateString()) : ''}</small>
+                        </div>
+                        <p class="store-seller-reply-body">${kfEscHtml(r.seller_reply)}</p>
+                    </div>
+                `
+                : '';
+
+            const ownerControls = isOwner
+                ? `
+                    <div class="store-reply-owner-bar">
+                        <button type="button" class="btn-store-reply-toggle" data-rid="${r.id}">${r.seller_reply ? 'Edit Public Response' : 'Respond Publicly'}</button>
+                        <div class="store-reply-form hidden" id="store-reply-form-${r.id}">
+                            <textarea id="store-reply-text-${r.id}" rows="3" placeholder="Write a polite public response visible to all shoppers and auditors...">${kfEscHtml(r.seller_reply || '')}</textarea>
+                            <div class="store-reply-form-actions">
+                                <button type="button" class="btn-store-reply-submit" data-rid="${r.id}">Publish Public Response</button>
+                                <button type="button" class="btn-store-reply-cancel" data-rid="${r.id}">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                `
+                : '';
+
+            card.innerHTML = `
+                <div class="store-review-top">
+                    <div class="store-review-stars-wrap">
+                        ${kfRenderStars(r.rating)}
+                        <strong>${r.rating} / 5</strong>
+                    </div>
+                    <div class="store-review-badges">
+                        <span class="store-verified-purchase-pill">Verified Purchase</span>
+                        <span class="store-order-ref-pill">${kfEscHtml(r.order_code || '')}</span>
+                    </div>
+                </div>
+                <div class="store-review-meta">
+                    <strong>${kfEscHtml(r.reviewer_name || 'Verified Buyer')}</strong> on <strong>${kfEscHtml(r.product_name || 'Produce Order')}</strong> • ${kfEscHtml(dateStr)}
+                </div>
+                <p class="store-review-comment">${safeComment}</p>
+                ${replyBlock}
+                ${ownerControls}
+            `;
+            listEl.appendChild(card);
+        });
+
+        if (isOwner) {
+            listEl.querySelectorAll('.btn-store-reply-toggle').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const rid = btn.getAttribute('data-rid');
+                    const form = document.getElementById(`store-reply-form-${rid}`);
+                    if (form) form.classList.toggle('hidden');
+                });
+            });
+            listEl.querySelectorAll('.btn-store-reply-cancel').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const rid = btn.getAttribute('data-rid');
+                    const form = document.getElementById(`store-reply-form-${rid}`);
+                    if (form) form.classList.add('hidden');
+                });
+            });
+            listEl.querySelectorAll('.btn-store-reply-submit').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    submitPublicReviewReply(btn.getAttribute('data-rid'), btn);
+                });
+            });
+        }
+    }
+
+    async function submitPublicReviewReply(reviewId, btnEl) {
+        const ta = document.getElementById(`store-reply-text-${reviewId}`);
+        const reply = (ta ? ta.value : '').trim();
+        if (!reply) {
+            alert('Please enter your public response.');
+            return;
+        }
+        if (btnEl) btnEl.disabled = true;
+        try {
+            const res = await fetch(`/api/reviews/${reviewId}/reply`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ reply })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                if (typeof showKfToast === 'function') showKfToast('Public response published!', 'success');
+                await loadStore();
+            } else {
+                alert(data.error || 'Failed to publish response.');
+            }
+        } catch (err) {
+            alert('Network error publishing response.');
+        } finally {
+            if (btnEl) btnEl.disabled = false;
+        }
     }
 
     async function deleteProductFromStore(productId, productName) {

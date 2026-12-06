@@ -299,3 +299,291 @@ body.dark-mode .store-blocked-notice {
     }
 }
 
+/* Storefront Public Reviews & Audit Trail */
+.store-rating-bar {
+    margin: 10px 0 8px;
+}
+
+.store-rating-summary-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: var(--radius-full);
+    background: #fffbeb;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: var(--ink-900);
+    font-size: 13.5px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.store-rating-summary-pill.muted {
+    background: #f8fafc;
+    border-color: var(--line);
+    color: var(--ink-500);
+}
+
+.store-rating-count {
+    font-weight: 500;
+    color: var(--ink-500);
+}
+
+.store-reviews-section {
+    max-width: 860px;
+    margin: 36px auto 40px;
+}
+
+.store-reviews-overview {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 20px 24px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 22px;
+    box-shadow: var(--shadow-soft);
+}
+
+.store-score-big {
+    font-size: 38px;
+    font-weight: 800;
+    color: var(--green-700);
+    line-height: 1;
+}
+
+.store-score-big span {
+    font-size: 16px;
+    color: var(--ink-500);
+    margin-left: 3px;
+}
+
+.store-score-stars {
+    font-size: 20px;
+}
+
+.store-score-sub {
+    font-size: 13px;
+    color: var(--ink-700);
+    margin-top: 4px;
+}
+
+.store-breakdown-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.store-breakdown-pill {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: var(--radius-full);
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    color: var(--ink-700);
+}
+
+.store-reviews-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.store-reviews-empty {
+    text-align: center;
+    background: #ffffff;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-md);
+    padding: 28px 18px;
+    color: var(--ink-500);
+    font-size: 13.5px;
+}
+
+.store-review-card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-soft);
+}
+
+.store-review-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.store-review-stars-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+
+.store-review-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.store-verified-purchase-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: var(--radius-full);
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.store-order-ref-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: var(--radius-full);
+    background: #f1f5f9;
+    color: var(--ink-700);
+}
+
+.store-review-meta {
+    font-size: 12.5px;
+    color: var(--ink-500);
+    margin-bottom: 8px;
+}
+
+.store-review-comment {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-800);
+    white-space: pre-line;
+}
+
+.store-seller-reply-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-left: 4px solid var(--green-600);
+    background: var(--green-50);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.store-seller-reply-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--green-800);
+    margin-bottom: 4px;
+}
+
+.store-seller-reply-body {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink-800);
+    white-space: pre-line;
+}
+
+.store-reply-owner-bar {
+    margin-top: 12px;
+}
+
+.btn-store-reply-toggle,
+.btn-store-reply-submit,
+.btn-store-reply-cancel {
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--line);
+}
+
+.btn-store-reply-toggle {
+    background: #f8fafc;
+    color: var(--green-700);
+    border-color: rgba(22, 163, 74, 0.35);
+}
+
+.btn-store-reply-submit {
+    background: var(--green-600);
+    color: #ffffff;
+    border-color: var(--green-600);
+}
+
+.btn-store-reply-cancel {
+    background: #f1f5f9;
+    color: var(--ink-700);
+}
+
+.store-reply-form {
+    margin-top: 10px;
+}
+
+.store-reply-form.hidden {
+    display: none;
+}
+
+.store-reply-form textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 13px;
+    margin-bottom: 8px;
+    resize: vertical;
+}
+
+.store-reply-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+body.dark-mode .store-reviews-overview,
+body.dark-mode .store-review-card,
+body.dark-mode .store-reviews-empty {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .store-rating-summary-pill {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .store-breakdown-pill,
+body.dark-mode .store-order-ref-pill {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .store-seller-reply-box {
+    background: #121f17 !important;
+    border-left-color: #22c55e !important;
+}
+
+body.dark-mode .store-seller-reply-head {
+    color: #86efac !important;
+}
+
+body.dark-mode .store-review-comment,
+body.dark-mode .store-seller-reply-body {
+    color: #f1f5f9 !important;
+}
+
+body.dark-mode .store-reply-form textarea {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+

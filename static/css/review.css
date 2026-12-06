@@ -125,3 +125,78 @@
 .back-link:hover {
     text-decoration: underline;
 }
+
+.kf-star-picker {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.kf-star-btn {
+    border: 1.5px solid var(--line);
+    background: #ffffff;
+    color: #cbd5e1;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.kf-star-btn.active {
+    color: #f59e0b;
+    border-color: rgba(245, 158, 11, 0.55);
+    background: #fffbeb;
+}
+
+.kf-star-btn:hover {
+    transform: translateY(-2px);
+}
+
+.kf-star-label {
+    margin: 8px 0 0 !important;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-700);
+}
+
+.kf-msg-ok {
+    color: var(--green-700);
+}
+
+.kf-msg-err {
+    color: var(--red-600);
+}
+
+.kf-rev-link-wrap.hidden {
+    display: none;
+}
+
+.kf-view-published-link {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--green-700);
+    text-decoration: underline;
+}
+
+body.dark-mode .kf-review-panel {
+    background: #1b2e22;
+    border-color: #335941;
+}
+
+body.dark-mode .kf-star-btn {
+    background: #121f17;
+    border-color: #335941;
+}
+
+body.dark-mode .kf-star-btn.active {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.55);
+}

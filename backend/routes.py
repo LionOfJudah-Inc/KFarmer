@@ -1020,10 +1020,19 @@ def get_products():
 
     query = query.order_by(SellerProfile.is_verified.desc(), Product.id.desc())
     
-    # Calculate average rating per seller
-    reviews_agg = db.session.query(Review.reviewee_id, db.func.avg(Review.rating)).group_by(Review.reviewee_id).all()
-    seller_ratings = {r[0]: float(r[1]) for r in reviews_agg}
-    
+    # Calculate average rating & review counts per seller
+    reviews_agg = (
+        db.session.query(
+            Review.reviewee_id,
+            db.func.avg(Review.rating),
+            db.func.count(Review.id),
+        )
+        .group_by(Review.reviewee_id)
+        .all()
+    )
+    seller_ratings = {r[0]: round(float(r[1]), 1) for r in reviews_agg}
+    seller_review_counts = {r[0]: int(r[2]) for r in reviews_agg}
+
     saved_product_ids = set()
     if current_user:
         saved = SavedItem.query.filter_by(user_id=current_user.id).all()
@@ -1037,6 +1046,7 @@ def get_products():
             "seller": s.business_name,
             "is_verified": s.is_verified,
             "seller_rating": seller_ratings.get(s.user_id),
+            "review_count": seller_review_counts.get(s.user_id, 0),
             "seller_type": s.seller_type.value,
             "region": s.region,
             "category": c.name,
@@ -1129,10 +1139,12 @@ def get_product_detail(product_id):
     )
 
     avg_rating = None
+    review_count = 0
     if seller_prof:
         reviews = Review.query.filter_by(reviewee_id=seller_prof.user_id).all()
-        if reviews:
-            avg_rating = round(sum(r.rating for r in reviews) / len(reviews), 1)
+        review_count = len(reviews)
+        if review_count:
+            avg_rating = round(sum(r.rating for r in reviews) / review_count, 1)
 
     return jsonify(
         {
@@ -1173,6 +1185,7 @@ def get_product_detail(product_id):
             "region": seller_prof.region if (seller_prof and seller_prof.region) else "Ghana",
             "town": None,
             "rating": avg_rating,
+            "review_count": review_count,
             "is_saved": is_saved,
             "is_owner": is_owner,
             "created_at": _format_utc_iso(product.created_at),
@@ -1575,6 +1588,48 @@ def get_seller(seller_id):
         blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, seller.user_id)
     seller_pic = _resolve_user_avatar(seller.user, seller)
     products = Product.query.filter_by(seller_id=seller_id, is_active=True).all()
+
+    seller_reviews = (
+        Review.query.filter_by(reviewee_id=seller.user_id)
+        .order_by(Review.id.desc())
+        .all()
+    )
+    reviewer_ids = list({r.reviewer_id for r in seller_reviews if r.reviewer_id})
+    rev_order_ids = list({r.order_id for r in seller_reviews if r.order_id})
+    reviewers_map = {
+        u.id: u for u in User.query.filter(User.id.in_(reviewer_ids)).all()
+    } if reviewer_ids else {}
+    orders_map = {
+        o.id: o for o in Order.query.filter(Order.id.in_(rev_order_ids)).all()
+    } if rev_order_ids else {}
+    ord_prod_ids = list({o.product_id for o in orders_map.values() if o.product_id})
+    ord_prods_map = {
+        p.id: p for p in Product.query.filter(Product.id.in_(ord_prod_ids)).all()
+    } if ord_prod_ids else {}
+
+    breakdown = {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0}
+    review_items = []
+    for r in seller_reviews:
+        r_score = max(1, min(5, int(r.rating or 5)))
+        breakdown[str(r_score)] += 1
+        ru = reviewers_map.get(r.reviewer_id)
+        ro = orders_map.get(r.order_id)
+        rp = ord_prods_map.get(ro.product_id) if ro else None
+        review_items.append({
+            "id": r.id,
+            "order_code": _format_order_code(r.order_id),
+            "product_name": rp.name if rp else "Produce Order",
+            "reviewer_name": (ru.full_name or ru.email.split("@")[0]) if ru else "Verified Buyer",
+            "rating": r_score,
+            "comment": r.comment or "",
+            "created_at": _format_utc_iso(r.created_at),
+            "seller_reply": getattr(r, "seller_reply", None),
+            "seller_replied_at": _format_utc_iso(getattr(r, "seller_replied_at", None)),
+        })
+
+    review_count = len(review_items)
+    avg_rating = round(sum(r["rating"] for r in review_items) / review_count, 1) if review_count else None
+
     return (
         jsonify(
             {
@@ -1588,6 +1643,10 @@ def get_seller(seller_id):
                 "blocked_by_me": blocked_by_me,
                 "blocked_by_partner": blocked_by_partner,
                 "is_blocked": bool(blocked_by_me or blocked_by_partner),
+                "avg_rating": avg_rating,
+                "review_count": review_count,
+                "rating_breakdown": breakdown,
+                "reviews": review_items,
                 "products": [
                     {
                         "id": p.id,
@@ -3291,6 +3350,41 @@ def get_product_buyers(current_user, product_id):
     }), 200
 
 
+_ORDER_CODE_MOD = 9000000
+_ORDER_CODE_MUL = 2654437  # coprime with 9,000,000
+_ORDER_CODE_OFF = 1482911
+_ORDER_CODE_INV = pow(_ORDER_CODE_MUL, -1, _ORDER_CODE_MOD)
+
+
+def _format_order_code(order_id):
+    """Return a clean 7-digit display code like Order:4137348 mapped deterministically to order.id."""
+    if not order_id:
+        return "Order:0000000"
+    num = 1000000 + ((int(order_id) * _ORDER_CODE_MUL + _ORDER_CODE_OFF) % _ORDER_CODE_MOD)
+    return f"Order:{num}"
+
+
+def _resolve_order_by_ref(raw_ref):
+    """Resolve either an Order:XXXXXXX reference or raw integer order_id."""
+    s = str(raw_ref or "").strip()
+    if not s:
+        return None
+    if s.lower().startswith("order:"):
+        s = s.split(":", 1)[1].strip()
+    if s.startswith("#"):
+        s = s[1:].strip()
+    if not s.isdigit():
+        return None
+    val = int(s)
+    if 1000000 <= val < 10000000:
+        decoded_id = ((val - 1000000 - _ORDER_CODE_OFF) * _ORDER_CODE_INV) % _ORDER_CODE_MOD
+        if decoded_id > 0:
+            found = Order.query.get(decoded_id)
+            if found:
+                return found
+    return Order.query.get(val)
+
+
 @main_bp.route("/api/orders/accept-deal", methods=["POST"])
 @token_required
 @require_idempotency
@@ -3370,8 +3464,9 @@ def accept_deal(current_user):
 
     product.is_active = False
     db.session.commit()
+    order_code = _format_order_code(new_order.id)
     logger.info(
-        f"Order #{new_order.id} ({order_status.value}): {product.name} "
+        f"{order_code} ({order_status.value}): {product.name} "
         f"({effective_price} Pesewas) buyer={buyer.id}"
     )
 
@@ -3381,15 +3476,16 @@ def accept_deal(current_user):
             buyer,
             f"Purchase Completed — Review {seller_name}",
             (
-                f"{seller_name} marked '{product.name}' (Order #{new_order.id}) as sold to you. "
+                f"{seller_name} marked '{product.name}' ({order_code}) as sold to you. "
                 f"You can now rate and review this seller under More -> Orders & Handshakes."
             ),
-            email_subject=f"KFarmer Order #{new_order.id} Completed — Leave a Review",
+            email_subject=f"KFarmer {order_code} Completed — Leave a Review",
         )
 
     return jsonify({
         "message": "Product marked as sold and tracked to buyer." if complete_now else "Deal accepted.",
         "order_id": new_order.id,
+        "order_code": order_code,
         "status": order_status.value,
     }), 200
 
@@ -3408,25 +3504,40 @@ def get_orders(current_user):
         sales = paginate_keyset(seller_query, Order.id, last_id, limit)
     else:
         sales = []
-    
+
+    purchase_ids = [o.id for o in purchases]
+    reviewed_order_ids = {
+        r[0]
+        for r in db.session.query(Review.order_id).filter(Review.order_id.in_(purchase_ids)).all()
+    } if purchase_ids else set()
+
     def format_order(order, is_sale):
         product = Product.query.get(order.product_id)
+        buyer_email = None
+        buyer_name = None
         if is_sale:
             buyer = User.query.get(order.buyer_id)
+            buyer_email = buyer.email if buyer else None
             if buyer and buyer.full_name:
-                partner_name = f"{buyer.full_name} ({buyer.email})"
+                buyer_name = f"{buyer.full_name} ({buyer.email})"
             elif buyer:
-                partner_name = buyer.email
+                buyer_name = buyer.email
             else:
-                partner_name = "Unknown"
+                buyer_name = "Unknown"
+            partner_name = buyer_name
         else:
             seller_prof = SellerProfile.query.get(order.seller_id)
             partner_name = seller_prof.business_name if seller_prof else "Unknown"
-            
+
         return {
             "product_name": product.name if product else "Unknown",
             "order_id": order.id,
+            "order_code": _format_order_code(order.id),
+            "seller_id": order.seller_id,
             "seller_name": partner_name,
+            "buyer_email": buyer_email,
+            "buyer_name": buyer_name,
+            "has_reviewed": bool(order.id in reviewed_order_ids) if not is_sale else False,
             "status": order.status.value
         }
 
@@ -3469,19 +3580,20 @@ def finalize_order(current_user, order_id):
     buyer = User.query.get(order.buyer_id)
     seller_name = current_user.seller_profile.business_name or "Seller"
     prod_name = product.name if product else "Produce Order"
+    order_code = _format_order_code(order.id)
     if buyer:
         _notify_user_from_admin(
             buyer,
             f"Order Completed — Review {seller_name}",
             (
-                f"Your order #{order.id} for '{prod_name}' with {seller_name} has been finalized. "
+                f"Your order ({order_code}) for '{prod_name}' with {seller_name} has been finalized. "
                 f"You can now leave a verified rating under More -> Orders & Handshakes."
             ),
-            email_subject=f"KFarmer Order #{order.id} Finalized — Leave a Review",
+            email_subject=f"KFarmer {order_code} Finalized — Leave a Review",
         )
 
-    logger.info(f"Order #{order.id} finalized successfully.")
-    return jsonify({"message": "Order finalized."}), 200
+    logger.info(f"{order_code} finalized successfully.")
+    return jsonify({"message": "Order finalized.", "order_code": order_code}), 200
 
 @main_bp.route("/api/orders/<int:order_id>/cancel", methods=["POST"])
 @token_required
@@ -3563,22 +3675,21 @@ def review_page():
 @token_required
 def create_review(current_user):
     data = request.get_json() or {}
-    order_id_raw = data.get("order_id")
+    order_ref_raw = data.get("order_code") or data.get("order_id")
     rating_raw = data.get("rating")
     comment = normalize_unicode(data.get("comment") or "").strip() or None
 
     try:
-        order_id = int(order_id_raw)
         rating = int(rating_raw)
     except (TypeError, ValueError):
-        return jsonify({"error": "Valid order_id and integer rating (1-5) are required."}), 400
+        return jsonify({"error": "Valid integer rating (1-5) is required."}), 400
 
     if rating < 1 or rating > 5:
         return jsonify({"error": "Rating must be between 1 and 5."}), 400
 
-    order = Order.query.get(order_id)
+    order = _resolve_order_by_ref(order_ref_raw)
     if not order:
-        return jsonify({"error": "Order not found."}), 404
+        return jsonify({"error": "Order not found. Check your Order reference code."}), 404
     if order.buyer_id != current_user.id:
         return jsonify({"error": "Only the buyer of this order can leave a review."}), 403
     if order.status != OrderStatus.COMPLETED:
@@ -3599,7 +3710,58 @@ def create_review(current_user):
     )
     db.session.add(review)
     db.session.commit()
-    return jsonify({"message": "Review submitted successfully!", "review_id": review.id}), 201
+    return jsonify({
+        "message": "Review submitted successfully!",
+        "review_id": review.id,
+        "seller_id": seller_prof.id,
+        "order_code": _format_order_code(order.id),
+    }), 201
+
+
+@main_bp.route("/api/reviews/<int:review_id>/reply", methods=["POST"])
+@rate_limit(20, 900, "review_reply")
+@token_required
+def reply_to_review(current_user, review_id):
+    review = Review.query.get_or_404(review_id)
+    if int(review.reviewee_id) != int(current_user.id):
+        return jsonify({"error": "Only the reviewed seller can respond to this review."}), 403
+
+    data = request.get_json() or {}
+    reply_text = normalize_unicode(data.get("reply") or "").strip()
+    if not reply_text:
+        return jsonify({"error": "Public response text is required."}), 400
+    if len(reply_text) > 1500:
+        return jsonify({"error": "Response cannot exceed 1500 characters."}), 400
+
+    now_utc = datetime.now(timezone.utc)
+    review.seller_reply = reply_text
+    review.seller_replied_at = now_utc
+    db.session.commit()
+
+    reviewer = User.query.get(review.reviewer_id)
+    seller_name = (
+        current_user.seller_profile.business_name
+        if current_user.seller_profile and current_user.seller_profile.business_name
+        else (current_user.full_name or "Seller")
+    )
+    order_code = _format_order_code(review.order_id)
+    if reviewer:
+        _notify_user_from_admin(
+            reviewer,
+            f"{seller_name} Responded to Your Review",
+            (
+                f"{seller_name} posted a public response to your review on {order_code}:\n\n"
+                f"\"{reply_text}\""
+            ),
+            email_subject=f"KFarmer — {seller_name} responded to your review ({order_code})",
+        )
+
+    return jsonify({
+        "message": "Public response published.",
+        "review_id": review.id,
+        "seller_reply": review.seller_reply,
+        "seller_replied_at": _format_utc_iso(review.seller_replied_at),
+    }), 200
 
 
 @main_bp.route("/settings")

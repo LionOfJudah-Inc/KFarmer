@@ -337,6 +337,7 @@ img { max-width: 100%; display: block; }
 }
 .kf-avatar.clickable { cursor: pointer; }
 .kf-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.kf-stars { color: #f59e0b; letter-spacing: 1px; font-weight: 800; }
 .kf-user-name { font-size: 13px; font-weight: 700; color: var(--ink-800); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* MAIN WRAPPER ------------------------------------------------------------- */

@@ -128,6 +128,12 @@ with app.app_context():
             db.session.execute(
                 text("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_picture VARCHAR(255) NULL;")
             )
+            db.session.execute(
+                text("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS seller_reply TEXT NULL;")
+            )
+            db.session.execute(
+                text("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS seller_replied_at TIMESTAMP NULL;")
+            )
             db.session.commit()
         except Exception as e:
             db.session.rollback()

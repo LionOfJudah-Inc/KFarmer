@@ -359,6 +359,12 @@
                 .replace(/'/g, '&#39;');
         };
 
+        window.kfRenderStars = function(score) {
+            const val = Math.max(0, Math.min(5, Math.round(Number(score) || 0)));
+            const stars = '★'.repeat(val) + '☆'.repeat(5 - val);
+            return `<span class="kf-stars" aria-label="${val} out of 5 stars">${stars}</span>`;
+        };
+
         // GLOBAL THEME CONTROLLER
         function applyGlobalTheme(isDark) {
             if (isDark) {
@@ -1160,9 +1166,17 @@
                 if (sellerEl) sellerEl.innerText = (p.seller_name || 'Market Seller') + (p.is_verified ? ' ✓' : '');
                 if (dateEl) dateEl.innerText = p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Recent';
                 if (descEl) descEl.innerText = p.description || 'No additional details provided.';
-                if (ratingEl) ratingEl.innerText = p.rating ? `Rating: ${p.rating} / 5.0` : (p.seller_type || 'Seller');
+                if (ratingEl) {
+                    if (p.rating) {
+                        const revLabel = p.review_count ? ` (${p.review_count})` : '';
+                        ratingEl.innerHTML = `${kfRenderStars(p.rating)} ${Number(p.rating).toFixed(1)} / 5.0${kfEscHtml(revLabel)}`;
+                    } else {
+                        ratingEl.innerText = p.seller_type || 'Seller';
+                    }
+                }
                 if (storeLinkEl) {
-                    storeLinkEl.href = p.seller_id ? `/store/${p.seller_id}` : '/';
+                    storeLinkEl.href = p.seller_id ? `/store/${p.seller_id}#store-reviews` : '/';
+                    storeLinkEl.innerText = p.seller_id ? 'Visit Store & Reviews →' : 'Browse Catalog';
                 }
 
                 if (msgBtn) {

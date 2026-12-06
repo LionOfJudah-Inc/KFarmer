@@ -58,6 +58,12 @@ IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messa
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('users') AND name = 'profile_picture')
     ALTER TABLE users ADD profile_picture NVARCHAR(255) NULL;
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('reviews') AND name = 'seller_reply')
+    ALTER TABLE reviews ADD seller_reply NVARCHAR(MAX) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('reviews') AND name = 'seller_replied_at')
+    ALTER TABLE reviews ADD seller_replied_at DATETIME NULL;
+
 UPDATE users SET role = 'admin' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'admin';
 UPDATE users SET role = 'buyer' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'buyer';
 UPDATE products SET logistics_type = LOWER(CAST(logistics_type AS VARCHAR(50)));

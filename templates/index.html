@@ -249,7 +249,10 @@
         }
 
         const ratingNum = (product.rating || product.seller_rating) ? Number(product.rating || product.seller_rating).toFixed(1) : null;
-        const ratingStr = ratingNum ? `${ratingNum} / 5.0` : 'New Listing';
+        const revCountLabel = product.review_count ? ` (${product.review_count})` : '';
+        const ratingHtml = ratingNum
+            ? `${kfRenderStars(ratingNum)} ${ratingNum} / 5.0${kfEscHtml(revCountLabel)}`
+            : 'New Listing';
         const imgUrl = product.image_url || (product.image_filename ? `/api/media/${product.image_filename}` : '');
         const safeName = kfEscHtml(product.name || '');
         const safeImgUrl = kfEscHtml(imgUrl);
@@ -265,7 +268,7 @@
             ${photoHtml}
             <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-title-link">${safeName}</a></h3>
             <p><strong>Seller:</strong> <a href="/store/${product.seller_id}" class="seller-link">${kfEscHtml(product.seller || 'Unknown')}</a> ${badge}</p>
-            <p><strong>Rating:</strong> ${kfEscHtml(ratingStr)}</p>
+            <p><strong>Rating:</strong> ${ratingHtml}</p>
             <p><strong>Category:</strong> ${kfEscHtml(product.category || '')}</p>
             <p><strong>Region:</strong> ${kfEscHtml(product.region || 'Any')}</p>
             ${priceHtml}

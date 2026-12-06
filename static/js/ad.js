@@ -100,9 +100,10 @@ function renderAd(p) {
 
     const verifiedTag = p.is_verified ? ' ⭐' : '';
     document.getElementById('ad-seller-name').innerText = (p.seller_name || 'Market Seller') + verifiedTag;
-    const ratingText = p.rating ? `${p.rating} / 5.0 Rating` : 'Verified Seller Profile';
+    const revSuffix = p.review_count ? ` (${p.review_count})` : '';
+    const ratingText = p.rating ? `${'★'.repeat(Math.round(p.rating))}${'☆'.repeat(5 - Math.round(p.rating))} ${Number(p.rating).toFixed(1)} / 5.0${revSuffix}` : 'Verified Seller Profile';
     document.getElementById('ad-seller-sub').innerText = `${p.seller_type || 'Seller'} • ${ratingText}`;
-    document.getElementById('ad-seller-store-link').href = `/store/${p.seller_id}`;
+    document.getElementById('ad-seller-store-link').href = `/store/${p.seller_id}#store-reviews`;
 
     updateSaveBtn(p.is_saved);
 

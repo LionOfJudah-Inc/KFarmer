@@ -17,35 +17,40 @@
                 Order Details
             </div>
             <div class="kf-input-row">
-                <label for="kf_rev_order_id">Order ID Number</label>
-                <input type="number" id="kf_rev_order_id" required>
+                <label for="kf_rev_order_id">Order Reference</label>
+                <input type="text" id="kf_rev_order_id" placeholder="e.g. Order:4137348" required>
             </div>
         </div>
 
         <div class="kf-form-section">
             <div class="kf-section-title">
                 <span class="kf-section-num">2</span>
-                Feedback
+                Rating &amp; Feedback
             </div>
             <div class="kf-input-row">
-                <label for="kf_rev_rating">Rating (1-5 Stars)</label>
-                <select id="kf_rev_rating" required>
-                    <option value="5">5 - Excellent</option>
-                    <option value="4">4 - Good</option>
-                    <option value="3">3 - Average</option>
-                    <option value="2">2 - Poor</option>
-                    <option value="1">1 - Terrible</option>
-                </select>
+                <label>Rating (Up to 5 Stars)</label>
+                <input type="hidden" id="kf_rev_rating" value="5" required>
+                <div class="kf-star-picker" id="kf-star-picker" role="radiogroup" aria-label="Rate 1 to 5 stars">
+                    <button type="button" class="kf-star-btn active" data-value="1" aria-label="1 star">★</button>
+                    <button type="button" class="kf-star-btn active" data-value="2" aria-label="2 stars">★</button>
+                    <button type="button" class="kf-star-btn active" data-value="3" aria-label="3 stars">★</button>
+                    <button type="button" class="kf-star-btn active" data-value="4" aria-label="4 stars">★</button>
+                    <button type="button" class="kf-star-btn active" data-value="5" aria-label="5 stars">★</button>
+                </div>
+                <p id="kf-star-label" class="kf-star-label">5 / 5 Stars — Excellent</p>
             </div>
-            
+
             <div class="kf-input-row">
-                <label for="kf_rev_comment">Comments (Optional)</label>
-                <textarea id="kf_rev_comment" rows="4"></textarea>
+                <label for="kf_rev_comment">Public Review Comment (Optional)</label>
+                <textarea id="kf_rev_comment" rows="4" placeholder="Share your experience with product quality, delivery speed, and communication..."></textarea>
             </div>
         </div>
-        
-        <button type="submit" class="kf-btn-review">Submit Review</button>
+
+        <button type="submit" class="kf-btn-review">Publish Verified Review</button>
         <p id="kf_rev_msg" class="kf-msg"></p>
+        <p id="kf_rev_store_link_wrap" class="kf-rev-link-wrap hidden">
+            <a href="#" id="kf_rev_store_link" class="kf-view-published-link">View Published Review on Storefront &rarr;</a>
+        </p>
     </form>
 </section>
 
