@@ -55,7 +55,7 @@
                 <span class="pinned-product-title" id="pinned-product-name">Fresh Produce</span>
                 <span class="pinned-product-price" id="pinned-product-price">GH₵ 0.00</span>
             </div>
-            <a href="#" id="pinned-product-link" class="pinned-product-link" target="_blank" rel="noopener">View Ad</a>
+            <button type="button" id="pinned-product-link" class="pinned-product-link">View Ad</button>
         </div>
 
         <div class="chat-safety-banner hidden" id="chat-safety-banner">
@@ -86,6 +86,11 @@
                 <button type="button" class="chat-rec-cancel-btn" onclick="cancelVoiceRecording()">Cancel</button>
                 <button type="button" class="chat-rec-send-btn" onclick="stopAndSendVoiceNote()">Send Voice</button>
             </div>
+        </div>
+
+        <div class="chat-blocked-banner hidden" id="chat-blocked-banner">
+            <span class="chat-blocked-text" id="chat-blocked-text"></span>
+            <button type="button" class="chat-unblock-inline-btn hidden" id="chat-unblock-inline-btn" onclick="unblockChatPartner()">Unblock</button>
         </div>
 
         <div class="chat-input-area">

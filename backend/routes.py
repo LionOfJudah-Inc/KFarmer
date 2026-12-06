@@ -679,6 +679,7 @@ def list_blocked_users(current_user):
             "user_id": u.id,
             "full_name": u.full_name or u.email,
             "email": u.email,
+            "seller_name": u.seller_profile.business_name if u.seller_profile else None,
             "blocked_at": _format_utc_iso(b.created_at),
         })
     return jsonify(results), 200
@@ -1481,6 +1482,10 @@ def create_product(current_user):
 @main_bp.route("/api/sellers/<int:seller_id>", methods=["GET"])
 def get_seller(seller_id):
     seller = SellerProfile.query.get_or_404(seller_id)
+    current_user = get_current_user_optional()
+    blocked_by_me, blocked_by_partner = (False, False)
+    if current_user and int(current_user.id) != int(seller.user_id):
+        blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, seller.user_id)
     products = Product.query.filter_by(seller_id=seller_id, is_active=True).all()
     return (
         jsonify(
@@ -1492,6 +1497,9 @@ def get_seller(seller_id):
                 "profile_picture": seller.profile_picture,
                 "profile_picture_url": f"/api/media/{seller.profile_picture}" if seller.profile_picture else None,
                 "region": seller.region,
+                "blocked_by_me": blocked_by_me,
+                "blocked_by_partner": blocked_by_partner,
+                "is_blocked": bool(blocked_by_me or blocked_by_partner),
                 "products": [
                     {
                         "id": p.id,
@@ -1525,15 +1533,24 @@ def _is_thread_participant(thread, user):
     return bool(sp and int(sp.id) == int(thread.seller_id))
 
 
-def _is_blocked_between(user_id_a, user_id_b):
+def _get_block_status(user_id_a, user_id_b):
+    """Return (blocked_by_a, blocked_by_b) tuple between two user IDs."""
     if not user_id_a or not user_id_b:
-        return False
-    return bool(
-        UserBlock.query.filter(
-            ((UserBlock.blocker_id == user_id_a) & (UserBlock.blocked_id == user_id_b))
-            | ((UserBlock.blocker_id == user_id_b) & (UserBlock.blocked_id == user_id_a))
-        ).first()
+        return False, False
+    uid_a = int(user_id_a)
+    uid_b = int(user_id_b)
+    blocked_by_me = bool(
+        UserBlock.query.filter_by(blocker_id=uid_a, blocked_id=uid_b).first()
     )
+    blocked_by_partner = bool(
+        UserBlock.query.filter_by(blocker_id=uid_b, blocked_id=uid_a).first()
+    )
+    return blocked_by_me, blocked_by_partner
+
+
+def _is_blocked_between(user_id_a, user_id_b):
+    blocked_by_me, blocked_by_partner = _get_block_status(user_id_a, user_id_b)
+    return bool(blocked_by_me or blocked_by_partner)
 
 
 # --- PHASE 3 SOCIAL & MODERATION ---
@@ -1545,8 +1562,12 @@ def create_thread(current_user):
     seller_prof = SellerProfile.query.get(product.seller_id)
     if seller_prof and seller_prof.user_id == current_user.id:
         return jsonify({"error": "You cannot start a chat with yourself."}), 400
-    if seller_prof and _is_blocked_between(current_user.id, seller_prof.user_id):
-        return jsonify({"error": "Cannot start chat because one account has blocked the other."}), 403
+    if seller_prof:
+        blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, seller_prof.user_id)
+        if blocked_by_me:
+            return jsonify({"error": "You have blocked this seller. Unblock them on their store page or in Settings -> Account & Security to message them."}), 403
+        if blocked_by_partner:
+            return jsonify({"error": "Cannot start chat because this user has blocked messaging."}), 403
 
     thread = ChatThread.query.filter_by(
         buyer_id=current_user.id, seller_id=product.seller_id, product_id=product.id
@@ -1628,6 +1649,8 @@ def get_threads(current_user):
                 }
                 last_message_preview = preview_labels.get(att, "[Attachment]")
 
+        blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, partner_user_id)
+
         result.append(
             {
                 "thread_id": t.id,
@@ -1641,6 +1664,9 @@ def get_threads(current_user):
                 "last_message": last_message_preview,
                 "last_message_at": _format_utc_iso(last_msg_at),
                 "unread_count": unread_count,
+                "is_blocked": bool(blocked_by_me or blocked_by_partner),
+                "blocked_by_me": blocked_by_me,
+                "blocked_by_partner": blocked_by_partner,
                 "is_seller": current_user.id != t.buyer_id,
             }
         )
@@ -1680,6 +1706,7 @@ def get_thread_detail(current_user, thread_id):
     partner_name, partner_user_id, partner_online, partner_last_seen = _resolve_thread_partner(
         t, current_user, seller_prof
     )
+    blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, partner_user_id)
     return jsonify({
         "thread_id": t.id,
         "product_id": t.product_id,
@@ -1692,7 +1719,9 @@ def get_thread_detail(current_user, thread_id):
         "partner_user_id": partner_user_id,
         "partner_online": partner_online,
         "partner_last_seen": partner_last_seen,
-        "is_blocked": _is_blocked_between(current_user.id, partner_user_id),
+        "is_blocked": bool(blocked_by_me or blocked_by_partner),
+        "blocked_by_me": blocked_by_me,
+        "blocked_by_partner": blocked_by_partner,
         "region": seller_prof.region if seller_prof else "Ghana",
     }), 200
 
@@ -1972,16 +2001,17 @@ def report_target(current_user):
 @token_required
 def block_user(current_user):
     data = request.get_json() or {}
-    target_user_id = data.get("user_id")
-    if not target_user_id:
-        return jsonify({"error": "user_id required"}), 400
-    if current_user.id == target_user_id:
+    try:
+        target_user_id = int(data.get("user_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Valid integer user_id required"}), 400
+    if int(current_user.id) == target_user_id:
         return jsonify({"error": "You cannot block yourself."}), 400
     if not UserBlock.query.filter_by(
-        blocker_id=current_user.id, blocked_id=target_user_id
+        blocker_id=int(current_user.id), blocked_id=target_user_id
     ).first():
         db.session.add(
-            UserBlock(blocker_id=current_user.id, blocked_id=target_user_id)
+            UserBlock(blocker_id=int(current_user.id), blocked_id=target_user_id)
         )
         db.session.commit()
     return jsonify({"message": "User blocked."}), 200
@@ -1991,11 +2021,12 @@ def block_user(current_user):
 @token_required
 def unblock_user(current_user):
     data = request.get_json() or {}
-    target_user_id = data.get("user_id")
-    if not target_user_id:
-        return jsonify({"error": "user_id required"}), 400
+    try:
+        target_user_id = int(data.get("user_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Valid integer user_id required"}), 400
     block = UserBlock.query.filter_by(
-        blocker_id=current_user.id, blocked_id=target_user_id
+        blocker_id=int(current_user.id), blocked_id=target_user_id
     ).first()
     if block:
         db.session.delete(block)

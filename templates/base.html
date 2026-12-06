@@ -938,6 +938,202 @@
             btn.innerText = showing ? 'Show' : 'Hide';
             btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
         });
+
+        // GLOBAL SINGLE-CARD AD DETAIL MODAL
+        let _kfAdModalProduct = null;
+        let _kfAdModalTimer = null;
+
+        function closeAdModal(event) {
+            if (event && event.target && event.target.id !== 'kf-ad-modal') return;
+            if (_kfAdModalTimer) {
+                clearInterval(_kfAdModalTimer);
+                _kfAdModalTimer = null;
+            }
+            const modal = document.getElementById('kf-ad-modal');
+            if (modal) modal.classList.add('hidden');
+            _kfAdModalProduct = null;
+        }
+
+        async function openAdModal(productId) {
+            const modal = document.getElementById('kf-ad-modal');
+            const loadingEl = document.getElementById('kf-ad-modal-loading');
+            const bodyEl = document.getElementById('kf-ad-modal-body');
+            const msgBtn = document.getElementById('kf-ad-modal-msg-btn');
+            if (!modal || !productId) return;
+
+            if (_kfAdModalTimer) {
+                clearInterval(_kfAdModalTimer);
+                _kfAdModalTimer = null;
+            }
+            _kfAdModalProduct = null;
+            modal.classList.remove('hidden');
+            if (loadingEl) {
+                loadingEl.innerText = 'Loading ad details...';
+                loadingEl.classList.remove('hidden');
+            }
+            if (bodyEl) bodyEl.classList.add('hidden');
+            if (msgBtn) {
+                msgBtn.disabled = true;
+                msgBtn.innerText = 'Message Seller';
+            }
+
+            try {
+                const token = localStorage.getItem('kfarmer_access');
+                const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+                const res = await fetch(`/api/products/${productId}`, { headers });
+                if (!res.ok) {
+                    if (loadingEl) loadingEl.innerText = 'Advertisement not found or no longer active.';
+                    return;
+                }
+                const p = await res.json();
+                _kfAdModalProduct = p;
+
+                const catEl = document.getElementById('kf-ad-modal-cat');
+                const logEl = document.getElementById('kf-ad-modal-logistics');
+                const mediaEl = document.getElementById('kf-ad-modal-media');
+                const imgEl = document.getElementById('kf-ad-modal-img');
+                const titleEl = document.getElementById('kf-ad-modal-title');
+                const priceEl = document.getElementById('kf-ad-modal-price');
+                const oldPriceEl = document.getElementById('kf-ad-modal-old-price');
+                const dealBadgeEl = document.getElementById('kf-ad-modal-deal-badge');
+                const countdownEl = document.getElementById('kf-ad-modal-countdown');
+                const weightEl = document.getElementById('kf-ad-modal-weight');
+                const regionEl = document.getElementById('kf-ad-modal-region');
+                const sellerEl = document.getElementById('kf-ad-modal-seller');
+                const dateEl = document.getElementById('kf-ad-modal-date');
+                const descEl = document.getElementById('kf-ad-modal-desc');
+                const ratingEl = document.getElementById('kf-ad-modal-rating');
+                const storeLinkEl = document.getElementById('kf-ad-modal-store-link');
+
+                if (catEl) catEl.innerText = p.category_name || 'Produce';
+                if (logEl) logEl.innerText = (p.logistics || 'Pickup').toUpperCase();
+
+                if (mediaEl && imgEl) {
+                    const imgSrc = p.image_url || (p.image_filename ? `/api/media/${p.image_filename}` : '');
+                    if (imgSrc) {
+                        imgEl.src = imgSrc;
+                        imgEl.alt = p.name || 'Produce photo';
+                        mediaEl.classList.remove('hidden');
+                    } else {
+                        imgEl.removeAttribute('src');
+                        mediaEl.classList.add('hidden');
+                    }
+                }
+
+                if (titleEl) titleEl.innerText = p.name || 'Produce Listing';
+
+                if (p.is_deal_active && p.discount_price_ghs) {
+                    if (priceEl) priceEl.innerText = `GH₵ ${Number(p.discount_price_ghs).toFixed(2)}`;
+                    if (oldPriceEl) {
+                        oldPriceEl.innerText = `GH₵ ${Number(p.price_ghs || 0).toFixed(2)}`;
+                        oldPriceEl.classList.remove('hidden');
+                    }
+                    if (dealBadgeEl) dealBadgeEl.classList.remove('hidden');
+                    if (countdownEl && p.discount_expires_at) {
+                        const targetTs = new Date(p.discount_expires_at).getTime();
+                        const updateCd = () => {
+                            const diff = targetTs - Date.now();
+                            if (diff <= 0) {
+                                countdownEl.innerText = 'Flash Deal Ended';
+                                return;
+                            }
+                            const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                            const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                            const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                            const s = Math.floor((diff % (1000 * 60)) / 1000);
+                            countdownEl.innerText = d > 0 ? `Deal ends in ${d}d ${h}h ${m}m` : `Deal ends in ${h}h ${m}m ${s}s`;
+                        };
+                        updateCd();
+                        countdownEl.classList.remove('hidden');
+                        _kfAdModalTimer = setInterval(updateCd, 1000);
+                    } else if (countdownEl) {
+                        countdownEl.classList.add('hidden');
+                    }
+                } else {
+                    if (priceEl) priceEl.innerText = `GH₵ ${Number(p.price_ghs || 0).toFixed(2)}`;
+                    if (oldPriceEl) oldPriceEl.classList.add('hidden');
+                    if (dealBadgeEl) dealBadgeEl.classList.add('hidden');
+                    if (countdownEl) countdownEl.classList.add('hidden');
+                }
+
+                if (weightEl) {
+                    weightEl.innerText = p.weight_kg ? `${p.weight_kg} kg` : (p.weight_grams ? `${p.weight_grams} g` : 'Standard Unit');
+                }
+                if (regionEl) regionEl.innerText = p.region || 'Ghana';
+                if (sellerEl) sellerEl.innerText = (p.seller_name || 'Market Seller') + (p.is_verified ? ' ✓' : '');
+                if (dateEl) dateEl.innerText = p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Recent';
+                if (descEl) descEl.innerText = p.description || 'No additional details provided.';
+                if (ratingEl) ratingEl.innerText = p.rating ? `Rating: ${p.rating} / 5.0` : (p.seller_type || 'Seller');
+                if (storeLinkEl) {
+                    storeLinkEl.href = p.seller_id ? `/store/${p.seller_id}` : '/';
+                }
+
+                if (msgBtn) {
+                    msgBtn.disabled = false;
+                    msgBtn.innerText = p.is_owner ? 'Manage Listing in Dashboard' : 'Message Seller';
+                }
+
+                if (loadingEl) loadingEl.classList.add('hidden');
+                if (bodyEl) bodyEl.classList.remove('hidden');
+            } catch (e) {
+                if (loadingEl) loadingEl.innerText = 'Failed to load ad details.';
+            }
+        }
+
+        async function messageSellerFromAdModal() {
+            if (!_kfAdModalProduct) return;
+            if (_kfAdModalProduct.is_owner) {
+                window.location.href = '/dashboard';
+                return;
+            }
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                alert('Please log in to message this seller.');
+                window.location.href = '/login';
+                return;
+            }
+            const msgBtn = document.getElementById('kf-ad-modal-msg-btn');
+            if (msgBtn) msgBtn.disabled = true;
+            try {
+                const res = await fetch('/api/chat/thread', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ product_id: _kfAdModalProduct.id })
+                });
+                const data = await res.json();
+                if (res.ok && data.thread_id) {
+                    if (typeof joinThread === 'function') {
+                        const targetTid = parseInt(data.thread_id);
+                        closeAdModal();
+                        if (typeof currentThreadId === 'undefined' || parseInt(currentThreadId) !== targetTid) {
+                            joinThread(targetTid);
+                        }
+                    } else {
+                        window.location.href = `/chat?thread_id=${data.thread_id}`;
+                    }
+                } else {
+                    const errText = data.error || 'Could not start chat.';
+                    if (typeof showKfToast === 'function') showKfToast(errText, 'error');
+                    else alert(errText);
+                }
+            } catch (e) {
+                alert('Network error connecting to seller.');
+            } finally {
+                if (msgBtn) msgBtn.disabled = false;
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const adModal = document.getElementById('kf-ad-modal');
+                if (adModal && !adModal.classList.contains('hidden')) {
+                    closeAdModal();
+                }
+            }
+        });
     </script>
 
     <!-- FULL ANNOUNCEMENT & FLASH DEAL VIEW MODAL -->
@@ -1074,6 +1270,57 @@
                     </div>
                     <div id="kf-modal-support-status" class="kf-support-status-msg hidden"></div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SINGLE-CARD AD DETAIL MODAL -->
+    <div id="kf-ad-modal" class="kf-ad-modal-backdrop hidden" onclick="closeAdModal(event)" role="dialog" aria-modal="true" aria-labelledby="kf-ad-modal-title">
+        <div class="kf-ad-modal-card" onclick="event.stopPropagation()">
+            <div class="kf-ad-modal-top">
+                <div class="kf-ad-modal-pills">
+                    <span class="kf-ad-modal-pill kf-ad-pill-cat" id="kf-ad-modal-cat">Produce</span>
+                    <span class="kf-ad-modal-pill" id="kf-ad-modal-logistics">Pickup</span>
+                </div>
+                <button type="button" class="kf-ad-modal-close" onclick="closeAdModal()" aria-label="Close ad details">&times;</button>
+            </div>
+
+            <div id="kf-ad-modal-loading" class="kf-ad-modal-loading">Loading ad details...</div>
+
+            <div id="kf-ad-modal-body" class="kf-ad-modal-body hidden">
+                <div class="kf-ad-modal-media hidden" id="kf-ad-modal-media">
+                    <img id="kf-ad-modal-img" src="" alt="Produce photo" class="kf-ad-modal-img">
+                </div>
+
+                <h3 id="kf-ad-modal-title" class="kf-ad-modal-title">Produce Title</h3>
+
+                <div class="kf-ad-modal-price-row">
+                    <span id="kf-ad-modal-price" class="kf-ad-modal-price">GH₵ 0.00</span>
+                    <span id="kf-ad-modal-old-price" class="kf-ad-modal-old-price hidden"></span>
+                    <span id="kf-ad-modal-deal-badge" class="kf-ad-modal-deal-badge hidden">Flash Deal</span>
+                </div>
+                <p id="kf-ad-modal-countdown" class="kf-ad-modal-countdown hidden"></p>
+
+                <div class="kf-ad-modal-specs">
+                    <div class="kf-ad-modal-spec"><span>Weight / Qty</span><strong id="kf-ad-modal-weight">Standard Unit</strong></div>
+                    <div class="kf-ad-modal-spec"><span>Location</span><strong id="kf-ad-modal-region">Ghana</strong></div>
+                    <div class="kf-ad-modal-spec"><span>Seller</span><strong id="kf-ad-modal-seller">Market Seller</strong></div>
+                    <div class="kf-ad-modal-spec"><span>Listed</span><strong id="kf-ad-modal-date">-</strong></div>
+                </div>
+
+                <div class="kf-ad-modal-desc-wrap">
+                    <div class="kf-ad-modal-desc-label">Description</div>
+                    <p id="kf-ad-modal-desc" class="kf-ad-modal-desc"></p>
+                </div>
+
+                <div class="kf-ad-modal-store-row">
+                    <span id="kf-ad-modal-rating" class="kf-ad-modal-rating"></span>
+                    <a href="#" id="kf-ad-modal-store-link" class="kf-ad-modal-store-link">Visit Store &rarr;</a>
+                </div>
+            </div>
+
+            <div class="kf-ad-modal-footer">
+                <button type="button" id="kf-ad-modal-msg-btn" class="kf-ad-modal-msg-btn" onclick="messageSellerFromAdModal()">Message Seller</button>
             </div>
         </div>
     </div>

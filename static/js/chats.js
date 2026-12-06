@@ -9,6 +9,9 @@ let currentPartnerUserId = null;
 let currentPartnerName = '';
 let currentPartnerOnline = false;
 let currentPartnerLastSeen = null;
+let currentBlockedByMe = false;
+let currentBlockedByPartner = false;
+let currentProductId = null;
 let myUserId = null;
 let allThreadsData = [];
 let typingTimeout = null;
@@ -161,6 +164,9 @@ function ensureSocket() {
 
     socket.on('error', (data) => {
         console.error('Socket error:', data);
+        if (data && data.msg && typeof showKfToast === 'function') {
+            showKfToast(data.msg, 'error');
+        }
     });
 
     return socket;
@@ -219,11 +225,16 @@ function backToThreadList() {
     hidePartnerTyping();
     const photoBtn = document.getElementById('chat-photo-btn');
     const voiceBtn = document.getElementById('chat-voice-btn');
+    const blockedBanner = document.getElementById('chat-blocked-banner');
     if (photoBtn) photoBtn.disabled = true;
     if (voiceBtn) voiceBtn.disabled = true;
+    if (blockedBanner) blockedBanner.classList.add('hidden');
     currentThreadId = null;
     currentPartnerUserId = null;
     currentPartnerName = '';
+    currentBlockedByMe = false;
+    currentBlockedByPartner = false;
+    currentProductId = null;
     showThreadList();
     loadThreads();
 }
@@ -290,6 +301,7 @@ function dismissSafetyBanner() {
 }
 
 function triggerChatPhotoUpload() {
+    if (currentBlockedByMe || currentBlockedByPartner) return;
     const fileInput = document.getElementById('chat-file-input');
     if (fileInput && !fileInput.disabled) {
         fileInput.click();
@@ -364,7 +376,7 @@ async function toggleVoiceRecording() {
         stopAndSendVoiceNote();
         return;
     }
-    if (!currentThreadId) return;
+    if (!currentThreadId || currentBlockedByMe || currentBlockedByPartner) return;
     if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
         if (typeof showKfToast === 'function') {
             showKfToast('Voice recording is not supported in this browser.', 'error');
@@ -452,6 +464,89 @@ function cancelVoiceRecording() {
     }
 }
 
+function applyChatBlockState(blockedByMe, blockedByPartner) {
+    currentBlockedByMe = !!blockedByMe;
+    currentBlockedByPartner = !!blockedByPartner;
+
+    const actionsEl = document.getElementById('chat-header-actions');
+    if (actionsEl && currentPartnerUserId) {
+        actionsEl.innerHTML = '';
+        const reportBtn = document.createElement('button');
+        reportBtn.type = 'button';
+        reportBtn.className = 'chat-header-action-btn';
+        reportBtn.innerText = 'Report';
+        reportBtn.onclick = () => {
+            if (typeof openReportModal === 'function') {
+                openReportModal('user', currentPartnerUserId, currentPartnerName);
+            }
+        };
+        actionsEl.appendChild(reportBtn);
+
+        const blockToggleBtn = document.createElement('button');
+        blockToggleBtn.type = 'button';
+        if (currentBlockedByMe) {
+            blockToggleBtn.className = 'chat-header-action-btn unblock';
+            blockToggleBtn.innerText = 'Unblock';
+            blockToggleBtn.onclick = unblockChatPartner;
+        } else {
+            blockToggleBtn.className = 'chat-header-action-btn danger';
+            blockToggleBtn.innerText = 'Block';
+            blockToggleBtn.onclick = blockChatPartner;
+        }
+        actionsEl.appendChild(blockToggleBtn);
+    }
+
+    const input = document.getElementById('chat-msg-input');
+    const sendBtn = document.getElementById('chat-send-btn');
+    const photoBtn = document.getElementById('chat-photo-btn');
+    const voiceBtn = document.getElementById('chat-voice-btn');
+    const quickChips = document.getElementById('chat-quick-chips');
+    const blockedBanner = document.getElementById('chat-blocked-banner');
+    const blockedText = document.getElementById('chat-blocked-text');
+    const unblockInlineBtn = document.getElementById('chat-unblock-inline-btn');
+
+    if (currentBlockedByMe) {
+        cancelVoiceRecording();
+        stopTypingSignal();
+        if (blockedBanner) blockedBanner.classList.remove('hidden');
+        if (blockedText) blockedText.innerText = 'You blocked this user. Unblock them to resume messaging.';
+        if (unblockInlineBtn) unblockInlineBtn.classList.remove('hidden');
+        if (quickChips) quickChips.classList.add('hidden');
+        if (input) {
+            input.disabled = true;
+            input.placeholder = 'Unblock this user to send messages...';
+        }
+        if (sendBtn) sendBtn.disabled = true;
+        if (photoBtn) photoBtn.disabled = true;
+        if (voiceBtn) voiceBtn.disabled = true;
+    } else if (currentBlockedByPartner) {
+        cancelVoiceRecording();
+        stopTypingSignal();
+        if (blockedBanner) blockedBanner.classList.remove('hidden');
+        if (blockedText) blockedText.innerText = 'You cannot send messages to this user right now.';
+        if (unblockInlineBtn) unblockInlineBtn.classList.add('hidden');
+        if (quickChips) quickChips.classList.add('hidden');
+        if (input) {
+            input.disabled = true;
+            input.placeholder = 'Messaging is currently unavailable';
+        }
+        if (sendBtn) sendBtn.disabled = true;
+        if (photoBtn) photoBtn.disabled = true;
+        if (voiceBtn) voiceBtn.disabled = true;
+    } else {
+        if (blockedBanner) blockedBanner.classList.add('hidden');
+        if (unblockInlineBtn) unblockInlineBtn.classList.add('hidden');
+        if (quickChips) quickChips.classList.remove('hidden');
+        if (input) {
+            input.disabled = false;
+            input.placeholder = 'Write a message...';
+        }
+        if (sendBtn) sendBtn.disabled = false;
+        if (photoBtn) photoBtn.disabled = false;
+        if (voiceBtn) voiceBtn.disabled = false;
+    }
+}
+
 async function blockChatPartner() {
     if (!currentPartnerUserId) return;
     const label = currentPartnerName || 'this user';
@@ -468,16 +563,69 @@ async function blockChatPartner() {
         });
         const data = await res.json();
         if (res.ok) {
-            if (typeof showKfToast === 'function') {
-                showKfToast(`${label} has been blocked.`, 'success');
+            applyChatBlockState(true, currentBlockedByPartner);
+            const match = allThreadsData.find(t => parseInt(t.thread_id) === parseInt(currentThreadId));
+            if (match) {
+                match.blocked_by_me = true;
+                match.is_blocked = true;
+                renderThreadList();
             }
-            backToThreadList();
+            if (typeof showKfToast === 'function') {
+                showKfToast(`${label} has been blocked. You can unblock them anytime.`, 'success');
+            }
         } else if (typeof showKfToast === 'function') {
             showKfToast(data.error || 'Could not block user.', 'error');
         }
     } catch (err) {
         if (typeof showKfToast === 'function') {
             showKfToast('Network error blocking user.', 'error');
+        }
+    }
+}
+
+async function unblockChatPartner() {
+    if (!currentPartnerUserId) return;
+    const label = currentPartnerName || 'this user';
+    if (!confirm(`Unblock ${label}? You will be able to message each other again.`)) return;
+
+    try {
+        const res = await fetch('/api/unblock', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ user_id: currentPartnerUserId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            if (typeof showKfToast === 'function') {
+                showKfToast(`${label} has been unblocked.`, 'success');
+            }
+            if (currentThreadId) {
+                try {
+                    const threadRes = await fetch(`/api/chat/thread/${currentThreadId}`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (threadRes.ok) {
+                        const td = await threadRes.json();
+                        applyChatBlockState(!!td.blocked_by_me, !!td.blocked_by_partner);
+                    } else {
+                        applyChatBlockState(false, currentBlockedByPartner);
+                    }
+                } catch (e) {
+                    applyChatBlockState(false, currentBlockedByPartner);
+                }
+            } else {
+                applyChatBlockState(false, currentBlockedByPartner);
+            }
+            loadThreads();
+        } else if (typeof showKfToast === 'function') {
+            showKfToast(data.error || 'Could not unblock user.', 'error');
+        }
+    } catch (err) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Network error unblocking user.', 'error');
         }
     }
 }
@@ -492,10 +640,12 @@ async function initiateProductChat(productId) {
             },
             body: JSON.stringify({ product_id: productId })
         });
+        const data = await res.json();
         if (res.ok) {
-            const data = await res.json();
             await loadThreads();
             joinThread(data.thread_id);
+        } else if (typeof showKfToast === 'function') {
+            showKfToast(data.error || 'Could not start chat.', 'error');
         }
     } catch (e) {
         console.error('Failed to initiate product chat', e);
@@ -573,6 +723,7 @@ function renderThreadList() {
                 <div class="thread-mid-line">
                     <span class="thread-product-pill">${escChatHtml(t.product_name || 'Produce')}</span>
                     <span class="thread-price">${escChatHtml(priceTag)}</span>
+                    ${t.is_blocked ? '<span class="thread-blocked-pill">Blocked</span>' : ''}
                 </div>
                 <div class="thread-bottom-line">
                     <span class="thread-preview">${preview}</span>
@@ -622,7 +773,13 @@ async function joinThread(threadId) {
     const quickChips = document.getElementById('chat-quick-chips');
     const actionsEl = document.getElementById('chat-header-actions');
     const safetyBanner = document.getElementById('chat-safety-banner');
+    const blockedBanner = document.getElementById('chat-blocked-banner');
+    currentBlockedByMe = false;
+    currentBlockedByPartner = false;
+    currentProductId = null;
+    if (blockedBanner) blockedBanner.classList.add('hidden');
     input.disabled = false;
+    input.placeholder = 'Write a message...';
     sendBtn.disabled = false;
     if (photoBtn) photoBtn.disabled = false;
     if (voiceBtn) voiceBtn.disabled = false;
@@ -658,37 +815,22 @@ async function joinThread(threadId) {
             currentPartnerLastSeen = td.partner_last_seen || null;
             updateHeaderPresence();
 
-            if (actionsEl && currentPartnerUserId) {
-                actionsEl.innerHTML = '';
-                const reportBtn = document.createElement('button');
-                reportBtn.type = 'button';
-                reportBtn.className = 'chat-header-action-btn';
-                reportBtn.innerText = 'Report';
-                reportBtn.onclick = () => {
-                    if (typeof openReportModal === 'function') {
-                        openReportModal('user', currentPartnerUserId, currentPartnerName);
-                    }
-                };
-                const blockBtn = document.createElement('button');
-                blockBtn.type = 'button';
-                blockBtn.className = 'chat-header-action-btn danger';
-                blockBtn.innerText = 'Block';
-                blockBtn.onclick = blockChatPartner;
-                actionsEl.appendChild(reportBtn);
-                actionsEl.appendChild(blockBtn);
-            }
+            applyChatBlockState(!!td.blocked_by_me, !!td.blocked_by_partner);
 
             const banner = document.getElementById('pinned-product-banner');
             banner.classList.remove('hidden');
             document.getElementById('pinned-product-name').innerText = td.product_name;
             document.getElementById('pinned-product-price').innerText = `GH₵ ${td.product_price_ghs}`;
+            currentProductId = td.product_id || null;
             const link = document.getElementById('pinned-product-link');
-            if (td.product_id) {
-                link.href = `/ad/${td.product_id}`;
-            } else if (td.seller_id) {
-                link.href = `/store/${td.seller_id}`;
-            } else {
-                link.href = '/';
+            if (link) {
+                link.onclick = () => {
+                    if (td.product_id && typeof openAdModal === 'function') {
+                        openAdModal(td.product_id);
+                    } else if (td.seller_id) {
+                        window.location.href = `/store/${td.seller_id}`;
+                    }
+                };
             }
         }
     } catch (e) {}
@@ -725,16 +867,18 @@ async function joinThread(threadId) {
     if (s) {
         s.emit('join', { room: threadId, token: token });
     }
-    input.focus();
+    if (!input.disabled) input.focus();
 }
 
 function sendQuickReply(text) {
+    if (currentBlockedByMe || currentBlockedByPartner) return;
     const input = document.getElementById('chat-msg-input');
     input.value = text;
     sendMessage();
 }
 
 function sendMessage() {
+    if (currentBlockedByMe || currentBlockedByPartner) return;
     const input = document.getElementById('chat-msg-input');
     const msgText = input.value.trim();
     if (!msgText || !currentThreadId) return;

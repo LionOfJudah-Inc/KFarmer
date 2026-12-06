@@ -251,12 +251,12 @@
         const ratingStr = ratingNum ? `${ratingNum} / 5.0` : 'New Listing';
         const imgUrl = product.image_url || (product.image_filename ? `/api/media/${product.image_filename}` : '');
         const photoHtml = imgUrl
-            ? `<a href="/ad/${product.id}" class="kf-product-photo-link"><img src="${imgUrl}" alt="${product.name}" class="kf-product-photo" loading="lazy"></a>`
+            ? `<a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-photo-link"><img src="${imgUrl}" alt="${product.name}" class="kf-product-photo" loading="lazy"></a>`
             : '';
 
         card.innerHTML = `
             ${photoHtml}
-            <h3><a href="/ad/${product.id}" class="kf-product-title-link">${product.name}</a></h3>
+            <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-title-link">${product.name}</a></h3>
             <p><strong>Seller:</strong> <a href="/store/${product.seller_id}" class="seller-link">${product.seller || 'Unknown'}</a> ${badge}</p>
             <p><strong>Rating:</strong> ${ratingStr}</p>
             <p><strong>Category:</strong> ${product.category}</p>

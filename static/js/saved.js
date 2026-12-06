@@ -93,12 +93,12 @@ async function fetchSaved() {
             }
 
             const imgHtml = product.image_url
-                ? `<a href="/ad/${product.id}" class="saved-card-photo-link"><img src="${product.image_url}" alt="${product.name}" class="saved-card-photo" loading="lazy"></a>`
+                ? `<a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="saved-card-photo-link"><img src="${product.image_url}" alt="${product.name}" class="saved-card-photo" loading="lazy"></a>`
                 : '';
 
             card.innerHTML = `
                 ${imgHtml}
-                <h3><a href="/ad/${product.id}" class="saved-card-title-link">${product.name}</a></h3>
+                <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="saved-card-title-link">${product.name}</a></h3>
                 <p><strong>Seller:</strong> ${product.seller} ${product.is_verified ? '<span class="kf-badge-verified">VERIFIED</span>' : ''}</p>
                 <p><strong>Category:</strong> ${product.category}${weightText}</p>
                 <p><strong>Location:</strong> ${product.region || 'Ghana'}</p>

@@ -13,84 +13,69 @@
     </div>
 
     <div id="ad-content" class="ad-card ad-hidden">
-        <!-- Left Pane: Visual & Deals -->
-        <div class="ad-visual-pane">
+        <div class="ad-card-top">
+            <div class="ad-header-meta">
+                <span class="ad-category-pill" id="ad-cat-pill">Category</span>
+                <span class="ad-logistics-pill" id="ad-logistics-pill">Pickup</span>
+                <span class="ad-logistics-pill ad-status-pill" id="ad-status-pill">Active Listing</span>
+            </div>
+            <button type="button" class="ad-close-x-btn" onclick="closeAdPage()" aria-label="Close ad">&times;</button>
+        </div>
+
+        <div class="ad-card-body">
             <img id="ad-hero-img" src="" alt="Produce photo" class="ad-hero-img ad-hidden">
-            <div class="ad-icon-hero" id="ad-hero-icon">🌾</div>
-            <div id="ad-deal-badge-wrap" class="ad-hidden">
-                <span class="ad-deal-chip">🔥 Limited Time Flash Deal</span>
+
+            <h1 class="ad-title" id="ad-title">Produce Title</h1>
+
+            <div class="ad-price-wrap">
+                <span class="ad-price-main" id="ad-price">GH₵ 0.00</span>
+                <span class="ad-price-old ad-hidden" id="ad-old-price"></span>
+            </div>
+
+            <div id="ad-deal-badge-wrap" class="ad-deal-wrap ad-hidden">
+                <span class="ad-deal-chip">Limited Time Flash Deal</span>
                 <div class="ad-deal-timer" id="ad-countdown">Ends soon</div>
             </div>
+
+            <div class="ad-specs-table">
+                <div class="ad-spec-item">
+                    <span>Category</span>
+                    <strong id="ad-spec-category">-</strong>
+                </div>
+                <div class="ad-spec-item">
+                    <span>Weight / Quantity</span>
+                    <strong id="ad-spec-weight">N/A</strong>
+                </div>
+                <div class="ad-spec-item">
+                    <span>Location</span>
+                    <strong id="ad-spec-region">Ghana</strong>
+                </div>
+                <div class="ad-spec-item">
+                    <span>Logistics</span>
+                    <strong id="ad-spec-logistics">-</strong>
+                </div>
+            </div>
+
+            <div class="ad-desc-box">
+                <h4>Produce Description</h4>
+                <p id="ad-description">No additional details provided.</p>
+            </div>
+
+            <div class="ad-seller-card">
+                <div class="ad-seller-info">
+                    <h4 id="ad-seller-name">Seller Business</h4>
+                    <p id="ad-seller-sub">Verified Market Seller</p>
+                </div>
+                <a href="#" id="ad-seller-store-link" class="ad-btn-sec ad-seller-link">Visit Store</a>
+            </div>
+
             <p class="ad-date-listed" id="ad-date-listed"></p>
         </div>
 
-        <!-- Right Pane: Details & Contacts -->
-        <div class="ad-details-pane">
-            <div>
-                <div class="ad-header-meta">
-                    <span class="ad-category-pill" id="ad-cat-pill">Category</span>
-                    <span class="ad-logistics-pill" id="ad-logistics-pill">Pickup</span>
-                    <span class="ad-logistics-pill ad-status-pill" id="ad-status-pill">Active Listing</span>
-                </div>
-
-                <h1 class="ad-title" id="ad-title">Produce Title</h1>
-
-                <div class="ad-price-wrap">
-                    <span class="ad-price-main" id="ad-price">GH₵ 0.00</span>
-                    <span class="ad-price-old ad-hidden" id="ad-old-price"></span>
-                </div>
-
-                <div class="ad-specs-table">
-                    <div class="ad-spec-item">
-                        <span>Category</span>
-                        <strong id="ad-spec-category">-</strong>
-                    </div>
-                    <div class="ad-spec-item">
-                        <span>Weight / Quantity</span>
-                        <strong id="ad-spec-weight">N/A</strong>
-                    </div>
-                    <div class="ad-spec-item">
-                        <span>Location</span>
-                        <strong id="ad-spec-region">Ghana</strong>
-                    </div>
-                    <div class="ad-spec-item">
-                        <span>Logistics</span>
-                        <strong id="ad-spec-logistics">-</strong>
-                    </div>
-                </div>
-
-                <div class="ad-desc-box">
-                    <h4>Produce Description</h4>
-                    <p id="ad-description">No additional details provided.</p>
-                </div>
-
-                <!-- Seller Info -->
-                <div class="ad-seller-card">
-                    <div class="ad-seller-info">
-                        <h4 id="ad-seller-name">Seller Business</h4>
-                        <p id="ad-seller-sub">Verified Market Seller</p>
-                    </div>
-                    <a href="#" id="ad-seller-store-link" class="ad-btn-sec ad-seller-link">Visit Store</a>
-                </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="ad-actions-grid" id="ad-actions-container">
-                <button type="button" class="ad-btn-chat" id="ad-primary-action" onclick="messageSellerFromAd()">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    Message Seller About This Ad
-                </button>
-                <div class="ad-sec-actions">
-                    <button type="button" class="ad-btn-sec" id="ad-save-btn" onclick="toggleSaveFromAd()">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-                        <span id="ad-save-text">Bookmark</span>
-                    </button>
-                    <button type="button" class="ad-btn-sec" onclick="shareAd()">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                        Share Ad
-                    </button>
-                </div>
-            </div>
+        <div class="ad-actions-grid" id="ad-actions-container">
+            <button type="button" class="ad-btn-chat" id="ad-primary-action" onclick="messageSellerFromAd()">
+                Message Seller
+            </button>
         </div>
     </div>
 </div>

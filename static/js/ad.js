@@ -39,6 +39,14 @@ async function loadAd() {
     }
 }
 
+function closeAdPage() {
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        window.location.href = '/';
+    }
+}
+
 // Renders product fields, pricing, countdown timers, and seller details into the DOM.
 function renderAd(p) {
     document.getElementById('ad-loading').classList.add('ad-hidden');
@@ -47,15 +55,17 @@ function renderAd(p) {
     const heroImg = document.getElementById('ad-hero-img');
     const heroIcon = document.getElementById('ad-hero-icon');
     const emoji = EMOJI_MAP[p.category_name] || '🌾';
-    if (heroImg && heroIcon && (p.image_url || p.image_filename)) {
+    if (heroImg && (p.image_url || p.image_filename)) {
         heroImg.src = p.image_url || `/api/media/${p.image_filename}`;
         heroImg.alt = p.name || 'Produce photo';
         heroImg.classList.remove('ad-hidden');
-        heroIcon.classList.add('ad-hidden');
-    } else if (heroIcon) {
-        heroIcon.innerText = emoji;
-        heroIcon.classList.remove('ad-hidden');
+        if (heroIcon) heroIcon.classList.add('ad-hidden');
+    } else {
         if (heroImg) heroImg.classList.add('ad-hidden');
+        if (heroIcon) {
+            heroIcon.innerText = emoji;
+            heroIcon.classList.remove('ad-hidden');
+        }
     }
 
     document.getElementById('ad-title').innerText = p.name;

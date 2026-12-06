@@ -1971,3 +1971,309 @@ body.dark-mode .kf-pw-toggle {
 body.dark-mode .kf-pw-toggle:hover {
     background: rgba(74, 222, 128, 0.15) !important;
 }
+
+/* Single-Card Ad Detail Modal */
+.kf-ad-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 2200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.kf-ad-modal-backdrop.hidden,
+.kf-ad-modal-loading.hidden,
+.kf-ad-modal-body.hidden,
+.kf-ad-modal-media.hidden,
+.kf-ad-modal-old-price.hidden,
+.kf-ad-modal-deal-badge.hidden,
+.kf-ad-modal-countdown.hidden {
+    display: none !important;
+}
+
+.kf-ad-modal-card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--green-600);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 460px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+    animation: kfTickerModalFadeIn 0.18s ease-out;
+}
+
+.kf-ad-modal-top {
+    padding: 14px 18px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+}
+
+.kf-ad-modal-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.kf-ad-modal-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: var(--ink-700);
+    border: 1px solid var(--line);
+    text-transform: uppercase;
+}
+
+.kf-ad-pill-cat {
+    background: rgba(22, 163, 74, 0.12);
+    color: var(--green-700);
+    border-color: rgba(22, 163, 74, 0.25);
+}
+
+.kf-ad-modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    color: var(--ink-700);
+    font-size: 20px;
+    line-height: 1;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+
+.kf-ad-modal-close:hover {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.kf-ad-modal-loading {
+    padding: 40px 20px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-500);
+}
+
+.kf-ad-modal-body {
+    padding: 16px 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.kf-ad-modal-media {
+    margin-bottom: 14px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+}
+
+.kf-ad-modal-img {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    display: block;
+}
+
+.kf-ad-modal-title {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ink-900);
+    line-height: 1.25;
+}
+
+.kf-ad-modal-price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.kf-ad-modal-price {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--green-700);
+}
+
+.kf-ad-modal-old-price {
+    font-size: 14px;
+    color: var(--ink-500);
+    text-decoration: line-through;
+}
+
+.kf-ad-modal-deal-badge {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.kf-ad-modal-countdown {
+    margin: 0 0 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #dc2626;
+}
+
+.kf-ad-modal-specs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0 14px;
+}
+
+.kf-ad-modal-spec span {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--ink-500);
+}
+
+.kf-ad-modal-spec strong {
+    font-size: 13px;
+    color: var(--ink-900);
+}
+
+.kf-ad-modal-desc-wrap {
+    margin-bottom: 14px;
+}
+
+.kf-ad-modal-desc-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-500);
+    margin-bottom: 4px;
+}
+
+.kf-ad-modal-desc {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-700);
+    white-space: pre-line;
+}
+
+.kf-ad-modal-store-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+}
+
+.kf-ad-modal-rating {
+    color: var(--ink-500);
+    font-weight: 600;
+}
+
+.kf-ad-modal-store-link {
+    font-weight: 700;
+    color: var(--green-700);
+    text-decoration: none;
+}
+
+.kf-ad-modal-store-link:hover {
+    text-decoration: underline;
+}
+
+.kf-ad-modal-footer {
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--line);
+    background: #ffffff;
+    flex-shrink: 0;
+}
+
+.kf-ad-modal-msg-btn {
+    width: 100%;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 10px;
+    background: var(--green-600);
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.kf-ad-modal-msg-btn:hover:not(:disabled) {
+    background: var(--green-700);
+}
+
+.kf-ad-modal-msg-btn:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
+body.dark-mode .kf-ad-modal-card,
+body.dark-mode .kf-ad-modal-top,
+body.dark-mode .kf-ad-modal-footer {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-ad-modal-specs,
+body.dark-mode .kf-ad-modal-media,
+body.dark-mode .kf-ad-modal-close {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-ad-modal-pill {
+    background: #243d2d !important;
+    border-color: #335941 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .kf-ad-modal-title,
+body.dark-mode .kf-ad-modal-spec strong {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-ad-modal-price,
+body.dark-mode .kf-ad-modal-store-link {
+    color: #4ade80 !important;
+}
+
+body.dark-mode .kf-ad-modal-desc {
+    color: #e2e8f0 !important;
+}

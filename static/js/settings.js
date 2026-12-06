@@ -15,6 +15,10 @@ function openSettingsTab(tabId) {
     if (targetSection) targetSection.classList.add('active');
     if (targetBtn) targetBtn.classList.add('active');
 
+    if (tabId === 'danger') {
+        loadBlockedUsers();
+    }
+
     const url = new URL(window.location);
     url.searchParams.set('tab', tabId);
     window.history.replaceState({}, '', url);
@@ -528,7 +532,8 @@ async function loadBlockedUsers() {
 
             const info = document.createElement('div');
             const nameEl = document.createElement('strong');
-            nameEl.innerText = b.full_name || b.email;
+            const primaryLabel = (b.full_name || b.email) + (b.seller_name ? ` (${b.seller_name})` : '');
+            nameEl.innerText = primaryLabel;
             const subEl = document.createElement('div');
             subEl.className = 'st-card-desc';
             subEl.innerText = b.email || '';
@@ -539,7 +544,7 @@ async function loadBlockedUsers() {
             btn.type = 'button';
             btn.className = 'btn-secondary';
             btn.innerText = 'Unblock';
-            btn.onclick = () => unblockUserFromSettings(b.user_id, b.full_name || b.email);
+            btn.onclick = () => unblockUserFromSettings(b.user_id, primaryLabel);
 
             item.appendChild(info);
             item.appendChild(btn);
@@ -561,13 +566,26 @@ async function unblockUserFromSettings(userId, label) {
             },
             body: JSON.stringify({ user_id: userId })
         });
+        const data = await res.json();
         if (res.ok) {
             loadBlockedUsers();
             if (typeof showKfToast === 'function') {
                 showKfToast(`${label} has been unblocked.`, 'success');
+            } else {
+                alert(`${label} has been unblocked.`);
+            }
+        } else {
+            if (typeof showKfToast === 'function') {
+                showKfToast(data.error || 'Could not unblock user.', 'error');
+            } else {
+                alert(data.error || 'Could not unblock user.');
             }
         }
-    } catch (e) {}
+    } catch (e) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Network error unblocking user.', 'error');
+        }
+    }
 }
 
 async function loadMyAdminNotices() {

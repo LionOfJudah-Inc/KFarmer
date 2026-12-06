@@ -27,6 +27,8 @@
 .chat-thread-view.hidden,
 .pinned-product-banner.hidden,
 .chat-safety-banner.hidden,
+.chat-blocked-banner.hidden,
+.chat-unblock-inline-btn.hidden,
 .chat-typing-indicator.hidden,
 .chat-recording-bar.hidden,
 .chat-quick-chips.hidden,
@@ -251,6 +253,18 @@
     color: var(--clr-text, var(--ink-800));
 }
 
+.thread-blocked-pill {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #b91c1c;
+    flex-shrink: 0;
+}
+
 .thread-bottom-line {
     display: flex;
     align-items: center;
@@ -381,6 +395,53 @@
     border-color: #dc2626;
 }
 
+.chat-header-action-btn.unblock {
+    color: #15803d;
+    border-color: rgba(22, 163, 74, 0.35);
+    background: #dcfce7;
+}
+
+.chat-header-action-btn.unblock:hover {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #16a34a;
+}
+
+.chat-blocked-banner {
+    padding: 10px 16px;
+    background: #fef2f2;
+    border-top: 1px solid #fecaca;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.chat-blocked-text {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #991b1b;
+    line-height: 1.35;
+}
+
+.chat-unblock-inline-btn {
+    padding: 6px 14px;
+    border-radius: var(--radius-full);
+    border: 1px solid #16a34a;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+}
+
+.chat-unblock-inline-btn:hover {
+    background: #15803d;
+}
+
 /* SAFETY BANNER */
 .chat-safety-banner {
     background: #ecfdf5;
@@ -474,6 +535,14 @@
     border-radius: var(--radius-full);
     white-space: nowrap;
     flex-shrink: 0;
+    cursor: pointer;
+    font-family: inherit;
+    text-decoration: none;
+}
+
+.pinned-product-link:hover {
+    background: var(--green-600);
+    color: #ffffff;
 }
 
 /* MESSAGES AREA */
@@ -859,6 +928,26 @@ body.dark-mode .chat-header-action-btn {
 body.dark-mode .chat-header-action-btn.danger {
     background: rgba(153, 27, 27, 0.25) !important;
     border-color: rgba(248, 113, 113, 0.35) !important;
+    color: #fca5a5 !important;
+}
+
+body.dark-mode .chat-header-action-btn.unblock {
+    background: rgba(22, 163, 74, 0.25) !important;
+    border-color: rgba(74, 222, 128, 0.45) !important;
+    color: #86efac !important;
+}
+
+body.dark-mode .chat-blocked-banner {
+    background: rgba(153, 27, 27, 0.22) !important;
+    border-top-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+body.dark-mode .chat-blocked-text {
+    color: #fecaca !important;
+}
+
+body.dark-mode .thread-blocked-pill {
+    background: rgba(153, 27, 27, 0.35) !important;
     color: #fca5a5 !important;
 }
 

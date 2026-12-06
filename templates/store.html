@@ -17,12 +17,20 @@
 <script>
     const sellerId = {{ seller_id }};
     const token = localStorage.getItem('kfarmer_access');
+    let myUserId = null;
+    if (token) {
+        try {
+            const payload = JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            myUserId = parseInt(payload.sub);
+        } catch(e) {}
+    }
 
     document.addEventListener('DOMContentLoaded', loadStore);
 
     async function loadStore() {
         try {
-            const response = await fetch('/api/sellers/' + sellerId);
+            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            const response = await fetch('/api/sellers/' + sellerId, { headers });
             if (!response.ok) { 
                 document.getElementById('store-data').innerHTML = "<h3>Seller not found.</h3>"; 
                 return; 
@@ -33,25 +41,26 @@
             const defaultAvatarSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23dcfce7'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2316a34a'/%3E%3Cpath d='M16 70c4-14 14-20 24-20s20 6 24 20' fill='%2316a34a'/%3E%3C/svg%3E";
             let imgSrc = data.profile_picture_url || (data.profile_picture ? '/api/media/' + data.profile_picture : defaultAvatarSvg);
 
-            let myUserId = null;
-            if(token) {
-                try {
-                    let payload = JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-                    myUserId = parseInt(payload.sub);
-                } catch(e) {}
-            }
-
             const isOwner = myUserId && (myUserId === data.user_id);
             let actionButtons = '';
+            let blockedNoticeHtml = '';
             if (isOwner) {
                 actionButtons = `
                     <a href="/shop-settings" class="btn-store-owner">Edit Storefront Settings</a>
                     <a href="/dashboard" class="btn-store-owner-sec">Manage Inventory</a>
                 `;
             } else {
+                const blockBtnHtml = data.blocked_by_me
+                    ? `<button class="btn-store-unblock" onclick="unblockUser(${data.user_id})">Unblock User</button>`
+                    : `<button class="btn-store-block" onclick="blockUser(${data.user_id})">Block User</button>`;
+                if (data.blocked_by_me) {
+                    blockedNoticeHtml = `<p class="store-blocked-notice">You have blocked this seller. Unblock them to resume messaging.</p>`;
+                } else if (data.blocked_by_partner) {
+                    blockedNoticeHtml = `<p class="store-blocked-notice">Messaging with this seller is currently unavailable.</p>`;
+                }
                 actionButtons = `
                     <button class="btn-store-report" onclick="reportFraud('user', ${data.user_id}, '${data.business_name.replace(/'/g, "\\'")}')">Report Account</button>
-                    <button class="btn-store-block" onclick="blockUser(${data.user_id})">Block User</button>
+                    ${blockBtnHtml}
                 `;
             }
 
@@ -62,6 +71,7 @@
                 <div class="store-actions">
                     ${actionButtons}
                 </div>
+                ${blockedNoticeHtml}
             `;
 
             let productHtml = '';
@@ -88,13 +98,13 @@
                 const highlightBadge = isHighlight ? '<span class="highlight-badge">Featured Selection</span><br>' : '';
                     
                 const pImg = p.image_url || (p.image_filename ? `/api/media/${p.image_filename}` : '');
-                const photoHtml = pImg ? `<a href="/ad/${p.id}" class="store-product-photo-link"><img src="${pImg}" alt="${p.name}" class="store-product-photo" loading="lazy"></a>` : '';
+                const photoHtml = pImg ? `<a href="/ad/${p.id}" onclick="event.preventDefault(); openAdModal(${p.id});" class="store-product-photo-link"><img src="${pImg}" alt="${p.name}" class="store-product-photo" loading="lazy"></a>` : '';
 
                 productHtml += `
                     <div class="kf-product-card${highlightClass}" id="product-card-${p.id}">
                         ${highlightBadge}
                         ${photoHtml}
-                        <h3 class="product-title"><a href="/ad/${p.id}" class="store-product-title-link">${p.name}</a></h3>
+                        <h3 class="product-title"><a href="/ad/${p.id}" onclick="event.preventDefault(); openAdModal(${p.id});" class="store-product-title-link">${p.name}</a></h3>
                         <p class="product-price"><strong>Price:</strong> ${(p.price_pesewas / 100).toFixed(2)} GHS</p>
                         ${msgBtn}
                     </div>
@@ -156,25 +166,59 @@
             });
             const data = await res.json();
             if (res.ok) {
-                alert(data.message || 'User successfully blocked.');
+                if (typeof showKfToast === 'function') showKfToast(data.message || 'User successfully blocked.', 'success');
+                else alert(data.message || 'User successfully blocked.');
+                loadStore();
             } else {
-                alert(data.error || 'Failed to block user.');
+                if (typeof showKfToast === 'function') showKfToast(data.error || 'Failed to block user.', 'error');
+                else alert(data.error || 'Failed to block user.');
             }
         } catch(e) {
             alert('Network error while blocking user.');
         }
     }
 
+    async function unblockUser(userId) {
+        if(!token) { alert('Login to unblock.'); return; }
+        if(!confirm("Unblock this user? You will be able to message each other again.")) return;
+
+        try {
+            const res = await fetch('/api/unblock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ user_id: userId })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                if (typeof showKfToast === 'function') showKfToast(data.message || 'User unblocked.', 'success');
+                else alert(data.message || 'User unblocked.');
+                loadStore();
+            } else {
+                if (typeof showKfToast === 'function') showKfToast(data.error || 'Failed to unblock user.', 'error');
+                else alert(data.error || 'Failed to unblock user.');
+            }
+        } catch(e) {
+            alert('Network error while unblocking user.');
+        }
+    }
+
     async function startChat(productId) {
         if(!token) { alert('You must login to message sellers!'); return; }
-        const response = await fetch('/api/chat/thread', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-            body: JSON.stringify({ product_id: productId })
-        });
-        if(response.ok) {
+        try {
+            const response = await fetch('/api/chat/thread', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ product_id: productId })
+            });
             const data = await response.json();
-            window.location.href = `/chat?thread_id=${data.thread_id}`;
+            if(response.ok && data.thread_id) {
+                window.location.href = `/chat?thread_id=${data.thread_id}`;
+            } else {
+                if (typeof showKfToast === 'function') showKfToast(data.error || 'Cannot start chat right now.', 'error');
+                else alert(data.error || 'Cannot start chat right now.');
+            }
+        } catch (e) {
+            alert('Network error starting chat.');
         }
     }
 </script>

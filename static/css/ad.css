@@ -3,7 +3,7 @@
    ========================================================================== */
 
 .kf-ad-container {
-    max-width: 920px;
+    max-width: 540px;
     margin: 20px auto 60px;
     padding: 0 12px;
 }
@@ -11,64 +11,62 @@
 .ad-card {
     background: var(--clr-surface, #fff);
     border: 1px solid var(--clr-border, var(--line));
-    border-radius: var(--radius-lg, 12px);
+    border-radius: 16px;
     box-shadow: var(--shadow-soft);
     overflow: hidden;
     border-top: 4px solid var(--clr-primary, var(--green-600));
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-}
-
-@media (max-width: 768px) {
-    .ad-card {
-        grid-template-columns: 1fr;
-    }
-}
-
-.ad-visual-pane {
-    padding: 36px 28px;
-    background: var(--clr-surface-alt, #f8fafc);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    border-right: 1px solid var(--clr-border, var(--line));
-    position: relative;
 }
 
-@media (max-width: 768px) {
-    .ad-visual-pane {
-        border-right: none;
-        border-bottom: 1px solid var(--clr-border, var(--line));
-        padding: 28px 20px;
-    }
+.ad-card-top {
+    padding: 14px 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--clr-border, var(--line));
+}
+
+.ad-close-x-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    color: var(--ink-700);
+    font-size: 20px;
+    line-height: 1;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ad-close-x-btn:hover {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.ad-card-body {
+    padding: 20px 22px 14px;
 }
 
 .ad-hero-img {
     width: 100%;
-    max-width: 340px;
-    max-height: 290px;
+    max-height: 260px;
     object-fit: cover;
-    border-radius: var(--radius-lg, 12px);
-    border: 2px solid var(--clr-primary, var(--green-600));
-    box-shadow: 0 8px 24px rgba(22, 163, 74, 0.16);
+    border-radius: 12px;
+    border: 1px solid var(--line);
     margin-bottom: 16px;
+    display: block;
 }
 
-.ad-icon-hero {
-    width: 140px;
-    height: 140px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, rgba(22, 163, 74, 0.18), rgba(16, 185, 129, 0.12));
-    border: 2.5px solid var(--clr-primary, var(--green-600));
-    box-shadow: 0 8px 24px rgba(22, 163, 74, 0.2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 58px;
-    margin-bottom: 18px;
+.ad-deal-wrap {
+    margin-bottom: 14px;
 }
 
 .ad-deal-chip {
@@ -258,6 +256,8 @@
 }
 
 .ad-actions-grid {
+    padding: 12px 22px 20px;
+    border-top: 1px solid var(--clr-border, var(--line));
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -325,4 +325,23 @@
 
 .ad-save-active {
     color: var(--red-600, #dc2626);
+}
+
+body.dark-mode .ad-card {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .ad-specs-table,
+body.dark-mode .ad-seller-card,
+body.dark-mode .ad-close-x-btn {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .ad-desc-box p,
+body.dark-mode .ad-spec-item strong,
+body.dark-mode .ad-seller-info h4 {
+    color: #f8fafc !important;
 }
