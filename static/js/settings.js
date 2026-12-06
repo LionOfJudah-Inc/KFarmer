@@ -24,6 +24,19 @@ function openSettingsTab(tabId) {
     window.history.replaceState({}, '', url);
 }
 
+function toggleFullTerms() {
+    const panel = document.getElementById('kf-terms-full-panel');
+    const btn = document.getElementById('kf-terms-more-btn');
+    const labelEl = document.getElementById('kf-terms-more-label');
+    const arrowEl = document.getElementById('kf-terms-more-arrow');
+    if (!panel || !btn) return;
+    const isHidden = panel.classList.toggle('hidden');
+    const expanded = !isHidden;
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    if (labelEl) labelEl.innerText = expanded ? 'Show Less' : 'More';
+    if (arrowEl) arrowEl.classList.toggle('open', expanded);
+}
+
 // Selects Daylight or Forest Night theme and saves preference.
 function selectTheme(mode) {
     const isDark = (mode === 'dark' || mode === 'forest-night');
@@ -633,22 +646,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateThemeCardsUI(isCurrentDark);
 
     try {
-        const res = await fetch('/api/me', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
+        loadBlockedUsers();
+        loadMyAdminNotices();
 
-        if (!res.ok) {
-            if (res.status === 401 || res.status === 403) {
+        const mePromise = window.__kfMePromise
+            ? window.__kfMePromise
+            : fetch('/api/me', { headers: { 'Authorization': `Bearer ${token}` } }).then(async r => ({ ok: r.ok, status: r.status, data: r.ok ? await r.json() : null }));
+
+        const result = await mePromise;
+
+        if (!result || !result.ok || !result.data) {
+            if (result && (result.status === 401 || result.status === 403)) {
                 localStorage.removeItem('kfarmer_access');
                 window.location.href = '/login';
             }
             return;
         }
 
-        currentUserData = await res.json();
+        currentUserData = result.data;
         populateSettingsUI(currentUserData);
-        loadBlockedUsers();
-        loadMyAdminNotices();
 
         const urlParams = new URLSearchParams(window.location.search);
         const activeTab = urlParams.get('tab');

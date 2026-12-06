@@ -347,7 +347,13 @@
                 <p><strong>3. 3-Step Handshake:</strong> All transactions negotiated on the platform should be completed via the official Handshake agreement to ensure trust.</p>
                 <p><strong>4. Verification Accreditation:</strong> Verification badges are granted upon verification of authentic business registration or farmer cooperative identity.</p>
             </div>
-            <a href="/terms" target="_blank" class="btn-secondary st-terms-link">Read Full 19-Section Terms & Conditions &rarr;</a>
+            <div id="kf-terms-full-panel" class="st-tos-full hidden">
+                {% include '_terms_content.html' %}
+            </div>
+            <button type="button" id="kf-terms-more-btn" class="btn-secondary st-terms-more-btn" onclick="toggleFullTerms()" aria-expanded="false" aria-controls="kf-terms-full-panel">
+                <span id="kf-terms-more-label">More</span>
+                <span id="kf-terms-more-arrow" class="st-terms-arrow" aria-hidden="true">&#9662;</span>
+            </button>
         </div>
     </div>
 

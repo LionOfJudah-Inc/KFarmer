@@ -149,6 +149,25 @@ body.dark-mode .deals-banner-cta {
     font-weight: 800;
 }
 
+.home-category-card.all-products-card {
+    background: linear-gradient(135deg, #166534 0%, #15803d 100%);
+    border-color: #15803d;
+}
+
+.home-category-card.all-products-card h3 {
+    color: #ffffff;
+    font-weight: 800;
+}
+
+body.dark-mode .home-category-card.all-products-card {
+    background: linear-gradient(135deg, #14532d 0%, #16a34a 100%) !important;
+    border-color: #22c55e !important;
+}
+
+body.dark-mode .home-category-card.all-products-card h3 {
+    color: #ffffff !important;
+}
+
 /* Catalog Sections */
 .catalog-sections {
     display: flex;

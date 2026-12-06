@@ -1,27 +1,18 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<main class="card">
-  <h2>Terms and Conditions of Service</h2>
-  <p>Last updated: November 2026. Governing law: Republic of Ghana (Electronic Transactions Act, 2008 Act 772).</p>
+<main class="card kf-terms-page-card">
+  <div class="kf-terms-page-header">
+    <h2>Terms and Conditions of Service</h2>
+    <p class="kf-terms-page-meta">Last updated: November 2026 &bull; Governing law: Republic of Ghana (Electronic Transactions Act, 2008 Act 772 &amp; Data Protection Act, 2012 Act 843).</p>
+  </div>
 
-  <article>
-    <h3>1. Marketplace Role</h3>
-    <p>KFarmer connects farmers, warehouses, input shops, and buyers across Ghana. Produce contracts are strictly between Buyer and Seller.</p>
+  <article class="kf-terms-page-body">
+    {% include '_terms_content.html' %}
 
-    <h3>2. Accurate Produce Metrics and Pricing</h3>
-    <p>All prices must be clear and stated in Ghana Cedis and Pesewas. Produce weights must be specified in metric kilograms or grams.</p>
-
-    <h3>3. Mandatory Inspection on Delivery</h3>
-    <p>Because farm produce is perishable, buyers must inspect crops immediately upon delivery or collection before accepting them.</p>
-
-    <h3>4. The 3-Strike Fair Trade Rule</h3>
-    <p>To keep commerce honest, delivering spoiled produce or bad-faith cancellations leads to disciplinary action: Strike 1 (reprimand), Strike 2 (7-day suspension), Strike 3 (permanent ban).</p>
-
-    <h3>5. Data Protection</h3>
-    <p>User information is processed under the Data Protection Act, 2012 (Act 843) of Ghana.</p>
-
-    <p><a href="/register" class="button">Back to Sign Up</a></p>
+    <div class="kf-terms-page-actions">
+      <button type="button" class="btn-secondary" onclick="goBackOrHome()">&larr; Back</button>
+    </div>
   </article>
 </main>
 {% endblock %}

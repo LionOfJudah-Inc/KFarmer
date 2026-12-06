@@ -534,6 +534,24 @@ def reset_password():
 @token_required
 def get_me(current_user):
     sp = current_user.seller_profile
+    saved_count = SavedItem.query.filter_by(user_id=current_user.id).count()
+    seller_prof_id = sp.id if sp else -1
+    user_thread_ids = [
+        row[0]
+        for row in db.session.query(ChatThread.id).filter(
+            (ChatThread.buyer_id == current_user.id)
+            | (ChatThread.seller_id == seller_prof_id)
+        ).all()
+    ]
+    unread_chat_count = (
+        ChatMessage.query.filter(
+            ChatMessage.thread_id.in_(user_thread_ids),
+            ChatMessage.sender_id != current_user.id,
+            ChatMessage.is_read == False,
+        ).count()
+        if user_thread_ids
+        else 0
+    )
     return jsonify({
         "id": current_user.id,
         "email": current_user.email,
@@ -551,7 +569,9 @@ def get_me(current_user):
         "is_verified": sp.is_verified if sp else False,
         "profile_picture": sp.profile_picture if sp else None,
         "profile_picture_url": f"/api/media/{sp.profile_picture}" if (sp and sp.profile_picture) else None,
-        "business_certificate": sp.business_certificate if sp else None
+        "business_certificate": sp.business_certificate if sp else None,
+        "saved_count": saved_count,
+        "unread_chat_count": unread_chat_count,
     }), 200
 
 
@@ -1615,41 +1635,109 @@ def get_threads(current_user):
         (ChatThread.buyer_id == current_user.id)
         | (ChatThread.seller_id == seller_prof_id)
     ).order_by(ChatThread.updated_at.desc()).all()
-    result = []
+    if not threads:
+        return jsonify([]), 200
+
+    thread_ids = [t.id for t in threads]
+    product_ids = list({t.product_id for t in threads if t.product_id})
+    seller_ids = list({t.seller_id for t in threads if t.seller_id})
+    buyer_ids = list({t.buyer_id for t in threads if t.buyer_id and int(t.buyer_id) != int(current_user.id)})
+
+    products_map = {
+        p.id: p for p in Product.query.filter(Product.id.in_(product_ids)).all()
+    } if product_ids else {}
+    sellers_map = {
+        s.id: s for s in SellerProfile.query.filter(SellerProfile.id.in_(seller_ids)).all()
+    } if seller_ids else {}
+    buyers_map = {
+        u.id: u for u in User.query.filter(User.id.in_(buyer_ids)).all()
+    } if buyer_ids else {}
+
+    partner_uids = set()
     for t in threads:
-        p = Product.query.get(t.product_id)
-        product_name = p.name if p else "Deleted Product"
-        product_price_ghs = round(p.price_pesewas / 100, 2) if (p and p.price_pesewas) else 0
-        seller_prof = SellerProfile.query.get(t.seller_id)
-        partner_name, partner_user_id, partner_online, partner_last_seen = _resolve_thread_partner(
-            t, current_user, seller_prof
-        )
-        last_msg = (
-            ChatMessage.query.filter_by(thread_id=t.id)
-            .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
-            .first()
-        )
-        last_msg_at = last_msg.created_at if last_msg else t.updated_at
-        unread_count = ChatMessage.query.filter(
-            ChatMessage.thread_id == t.id,
+        if int(t.buyer_id) == int(current_user.id):
+            sp = sellers_map.get(t.seller_id)
+            if sp and sp.user_id:
+                partner_uids.add(int(sp.user_id))
+        elif t.buyer_id:
+            partner_uids.add(int(t.buyer_id))
+
+    blocked_by_me_set = set()
+    blocked_by_partner_set = set()
+    if partner_uids:
+        p_uid_list = list(partner_uids)
+        blocks = UserBlock.query.filter(
+            ((UserBlock.blocker_id == current_user.id) & (UserBlock.blocked_id.in_(p_uid_list)))
+            | ((UserBlock.blocked_id == current_user.id) & (UserBlock.blocker_id.in_(p_uid_list)))
+        ).all()
+        for blk in blocks:
+            if int(blk.blocker_id) == int(current_user.id):
+                blocked_by_me_set.add(int(blk.blocked_id))
+            else:
+                blocked_by_partner_set.add(int(blk.blocker_id))
+
+    unread_counts_map = dict(
+        db.session.query(ChatMessage.thread_id, db.func.count(ChatMessage.id))
+        .filter(
+            ChatMessage.thread_id.in_(thread_ids),
             ChatMessage.sender_id != current_user.id,
             ChatMessage.is_read == False,
-        ).count()
+        )
+        .group_by(ChatMessage.thread_id)
+        .all()
+    )
+
+    last_msg_id_rows = (
+        db.session.query(ChatMessage.thread_id, db.func.max(ChatMessage.id))
+        .filter(ChatMessage.thread_id.in_(thread_ids))
+        .group_by(ChatMessage.thread_id)
+        .all()
+    )
+    last_msg_ids = [row[1] for row in last_msg_id_rows if row[1]]
+    last_msgs_by_thread = {}
+    if last_msg_ids:
+        for m in ChatMessage.query.filter(ChatMessage.id.in_(last_msg_ids)).all():
+            last_msgs_by_thread[m.thread_id] = m
+
+    preview_labels = {
+        "audio": "[Voice Note]",
+        "video": "[Video]",
+        "file": "[Document]",
+        "image": "[Photo]",
+    }
+
+    result = []
+    for t in threads:
+        p = products_map.get(t.product_id)
+        product_name = p.name if p else "Deleted Product"
+        product_price_ghs = round(p.price_pesewas / 100, 2) if (p and p.price_pesewas) else 0
+        seller_prof = sellers_map.get(t.seller_id)
+
+        if int(current_user.id) == int(t.buyer_id):
+            partner_name = seller_prof.business_name if seller_prof else "Seller"
+            partner_user_id = seller_prof.user_id if seller_prof else None
+        else:
+            buyer_user = buyers_map.get(t.buyer_id)
+            partner_name = (buyer_user.full_name or buyer_user.email) if buyer_user else "User"
+            partner_user_id = buyer_user.id if buyer_user else None
+
+        partner_online = is_user_online(partner_user_id)
+        partner_last_seen = get_last_seen_iso(partner_user_id)
+
+        last_msg = last_msgs_by_thread.get(t.id)
+        last_msg_at = last_msg.created_at if last_msg else t.updated_at
+        unread_count = int(unread_counts_map.get(t.id, 0) or 0)
         last_message_preview = ""
         if last_msg:
             if last_msg.message:
                 last_message_preview = last_msg.message
             elif last_msg.image_filename:
                 att = getattr(last_msg, "attachment_type", None) or "image"
-                preview_labels = {
-                    "audio": "[Voice Note]",
-                    "video": "[Video]",
-                    "file": "[Document]",
-                    "image": "[Photo]",
-                }
                 last_message_preview = preview_labels.get(att, "[Attachment]")
 
-        blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, partner_user_id)
+        p_uid_int = int(partner_user_id) if partner_user_id else None
+        blocked_by_me = bool(p_uid_int and p_uid_int in blocked_by_me_set)
+        blocked_by_partner = bool(p_uid_int and p_uid_int in blocked_by_partner_set)
 
         result.append(
             {
@@ -1667,7 +1755,7 @@ def get_threads(current_user):
                 "is_blocked": bool(blocked_by_me or blocked_by_partner),
                 "blocked_by_me": blocked_by_me,
                 "blocked_by_partner": blocked_by_partner,
-                "is_seller": current_user.id != t.buyer_id,
+                "is_seller": int(current_user.id) != int(t.buyer_id),
             }
         )
     return jsonify(result), 200
@@ -2067,6 +2155,53 @@ def admin_get_sellers(current_user):
     )
 
 
+def _notify_user_from_admin(user_obj, subject, message_text, email_subject=None):
+    """Store an administrative notice for the user's inbox and deliver an email copy."""
+    if not user_obj:
+        return None, False
+    from html import escape as _html_escape
+
+    subj = (subject or "Official Message from Administration").strip()[:150]
+    body_txt = normalize_unicode(message_text or "").strip()
+    if not body_txt:
+        return None, False
+
+    notice = SupportTicket(
+        user_id=user_obj.id,
+        subject=subj,
+        message=f"[ADMIN MESSAGE]: {body_txt}",
+        is_resolved=True,
+    )
+    db.session.add(notice)
+
+    email_sent = False
+    if user_obj.email and has_email_provider():
+        mail_subj = (email_subject or f"KFarmer: {subj}").strip()[:200]
+        greeting_name = user_obj.full_name or "KFarmer Member"
+        plain_body = (
+            f"Hello {greeting_name},\n\n"
+            f"{body_txt}\n\n"
+            f"--\nKFarmer Administration & Support"
+        )
+        html_body = (
+            "<div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;"
+            "padding:20px;border:1px solid #e2e8f0;border-radius:12px;'>"
+            "<h2 style='margin:0 0 10px;color:#15803d;font-size:18px;'>KFarmer Administration</h2>"
+            f"<p style='margin:0 0 10px;font-weight:700;color:#0f172a;'>{_html_escape(subj)}</p>"
+            f"<p style='margin:0 0 16px;color:#334155;white-space:pre-line;line-height:1.55;'>{_html_escape(body_txt)}</p>"
+            "<hr style='border:none;border-top:1px solid #e2e8f0;margin:16px 0;'>"
+            "<p style='margin:0;font-size:12px;color:#64748b;'>You can also read this notice inside your KFarmer Messages &amp; Inbox.</p>"
+            "</div>"
+        )
+        outbox = enqueue_email(user_obj.email, mail_subj, plain_body, html_body=html_body)
+        db.session.commit()
+        email_sent = bool(deliver_email_now(outbox.id))
+    else:
+        db.session.commit()
+
+    return notice, email_sent
+
+
 @main_bp.route("/api/admin/sellers/<int:seller_id>/approve", methods=["POST"])
 @token_required
 def admin_approve_seller(current_user, seller_id):
@@ -2074,8 +2209,17 @@ def admin_approve_seller(current_user, seller_id):
         return jsonify({"error": "Admin only."}), 403
     seller = SellerProfile.query.get_or_404(seller_id)
     seller.is_approved = True
-    db.session.commit()
-    return jsonify({"message": f"Seller '{seller.business_name}' approved successfully."}), 200
+    owner = User.query.get(seller.user_id)
+    _, email_sent = _notify_user_from_admin(
+        owner,
+        "Shop / Seller Application Approved",
+        f"Congratulations! Your seller storefront '{seller.business_name}' has been approved. You can now list produce on KFarmer.",
+        email_subject=f"KFarmer Storefront Approved — '{seller.business_name}'",
+    )
+    return jsonify({
+        "message": f"Seller '{seller.business_name}' approved successfully.",
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/sellers/<int:seller_id>/reject", methods=["POST"])
@@ -2084,11 +2228,23 @@ def admin_reject_seller(current_user, seller_id):
     if current_user.role != UserRole.ADMIN:
         return jsonify({"error": "Admin only."}), 403
     seller = SellerProfile.query.get_or_404(seller_id)
+    data = request.get_json(silent=True) or {}
+    reason = normalize_unicode(data.get("reason") or "").strip()
+    reason_suffix = f" Reason: {reason}" if reason else ""
     seller.is_approved = False
     for p in Product.query.filter_by(seller_id=seller.id).all():
         p.is_active = False
-    db.session.commit()
-    return jsonify({"message": f"Seller '{seller.business_name}' approval revoked."}), 200
+    owner = User.query.get(seller.user_id)
+    _, email_sent = _notify_user_from_admin(
+        owner,
+        "Storefront Approval Revoked",
+        f"Your seller storefront '{seller.business_name}' approval has been suspended/revoked.{reason_suffix} Please contact Support for assistance.",
+        email_subject=f"KFarmer Storefront Status Update — '{seller.business_name}'",
+    )
+    return jsonify({
+        "message": f"Seller '{seller.business_name}' approval revoked.",
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/sellers/<int:seller_id>/decline", methods=["POST"])
@@ -2116,35 +2272,22 @@ def admin_decline_seller(current_user, seller_id):
         db.session.delete(p)
 
     db.session.delete(seller)
-
+    email_sent = False
     if owner:
         reason_suffix = f" Reason: {reason}" if reason else ""
-        notice = SupportTicket(
-            user_id=owner.id,
-            subject="Shop / Seller Application Declined",
-            message=f"[ADMIN MESSAGE]: Your seller application for '{biz_name}' was declined.{reason_suffix} You can update your details and re-apply anytime.",
-            is_resolved=True,
+        _, email_sent = _notify_user_from_admin(
+            owner,
+            "Shop / Seller Application Declined",
+            f"Your seller application for '{biz_name}' was declined.{reason_suffix} You can update your details and re-apply anytime.",
+            email_subject=f"KFarmer Shop Application Update — '{biz_name}'",
         )
-        db.session.add(notice)
-        if has_email_provider() and owner.email:
-            outbox = enqueue_email(
-                owner.email,
-                f"KFarmer Shop Application Update — '{biz_name}'",
-                (
-                    f"Hello {owner.full_name or 'KFarmer Member'},\n\n"
-                    f"Your seller application for '{biz_name}' was declined by Administration."
-                    f"{reason_suffix}\n\n"
-                    f"Your buyer account remains active and you may re-apply anytime."
-                ),
-            )
-            db.session.commit()
-            deliver_email_now(outbox.id)
-        else:
-            db.session.commit()
     else:
         db.session.commit()
 
-    return jsonify({"message": f"Seller application '{biz_name}' declined and removed."}), 200
+    return jsonify({
+        "message": f"Seller application '{biz_name}' declined and removed.",
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/verify/<int:seller_id>", methods=["POST"])
@@ -2155,8 +2298,16 @@ def admin_verify_seller(current_user, seller_id):
     seller = SellerProfile.query.get_or_404(seller_id)
     seller.is_verified = True
     seller.is_approved = True
-    db.session.commit()
-    return jsonify({"message": f"Seller '{seller.business_name}' granted Verification Badge."}), 200
+    owner = User.query.get(seller.user_id)
+    _, email_sent = _notify_user_from_admin(
+        owner,
+        "Verified Seller Badge Granted",
+        f"Your storefront '{seller.business_name}' has been officially verified by KFarmer Administration.",
+    )
+    return jsonify({
+        "message": f"Seller '{seller.business_name}' granted Verification Badge.",
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/unverify/<int:seller_id>", methods=["POST"])
@@ -2166,8 +2317,16 @@ def admin_unverify_seller(current_user, seller_id):
         return jsonify({"error": "Admin only."}), 403
     seller = SellerProfile.query.get_or_404(seller_id)
     seller.is_verified = False
-    db.session.commit()
-    return jsonify({"message": f"Verification Badge removed from '{seller.business_name}'."}), 200
+    owner = User.query.get(seller.user_id)
+    _, email_sent = _notify_user_from_admin(
+        owner,
+        "Verification Badge Removed",
+        f"The Verified Seller badge has been removed from '{seller.business_name}'. You may re-submit updated documents in Shop Settings.",
+    )
+    return jsonify({
+        "message": f"Verification Badge removed from '{seller.business_name}'.",
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/reviews", methods=["GET"])
@@ -2319,27 +2478,26 @@ def admin_reply_support(current_user, ticket_id):
     reply_text = normalize_unicode(data.get("reply") or data.get("message") or "").strip()
 
     ticket.is_resolved = True
+    email_sent = False
     if reply_text:
-        notice = SupportTicket(
-            user_id=ticket.user_id,
-            subject=f"Re: {ticket.subject}"[:150],
-            message=f"[ADMIN MESSAGE]: {reply_text}",
-            is_resolved=True,
-        )
-        db.session.add(notice)
         target_user = User.query.get(ticket.user_id)
-        if target_user and target_user.email and has_email_provider():
-            outbox = enqueue_email(
-                target_user.email,
-                f"KFarmer Support Reply: {ticket.subject}",
-                f"Hello {target_user.full_name or 'KFarmer Member'},\n\n{reply_text}\n\nKFarmer Support",
-            )
-            db.session.commit()
-            deliver_email_now(outbox.id)
-            return jsonify({"message": "Reply sent and ticket marked resolved."}), 200
+        _, email_sent = _notify_user_from_admin(
+            target_user,
+            f"Re: {ticket.subject}"[:150],
+            reply_text,
+            email_subject=f"KFarmer Support Reply: {ticket.subject}",
+        )
+    else:
+        db.session.commit()
 
-    db.session.commit()
-    return jsonify({"message": "Reply sent securely and ticket marked resolved."}), 200
+    return jsonify({
+        "message": (
+            "Reply delivered to user's inbox and email; ticket marked resolved."
+            if email_sent
+            else "Reply delivered to user's inbox and ticket marked resolved."
+        ),
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/users", methods=["GET"])
@@ -2499,24 +2657,15 @@ def admin_message_user(current_user, user_id):
     message = normalize_unicode(data.get("message") or "").strip()
     if not message:
         return jsonify({"error": "Message content is required."}), 400
-    ticket = SupportTicket(
-        user_id=target.id,
-        subject=subject,
-        message=f"[ADMIN MESSAGE]: {message}",
-        is_resolved=True,
-    )
-    db.session.add(ticket)
-    if target.email and has_email_provider():
-        outbox = enqueue_email(
-            target.email,
-            subject,
-            f"Hello {target.full_name or 'KFarmer Member'},\n\n{message}\n\nKFarmer Administration",
-        )
-        db.session.commit()
-        deliver_email_now(outbox.id)
-    else:
-        db.session.commit()
-    return jsonify({"message": f"Direct message sent to {target.email}."}), 200
+    _, email_sent = _notify_user_from_admin(target, subject, message)
+    return jsonify({
+        "message": (
+            f"Direct message delivered to {target.email} (inbox & email)."
+            if email_sent
+            else f"Direct message delivered to {target.email}'s inbox."
+        ),
+        "email_sent": email_sent,
+    }), 200
 
 
 @main_bp.route("/api/admin/users/batch", methods=["POST"])

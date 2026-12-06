@@ -101,7 +101,13 @@ h1, h2, h3, h4, h5, h6 {
 .kf-svg-icon-sm {
     width: 15px;
     height: 15px;
+    stroke: currentColor;
     stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    display: inline-block;
+    vertical-align: middle;
 }
 .kf-svg-icon-lg {
     width: 24px;
@@ -252,6 +258,12 @@ img { max-width: 100%; display: block; }
     transition: all 0.2s;
     box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     padding: 0;
+}
+#kf-theme-icon-sun,
+#kf-theme-icon-moon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 .kf-header-theme-toggle:hover {
     border-color: var(--green-600);
@@ -1084,6 +1096,9 @@ body.dark-mode .kf-user-pill:hover {
 body.dark-mode .kf-header-heart svg,
 body.dark-mode .kf-header-theme-toggle svg {
     stroke: #cbd5e1 !important;
+}
+body.dark-mode #kf-theme-icon-sun svg {
+    stroke: #fbbf24 !important;
 }
 body.dark-mode .kf-user-name {
     color: #f8fafc !important;
@@ -2276,4 +2291,82 @@ body.dark-mode .kf-ad-modal-store-link {
 
 body.dark-mode .kf-ad-modal-desc {
     color: #e2e8f0 !important;
+}
+
+/* Terms Page & Shared 19-Section Terms Styling */
+.kf-terms-page-card {
+    max-width: 820px;
+    margin: 18px auto 50px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    box-shadow: var(--shadow-soft);
+}
+
+.kf-terms-page-header h2 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.kf-terms-page-meta {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--ink-500);
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.kf-terms-section {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.kf-terms-section:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.kf-terms-section h4 {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.kf-terms-section p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink-700);
+    line-height: 1.55;
+}
+
+.kf-terms-page-actions {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+body.dark-mode .kf-terms-page-card {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+    color: #f1f5f3 !important;
+}
+
+body.dark-mode .kf-terms-page-meta,
+body.dark-mode .kf-terms-section,
+body.dark-mode .kf-terms-page-actions {
+    border-color: #335941 !important;
+}
+
+body.dark-mode .kf-terms-page-header h2,
+body.dark-mode .kf-terms-section h4 {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-terms-page-meta,
+body.dark-mode .kf-terms-section p {
+    color: #cbd5e1 !important;
 }

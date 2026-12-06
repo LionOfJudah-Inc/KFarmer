@@ -12,7 +12,8 @@
 </section>
 
 <div class="category-bar hidden" id="category-bar">
-    <button class="category-btn active" id="btn-cat-all" onclick="setCategory('', this)">All Categories</button>
+    <button class="category-btn" id="btn-cat-home" onclick="setCategory('', this)">Categories</button>
+    <button class="category-btn" id="btn-cat-all-products" onclick="showAllProducts(this)">All Products</button>
     <button class="category-btn deals-btn" id="btn-cat-deals" onclick="showDealsOnly(this)">Flash Deals</button>
     <button class="category-btn" onclick="setCategory(1, this)">Tubers</button>
     <button class="category-btn" onclick="setCategory(2, this)">Grains</button>
@@ -35,6 +36,7 @@
 
 <div id="home-categories">
     <div class="home-categories-grid">
+        <div class="home-category-card all-products-card" id="home-all-products-btn" onclick="showAllProducts()"><h3>All Products</h3></div>
         <div class="home-category-card deals-card" onclick="showDealsOnly()"><h3>Flash Deals</h3></div>
         <div class="home-category-card" onclick="setCategory(1, null)"><h3>Tubers</h3></div>
         <div class="home-category-card" onclick="setCategory(2, null)"><h3>Grains</h3></div>
@@ -290,6 +292,31 @@
 
     let currentCategoryId = '';
     let dealsOnly = false;
+    let viewingAllProducts = false;
+    const CATEGORY_NAMES = {
+        1: 'Tubers',
+        2: 'Grains',
+        3: 'Vegetables',
+        4: 'Fruits',
+        5: 'Livestock',
+        6: 'Poultry',
+        7: 'Fertilizers'
+    };
+
+    function showAllProducts(btn) {
+        dealsOnly = false;
+        viewingAllProducts = true;
+        currentCategoryId = '';
+        document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+        const allBtn = btn || document.getElementById('btn-cat-all-products');
+        if (allBtn) allBtn.classList.add('active');
+
+        hideEl(document.getElementById('home-categories'));
+        hideEl(document.getElementById('home-deals-banner'));
+        showEl(document.getElementById('catalog-sections'), 'block');
+        showEl(document.getElementById('category-bar'), 'flex');
+        fetchProducts();
+    }
 
     function showDealsOnly(btn) {
         const token = localStorage.getItem('kfarmer_access');
@@ -299,6 +326,7 @@
         }
 
         dealsOnly = true;
+        viewingAllProducts = false;
         currentCategoryId = '';
         document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
         const dealBtn = document.getElementById('btn-cat-deals');
@@ -314,6 +342,7 @@
 
     function setCategory(id, btn) {
         dealsOnly = false;
+        viewingAllProducts = false;
         currentCategoryId = id;
         document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
@@ -373,6 +402,12 @@
             const sectionFlash = document.getElementById('section-flash-deals');
             const sectionTop = document.getElementById('section-top-rated');
             const sectionAll = document.getElementById('section-all-products');
+            const sectionAllHeading = sectionAll ? sectionAll.querySelector('h2') : null;
+            if (sectionAllHeading) {
+                sectionAllHeading.innerText = currentCategoryId
+                    ? (CATEGORY_NAMES[parseInt(currentCategoryId)] || 'Category Products')
+                    : 'All Products';
+            }
             
             gridAll.innerHTML = '';
             gridFlash.innerHTML = '';
@@ -389,7 +424,7 @@
                         <div class="deals-empty-box">
                             <h3>No Active Flash Deals</h3>
                             <p>There are currently no active limited-time discount specials.</p>
-                            <button class="btn-primary btn-browse-all" onclick="setCategory('', document.getElementById('btn-cat-all'))">Browse All Produce</button>
+                            <button class="btn-primary btn-browse-all" onclick="showAllProducts()">Browse All Produce</button>
                         </div>
                     `;
                 } else {
@@ -404,6 +439,11 @@
             let hasTop = false;
 
             products.forEach(product => {
+                if (viewingAllProducts && !dealsOnly) {
+                    gridAll.appendChild(renderCard(product, myUserId));
+                    return;
+                }
+
                 let hasDiscount = (product.discount_price_pesewas && product.discount_price_pesewas < product.price_pesewas);
                 let isFlashDeal = false;
                 if (hasDiscount) {
@@ -441,10 +481,14 @@
                         <div class="deals-empty-box">
                             <h3>No Active Flash Deals</h3>
                             <p>There are currently no active limited-time discount specials.</p>
-                            <button class="btn-primary btn-browse-all" onclick="setCategory('', document.getElementById('btn-cat-all'))">Browse All Produce</button>
+                            <button class="btn-primary btn-browse-all" onclick="showAllProducts()">Browse All Produce</button>
                         </div>
                     `;
                 }
+            } else if (viewingAllProducts) {
+                hideEl(sectionFlash);
+                hideEl(sectionTop);
+                showEl(sectionAll, 'block');
             } else {
                 if (hasFlash) showEl(sectionFlash, 'block'); else hideEl(sectionFlash);
                 if (hasTop) showEl(sectionTop, 'block'); else hideEl(sectionTop);

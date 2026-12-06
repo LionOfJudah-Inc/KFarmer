@@ -1,3 +1,4 @@
+import gzip
 import os
 
 try:
@@ -6,7 +7,7 @@ try:
 except ImportError:
     pass
 
-from flask import Flask
+from flask import Flask, request
 from flask_socketio import SocketIO
 from sqlalchemy import text
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -39,12 +40,14 @@ elif db_uri.startswith("postgresql://"):
 
 app.config["SQLALCHEMY_DATABASE_URI"] = db_uri
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600
 # Invariant 5: Resource discipline & connection pool throttling for low-spec VPS
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_size": 5,
     "max_overflow": 10,
     "pool_timeout": 30,
     "pool_recycle": 1800,
+    "pool_pre_ping": True,
 }
 
 # 3. Connect DB, Blueprints, & Sockets
@@ -58,6 +61,22 @@ def set_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(self), camera=()")
+
+    if (
+        not response.direct_passthrough
+        and response.status_code == 200
+        and "Content-Encoding" not in response.headers
+        and "gzip" in request.headers.get("Accept-Encoding", "").lower()
+    ):
+        mimetype = response.mimetype or ""
+        if mimetype.startswith("text/") or mimetype in ("application/json", "application/javascript"):
+            raw_data = response.get_data()
+            if len(raw_data) > 1024:
+                compressed = gzip.compress(raw_data, compresslevel=5)
+                response.set_data(compressed)
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Length"] = str(len(compressed))
+                response.vary.add("Accept-Encoding")
     return response
 
 

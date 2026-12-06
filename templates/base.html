@@ -366,8 +366,10 @@
             const sunIcon = document.getElementById('kf-theme-icon-sun');
             const moonIcon = document.getElementById('kf-theme-icon-moon');
             if (sunIcon && moonIcon) {
-                sunIcon.style.display = isDark ? 'inline-block' : 'none';
-                moonIcon.style.display = isDark ? 'none' : 'inline-block';
+                sunIcon.classList.toggle('hidden', !isDark);
+                moonIcon.classList.toggle('hidden', isDark);
+                sunIcon.style.display = '';
+                moonIcon.style.display = '';
             }
 
             // Sync Settings toggle if present on page
@@ -480,6 +482,10 @@
         // LOGOUT LOGIC
         async function logoutUser() {
             const token = localStorage.getItem('kfarmer_access');
+            try {
+                sessionStorage.removeItem('kf_me_cache');
+                sessionStorage.removeItem('kf_ticker_cache');
+            } catch (e) {}
             if (token) {
                 try {
                     await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
@@ -490,7 +496,59 @@
             window.location.href = '/login';
         }
 
-        // INIT AUTH STATUS & SAVED COUNT
+        function _applyMeShellUI(meData) {
+            if (!meData) return;
+            if (meData.region) localStorage.setItem('kfarmer_user_region', meData.region);
+
+            const savedBadge = document.getElementById('kf-saved-count');
+            if (savedBadge && typeof meData.saved_count === 'number') {
+                savedBadge.innerText = meData.saved_count;
+            }
+
+            const chatDot = document.getElementById('kf-chat-unread');
+            if (chatDot && typeof meData.unread_chat_count === 'number') {
+                chatDot.hidden = !(meData.unread_chat_count > 0);
+            }
+
+            const nameEl = document.getElementById('kf-header-name');
+            const avatarEl = document.getElementById('kf-header-avatar');
+            if (nameEl) nameEl.innerText = meData.full_name || (meData.email ? meData.email.split('@')[0] : 'My Account');
+            if (avatarEl && (meData.profile_picture_url || meData.profile_picture)) {
+                const avSrc = meData.profile_picture_url || `/api/media/${meData.profile_picture}`;
+                avatarEl.innerHTML = `<img src="${avSrc}" class="avatar-img">`;
+            }
+
+            const sellerSection = document.getElementById('kf-seller-drawer-section');
+            const upgradeSection = document.getElementById('kf-upgrade-drawer-section');
+            const storeLink = document.getElementById('kf-view-store-link');
+            if (meData.is_seller && meData.seller_id) {
+                if (sellerSection) sellerSection.hidden = false;
+                if (upgradeSection) upgradeSection.hidden = true;
+                if (storeLink) storeLink.href = `/store/${meData.seller_id}`;
+
+                const shopTitleEl = document.getElementById('kf-drawer-shop-title');
+                const storeTitleEl = document.getElementById('kf-drawer-store-title');
+                const bName = meData.business_name || 'My';
+                const sType = (meData.seller_type || 'shop').toLowerCase();
+
+                let shopLabel = `${bName} Shop Settings`;
+                let storeLabel = `View ${bName} Store`;
+                if (sType === 'warehouse') {
+                    shopLabel = `${bName} Warehouse Settings`;
+                    storeLabel = `View ${bName} Warehouse`;
+                } else if (sType === 'farmer') {
+                    shopLabel = `${bName} Farm Settings`;
+                    storeLabel = `View ${bName} Farm`;
+                }
+                if (shopTitleEl) shopTitleEl.innerText = shopLabel;
+                if (storeTitleEl) storeTitleEl.innerText = storeLabel;
+            } else {
+                if (sellerSection) sellerSection.hidden = true;
+                if (upgradeSection) upgradeSection.hidden = false;
+            }
+        }
+
+        // INIT AUTH STATUS, SAVED COUNT & UNREAD BADGE (SINGLE FAST CALL + INSTANT CACHE)
         document.addEventListener('DOMContentLoaded', async () => {
             const isDark = localStorage.getItem('kfarmer_theme') === 'dark';
             applyGlobalTheme(isDark);
@@ -502,15 +560,12 @@
             const sellerSection = document.getElementById('kf-seller-drawer-section');
             const upgradeSection = document.getElementById('kf-upgrade-drawer-section');
             const adminLink = document.getElementById('kf-admin-drawer-link');
-            const storeLink = document.getElementById('kf-view-store-link');
-            const savedBadge = document.getElementById('kf-saved-count');
 
             if (token) {
                 if (unauthGroup) unauthGroup.hidden = true;
                 if (authPill) authPill.hidden = false;
                 if (logoutDrawerBtn) logoutDrawerBtn.hidden = false;
 
-                // Decode Token for role
                 try {
                     const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
                     const payload = JSON.parse(window.atob(base64));
@@ -519,71 +574,35 @@
                     }
                 } catch(e) {}
 
-                // Fetch Saved Items Count
+                const tokSig = token.slice(-16);
                 try {
-                    const resCount = await fetch('/api/saved_items/count', {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    if (resCount.ok) {
-                        const countData = await resCount.json();
-                        if (savedBadge) savedBadge.innerText = countData.count || 0;
+                    const cachedRaw = sessionStorage.getItem('kf_me_cache');
+                    if (cachedRaw) {
+                        const cached = JSON.parse(cachedRaw);
+                        if (cached && cached.sig === tokSig && (Date.now() - cached.ts) < 45000 && cached.data) {
+                            _applyMeShellUI(cached.data);
+                        }
                     }
                 } catch(e) {}
 
-                // Fetch User & Seller Profile
                 try {
-                    const resMe = await fetch('/api/me', {
+                    window.__kfMePromise = fetch('/api/me', {
                         headers: { 'Authorization': `Bearer ${token}` }
-                    });
-                    if (resMe.ok) {
+                    }).then(async (resMe) => {
+                        if (!resMe.ok) return { ok: false, status: resMe.status, data: null };
                         const meData = await resMe.json();
-                        if (meData.region) localStorage.setItem('kfarmer_user_region', meData.region);
-                        const nameEl = document.getElementById('kf-header-name');
-                        const avatarEl = document.getElementById('kf-header-avatar');
-                        if (nameEl) nameEl.innerText = meData.full_name || meData.email.split('@')[0];
-                        if (avatarEl && (meData.profile_picture_url || meData.profile_picture)) {
-                            const avSrc = meData.profile_picture_url || `/api/media/${meData.profile_picture}`;
-                            avatarEl.innerHTML = `<img src="${avSrc}" class="avatar-img">`;
-                        }
-
-                        // Check Seller status
-                        if (meData.is_seller && meData.seller_id) {
-                            if (sellerSection) sellerSection.hidden = false;
-                            if (upgradeSection) upgradeSection.hidden = true;
-                            if (storeLink) storeLink.href = `/store/${meData.seller_id}`;
-
-                            // Dynamic Shop/Warehouse label in More drawer
-                            const shopTitleEl = document.getElementById('kf-drawer-shop-title');
-                            const storeTitleEl = document.getElementById('kf-drawer-store-title');
-                            const bName = meData.business_name || 'My';
-                            const sType = (meData.seller_type || 'shop').toLowerCase();
-                            
-                            let shopLabel = `${bName} Shop Settings`;
-                            let storeLabel = `View ${bName} Store`;
-                            if (sType === 'warehouse') {
-                                shopLabel = `${bName} Warehouse Settings`;
-                                storeLabel = `View ${bName} Warehouse`;
-                            } else if (sType === 'farmer') {
-                                shopLabel = `${bName} Farm Settings`;
-                                storeLabel = `View ${bName} Farm`;
-                            }
-                            if (shopTitleEl) shopTitleEl.innerText = shopLabel;
-                            if (storeTitleEl) storeTitleEl.innerText = storeLabel;
-                        } else {
-                            if (sellerSection) sellerSection.hidden = true;
-                            if (upgradeSection) upgradeSection.hidden = false;
-                        }
-                    }
-
-                    const unreadRes = await fetch('/api/chat/unread-count', {
-                        headers: { 'Authorization': `Bearer ${token}` }
+                        return { ok: true, status: resMe.status, data: meData };
                     });
-                    if (unreadRes.ok) {
-                        const unreadData = await unreadRes.json();
-                        const chatDot = document.getElementById('kf-chat-unread');
-                        if (chatDot) {
-                            chatDot.hidden = !(unreadData && unreadData.unread_count > 0);
-                        }
+                    const result = await window.__kfMePromise;
+                    if (result && result.ok && result.data) {
+                        _applyMeShellUI(result.data);
+                        try {
+                            sessionStorage.setItem('kf_me_cache', JSON.stringify({
+                                sig: tokSig,
+                                ts: Date.now(),
+                                data: result.data
+                            }));
+                        } catch(e) {}
                     }
                 } catch(e) {}
             } else {
@@ -602,57 +621,84 @@
 
         document.addEventListener('DOMContentLoaded', loadMarqueeTicker);
 
+        function _renderMarqueeTickerItems(items) {
+            window.__tickerStore = items;
+            const track = document.getElementById('kf-marquee-track');
+            if (!track) return;
+
+            if (!items || items.length === 0) {
+                track.innerHTML = `
+                    <span class="kf-marquee-item">
+                        <span class="item-badge item-badge-ann">MARKETPLACE</span>
+                        <span class="item-text">KFarmer Direct Agricultural Trading • Safe 3-Step Handshake Deals</span>
+                    </span>
+                `;
+                return;
+            }
+
+            const token = localStorage.getItem('kfarmer_access');
+            const isLoggedIn = !!token;
+
+            let html = '';
+            items.forEach((item, index) => {
+                let badgeClass = item.type === 'deal' ? 'item-badge-deal' : 'item-badge-ann';
+                let badgeText = item.badge;
+                let text = item.short_text;
+                let hint = 'Tap to view';
+
+                if (item.type === 'deal' && !isLoggedIn) {
+                    badgeText = 'Member Deal';
+                    text = item.teaser_text || `FLASH DEAL: ${item.title} • Limited-Time Offer • Sign in to claim discount & order`;
+                    hint = 'Sign in to unlock';
+                }
+
+                html += `
+                    <span class="kf-marquee-item" onclick="openTickerItem(${index})" role="button" tabindex="0">
+                        <span class="item-badge ${badgeClass}">${badgeText}</span>
+                        <span class="item-text">${text}</span>
+                        <span class="item-hint">${hint}</span>
+                    </span>
+                `;
+            });
+
+            track.innerHTML = html + html;
+        }
+
         async function loadMarqueeTicker() {
             try {
                 const userRegion = localStorage.getItem('kfarmer_user_region') || '';
-                const tickerUrl = '/api/ticker' + (userRegion ? `?region=${encodeURIComponent(userRegion)}&_t=${Date.now()}` : `?_t=${Date.now()}`);
-                const res = await fetch(tickerUrl, { cache: 'no-store' });
+                const isLoggedIn = !!localStorage.getItem('kfarmer_access');
+                try {
+                    const cachedTicker = sessionStorage.getItem('kf_ticker_cache');
+                    if (cachedTicker) {
+                        const parsed = JSON.parse(cachedTicker);
+                        if (
+                            parsed &&
+                            parsed.region === userRegion &&
+                            parsed.auth === isLoggedIn &&
+                            (Date.now() - parsed.ts) < 60000 &&
+                            Array.isArray(parsed.items)
+                        ) {
+                            _renderMarqueeTickerItems(parsed.items);
+                            return;
+                        }
+                    }
+                } catch(e) {}
+
+                const tickerUrl = '/api/ticker' + (userRegion ? `?region=${encodeURIComponent(userRegion)}` : '');
+                const res = await fetch(tickerUrl);
                 if (!res.ok) return;
                 const data = await res.json();
                 const items = data.items || [];
-                window.__tickerStore = items;
-
-                const track = document.getElementById('kf-marquee-track');
-                if (!track) return;
-
-                if (items.length === 0) {
-                    track.innerHTML = `
-                        <span class="kf-marquee-item">
-                            <span class="item-badge item-badge-ann">MARKETPLACE</span>
-                            <span class="item-text">KFarmer Direct Agricultural Trading • Safe 3-Step Handshake Deals</span>
-                        </span>
-                    `;
-                    return;
-                }
-
-                const token = localStorage.getItem('kfarmer_access');
-                const isLoggedIn = !!token;
-
-                let html = '';
-                items.forEach((item, index) => {
-                    let badgeClass = item.type === 'deal' ? 'item-badge-deal' : 'item-badge-ann';
-                    let badgeText = item.badge;
-                    let text = item.short_text;
-                    let hint = 'Tap to view';
-
-                    if (item.type === 'deal' && !isLoggedIn) {
-                        badgeText = 'Member Deal';
-                        text = item.teaser_text || `FLASH DEAL: ${item.title} • Limited-Time Offer • Sign in to claim discount & order`;
-                        hint = 'Sign in to unlock';
-                    }
-
-                    html += `
-                        <span class="kf-marquee-item" onclick="openTickerItem(${index})" role="button" tabindex="0">
-                            <span class="item-badge ${badgeClass}">${badgeText}</span>
-                            <span class="item-text">${text}</span>
-                            <span class="item-hint">${hint}</span>
-                        </span>
-                    `;
-                });
-
-                // Duplicate items once to create a seamless infinite scrolling sequence
-                track.innerHTML = html + html;
-
+                _renderMarqueeTickerItems(items);
+                try {
+                    sessionStorage.setItem('kf_ticker_cache', JSON.stringify({
+                        region: userRegion,
+                        auth: isLoggedIn,
+                        ts: Date.now(),
+                        items: items
+                    }));
+                } catch(e) {}
             } catch(e) {
                 console.error("Ticker load error:", e);
             }

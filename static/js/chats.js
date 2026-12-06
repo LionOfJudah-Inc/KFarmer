@@ -14,6 +14,8 @@ let currentBlockedByPartner = false;
 let currentProductId = null;
 let myUserId = null;
 let allThreadsData = [];
+let allAdminNotices = [];
+let viewingAdminNotices = false;
 let typingTimeout = null;
 let partnerTypingFallbackTimer = null;
 let isCurrentlyTyping = false;
@@ -235,6 +237,7 @@ function backToThreadList() {
     currentBlockedByMe = false;
     currentBlockedByPartner = false;
     currentProductId = null;
+    viewingAdminNotices = false;
     showThreadList();
     loadThreads();
 }
@@ -655,11 +658,14 @@ async function initiateProductChat(productId) {
 async function loadThreads() {
     const list = document.getElementById('thread-list');
     try {
-        const response = await fetch('/api/chat/threads', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const threads = await response.json();
+        const [threadsRes, noticesRes] = await Promise.all([
+            fetch('/api/chat/threads', { headers: { 'Authorization': `Bearer ${token}` } }),
+            fetch('/api/my-notices', { headers: { 'Authorization': `Bearer ${token}` } }).catch(() => null),
+        ]);
+        const threads = threadsRes.ok ? await threadsRes.json() : [];
+        const notices = (noticesRes && noticesRes.ok) ? await noticesRes.json() : [];
         allThreadsData = Array.isArray(threads) ? threads : [];
+        allAdminNotices = Array.isArray(notices) ? notices : [];
         renderThreadList();
         syncGlobalUnreadDot();
     } catch (e) {
@@ -667,6 +673,114 @@ async function loadThreads() {
             list.innerHTML = '<p class="chat-placeholder-error">Error loading conversations.</p>';
         }
     }
+}
+
+function openAdminNoticesThread() {
+    stopTypingSignal();
+    hidePartnerTyping();
+    cancelVoiceRecording();
+    viewingAdminNotices = true;
+    currentThreadId = null;
+    currentPartnerUserId = null;
+    currentPartnerName = 'KFarmer Administration';
+    currentBlockedByMe = false;
+    currentBlockedByPartner = false;
+    currentProductId = null;
+
+    showActiveThread();
+
+    const titleEl = document.getElementById('chat-header-title');
+    const avatarEl = document.getElementById('chat-header-avatar');
+    const dotEl = document.getElementById('chat-header-dot');
+    const statusEl = document.getElementById('chat-header-status');
+    const actionsEl = document.getElementById('chat-header-actions');
+    const pinnedEl = document.getElementById('pinned-product-banner');
+    const safetyEl = document.getElementById('chat-safety-banner');
+    const blockedEl = document.getElementById('chat-blocked-banner');
+    const quickChips = document.getElementById('chat-quick-chips');
+    const input = document.getElementById('chat-msg-input');
+    const sendBtn = document.getElementById('chat-send-btn');
+    const photoBtn = document.getElementById('chat-photo-btn');
+    const voiceBtn = document.getElementById('chat-voice-btn');
+
+    if (titleEl) titleEl.innerText = 'KFarmer Administration';
+    if (avatarEl) avatarEl.innerText = 'KF';
+    if (dotEl) {
+        dotEl.classList.remove('offline');
+        dotEl.classList.add('online');
+    }
+    if (statusEl) {
+        statusEl.classList.add('online');
+        statusEl.removeAttribute('data-ts');
+        statusEl.removeAttribute('data-ts-prefix');
+        statusEl.innerText = 'Official Messages & Support Replies';
+    }
+    if (pinnedEl) pinnedEl.classList.add('hidden');
+    if (safetyEl) safetyEl.classList.add('hidden');
+    if (blockedEl) blockedEl.classList.add('hidden');
+    if (quickChips) quickChips.classList.add('hidden');
+
+    if (input) {
+        input.disabled = true;
+        input.value = '';
+        input.placeholder = 'Official notices are read-only — tap Contact Support to reply';
+    }
+    if (sendBtn) sendBtn.disabled = true;
+    if (photoBtn) photoBtn.disabled = true;
+    if (voiceBtn) voiceBtn.disabled = true;
+
+    if (actionsEl) {
+        actionsEl.innerHTML = '';
+        const supportBtn = document.createElement('button');
+        supportBtn.type = 'button';
+        supportBtn.className = 'chat-header-action-btn unblock';
+        supportBtn.innerText = 'Contact Support';
+        supportBtn.onclick = () => {
+            if (typeof openSupportModal === 'function') openSupportModal();
+            else window.location.href = '/settings?tab=support';
+        };
+        actionsEl.appendChild(supportBtn);
+    }
+
+    const box = document.getElementById('chat-history');
+    if (!box) return;
+    box.innerHTML = '';
+
+    if (!allAdminNotices || allAdminNotices.length === 0) {
+        box.innerHTML = `
+            <div class="chat-empty-convo">
+                <p>No administrative messages yet.</p>
+                <p class="chat-empty-sub">Replies to your support tickets and account updates appear here.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const chronological = [...allAdminNotices].reverse();
+    chronological.forEach(n => {
+        const div = document.createElement('div');
+        div.className = 'msg-bubble msg-admin-notice';
+
+        const subjEl = document.createElement('div');
+        subjEl.className = 'msg-admin-subject';
+        subjEl.innerText = n.subject || 'Official Notice';
+
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'msg-admin-body';
+        bodyEl.innerText = n.message || '';
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'msg-time';
+        const tsIso = n.created_at || new Date().toISOString();
+        timeEl.setAttribute('data-ts', tsIso);
+        timeEl.innerText = formatRelativeTime(tsIso);
+
+        div.appendChild(subjEl);
+        div.appendChild(bodyEl);
+        div.appendChild(timeEl);
+        box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
 }
 
 function renderThreadList() {
@@ -681,11 +795,52 @@ function renderThreadList() {
             (t.last_message || '').toLowerCase().includes(q);
     });
 
+    const latestNotice = allAdminNotices && allAdminNotices.length > 0 ? allAdminNotices[0] : null;
+    const noticeMatchesQuery = !q || (latestNotice && allAdminNotices.some(n =>
+        'kfarmer administration official support'.includes(q) ||
+        (n.subject || '').toLowerCase().includes(q) ||
+        (n.message || '').toLowerCase().includes(q)
+    ));
+
     list.innerHTML = '';
+    if (latestNotice && noticeMatchesQuery) {
+        const adminRow = document.createElement('div');
+        adminRow.className = 'thread-row thread-row-admin';
+        adminRow.id = 'thread-item-admin-notices';
+        const nTime = latestNotice.created_at ? formatRelativeTime(latestNotice.created_at) : '';
+        const nPreview = escChatHtml(`${latestNotice.subject ? latestNotice.subject + ': ' : ''}${latestNotice.message || ''}`);
+        adminRow.innerHTML = `
+            <div class="thread-avatar-wrap">
+                <div class="thread-avatar thread-avatar-admin">KF</div>
+                <span class="presence-dot online"></span>
+            </div>
+            <div class="thread-main">
+                <div class="thread-top-line">
+                    <span class="thread-partner-name">KFarmer Administration</span>
+                    <div class="thread-top-right">
+                        <span class="thread-time" ${latestNotice.created_at ? `data-ts="${escChatHtml(latestNotice.created_at)}"` : ''}>${escChatHtml(nTime)}</span>
+                        <span class="thread-unread-badge">${allAdminNotices.length}</span>
+                    </div>
+                </div>
+                <div class="thread-mid-line">
+                    <span class="thread-admin-pill">Official Inbox</span>
+                </div>
+                <div class="thread-bottom-line">
+                    <span class="thread-preview">${nPreview}</span>
+                    <span class="thread-status-label online">Verified Admin</span>
+                </div>
+            </div>
+        `;
+        adminRow.onclick = openAdminNoticesThread;
+        list.appendChild(adminRow);
+    }
+
     if (filtered.length === 0) {
-        list.innerHTML = q
-            ? '<p class="chat-placeholder-text">No matching conversations found.</p>'
-            : '<p class="chat-placeholder-text">No conversations yet. Tap Message Seller on any product to start chatting!</p>';
+        if (!latestNotice || !noticeMatchesQuery) {
+            list.innerHTML = q
+                ? '<p class="chat-placeholder-text">No matching conversations found.</p>'
+                : '<p class="chat-placeholder-text">No conversations yet. Tap Message Seller on any product to start chatting!</p>';
+        }
         return;
     }
 
@@ -763,6 +918,7 @@ function updateHeaderPresence() {
 async function joinThread(threadId) {
     stopTypingSignal();
     hidePartnerTyping();
+    viewingAdminNotices = false;
     currentThreadId = threadId;
     showActiveThread();
 

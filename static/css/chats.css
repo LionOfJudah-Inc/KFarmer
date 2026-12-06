@@ -265,6 +265,49 @@
     flex-shrink: 0;
 }
 
+.thread-row-admin {
+    background: rgba(22, 163, 74, 0.05);
+}
+
+.thread-avatar-admin {
+    background: #15803d;
+    color: #ffffff;
+}
+
+.thread-admin-pill {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.msg-admin-notice {
+    align-self: flex-start;
+    max-width: 88%;
+    background: #ecfdf5;
+    border: 1px solid #86efac;
+    border-left: 4px solid #16a34a;
+    color: #064e3b;
+}
+
+.msg-admin-subject {
+    font-size: 13px;
+    font-weight: 800;
+    color: #14532d;
+    margin-bottom: 2px;
+}
+
+.msg-admin-body {
+    font-size: 13.5px;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
 .thread-bottom-line {
     display: flex;
     align-items: center;
@@ -949,6 +992,27 @@ body.dark-mode .chat-blocked-text {
 body.dark-mode .thread-blocked-pill {
     background: rgba(153, 27, 27, 0.35) !important;
     color: #fca5a5 !important;
+}
+
+body.dark-mode .thread-row-admin {
+    background: rgba(34, 197, 94, 0.1) !important;
+}
+
+body.dark-mode .thread-admin-pill {
+    background: rgba(245, 158, 11, 0.2) !important;
+    border-color: rgba(245, 158, 11, 0.4) !important;
+    color: #fde68a !important;
+}
+
+body.dark-mode .msg-admin-notice {
+    background: #173325 !important;
+    border-color: #335941 !important;
+    border-left-color: #22c55e !important;
+    color: #ecfdf5 !important;
+}
+
+body.dark-mode .msg-admin-subject {
+    color: #86efac !important;
 }
 
 body.dark-mode .chat-photo-btn {
