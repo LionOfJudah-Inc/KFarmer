@@ -228,6 +228,9 @@ function updateUserStats(users) {
     if (pillActive) pillActive.innerText = active;
     if (pillSusp) pillSusp.innerText = suspended;
     if (pillDel) pillDel.innerText = deleted;
+
+    const sideUsers = document.getElementById('side-stat-users');
+    if (sideUsers) sideUsers.innerText = active;
 }
 
 // Filter users table by search text and active tab
@@ -480,6 +483,28 @@ function openMsgModalById(userId) {
     openMsgModal(userId, email, name);
 }
 
+function messageFlagReporterById(flagId) {
+    const f = allFlagsData.find(x => parseInt(x.id) === parseInt(flagId));
+    if (!f || !f.reporter_id) return;
+    openMsgModal(
+        f.reporter_id,
+        f.reporter_email || '',
+        f.reporter_name || 'Reporter',
+        `Follow-up on Report #${f.id} — Evidence Requested`
+    );
+}
+
+function messageFlagTargetById(flagId) {
+    const f = allFlagsData.find(x => parseInt(x.id) === parseInt(flagId));
+    if (!f || !f.target_user_id) return;
+    openMsgModal(
+        f.target_user_id,
+        f.target_email || '',
+        f.target_name || 'Reported User',
+        `Notice Regarding Marketplace Report #${f.id}`
+    );
+}
+
 // Move user to soft-delete archive
 async function deleteUserAccount(userId, email) {
     const token = localStorage.getItem('kfarmer_access');
@@ -547,10 +572,10 @@ async function wipeUserPermanently(userId, email) {
 }
 
 // Open direct message dispatch modal
-function openMsgModal(userId, email, name) {
+function openMsgModal(userId, email, name, defaultSubject) {
     targetMsgUserId = userId;
-    document.getElementById('msg-modal-recipient').value = `${name} (${email})`;
-    document.getElementById('msg-modal-subject').value = 'Official Administrative Notice';
+    document.getElementById('msg-modal-recipient').value = email ? `${name} (${email})` : name;
+    document.getElementById('msg-modal-subject').value = defaultSubject || 'Official Administrative Notice';
     document.getElementById('msg-modal-content').value = '';
     const modal = document.getElementById('kf-msg-modal');
     modal.classList.remove('hidden');
@@ -574,7 +599,7 @@ function openMsgModal(userId, email, name) {
             });
             const data = await res.json();
             if (res.ok) {
-                alert("Message sent successfully to user!");
+                alert(data.message || "Message sent successfully to user!");
                 closeMsgModal();
             } else {
                 alert(data.error || 'Failed to send message.');
@@ -727,6 +752,9 @@ function updateSellerStats(sellers) {
     if (pillPending) pillPending.innerText = pending;
     if (pillApproved) pillApproved.innerText = approved;
     if (pillVerified) pillVerified.innerText = verified;
+
+    const sidePending = document.getElementById('side-stat-pending-sellers');
+    if (sidePending) sidePending.innerText = pending;
 }
 
 function switchSellerSegment(segment) {
@@ -1020,6 +1048,8 @@ async function loadAdminFlags() {
         const res = await fetch('/api/admin/flags', { headers: { 'Authorization': `Bearer ${token}` } });
         const data = await res.json();
         allFlagsData = Array.isArray(data) ? data : [];
+        const sideFlags = document.getElementById('side-stat-open-flags');
+        if (sideFlags) sideFlags.innerText = allFlagsData.filter(f => !f.resolved).length;
         const flagsTbody = document.getElementById('flags-table-body');
         const accountsTbody = document.getElementById('reported-accounts-body');
 
@@ -1043,7 +1073,13 @@ async function loadAdminFlags() {
                     const statusBadge = f.resolved
                         ? '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Resolved</span>'
                         : '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Pending</span>';
-                    const actionBtn = f.resolved ? '' : `<button type="button" onclick="resolveFlag(${f.id})" class="${TW_BTN_PRIMARY}">Mark Resolved</button>`;
+                    const msgReporterBtn = f.reporter_id
+                        ? `<button type="button" onclick="messageFlagReporterById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reporter</button>`
+                        : '';
+                    const msgTargetBtn = f.target_user_id
+                        ? `<button type="button" onclick="messageFlagTargetById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reported</button>`
+                        : '';
+                    const resolveBtn = f.resolved ? '' : `<button type="button" onclick="resolveFlag(${f.id})" class="${TW_BTN_PRIMARY}">Mark Resolved</button>`;
                     const catLabel = f.category_label || categoryLabels[f.category] || f.category || 'General Flag';
                     const evidenceLink = f.evidence_file
                         ? `<button type="button" onclick="openFlagDocById(${f.id})" class="${TW_BTN_OUTLINE}">View Doc</button>`
@@ -1054,13 +1090,20 @@ async function loadAdminFlags() {
                             <td class="py-3 px-3 font-semibold text-slate-700">#${f.id}</td>
                             <td class="py-3 px-3">
                                 <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">${escHtml((f.target || '').toUpperCase())}</span>
-                                <div class="text-xs text-slate-600 mt-0.5 font-medium">${escHtml(f.target_name || '')}</div>
+                                <div class="text-xs text-slate-800 mt-0.5 font-semibold">${escHtml(f.target_name || '')}</div>
+                                <div class="text-xs text-slate-400">By: ${escHtml(f.reporter_name || 'Member')}</div>
                             </td>
                             <td class="py-3 px-3 font-bold text-slate-800">${escHtml(catLabel)}</td>
                             <td class="py-3 px-3 max-w-xs text-slate-600">${escHtml(f.reason || '')}</td>
                             <td class="py-3 px-3">${evidenceLink}</td>
                             <td class="py-3 px-3">${statusBadge}</td>
-                            <td class="py-3 px-3 text-right">${actionBtn}</td>
+                            <td class="py-3 px-3 text-right">
+                                <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                    ${msgReporterBtn}
+                                    ${msgTargetBtn}
+                                    ${resolveBtn}
+                                </div>
+                            </td>
                         </tr>
                     `;
                 });
@@ -1085,6 +1128,12 @@ async function loadAdminFlags() {
                         ? `<button type="button" onclick="openFlagDocById(${f.id})" class="${TW_BTN_OUTLINE}">View Doc</button>`
                         : '<span class="text-xs text-slate-400">No Document</span>';
 
+                    const msgReporterBtn = f.reporter_id
+                        ? `<button type="button" onclick="messageFlagReporterById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reporter</button>`
+                        : '';
+                    const msgTargetBtn = f.target_user_id
+                        ? `<button type="button" onclick="messageFlagTargetById(${f.id})" class="${TW_BTN_OUTLINE}">Msg Reported</button>`
+                        : '';
                     const suspendBtn = f.target_user_id
                         ? `<button type="button" onclick="toggleUserStatus(${f.target_user_id})" class="${TW_BTN_WARNING}">Suspend / Toggle</button>`
                         : '';
@@ -1110,6 +1159,8 @@ async function loadAdminFlags() {
                             <td class="py-3 px-3">${statusBadge}</td>
                             <td class="py-3 px-3 text-right">
                                 <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                    ${msgReporterBtn}
+                                    ${msgTargetBtn}
                                     ${suspendBtn}
                                     ${resolveBtn}
                                 </div>
@@ -1149,6 +1200,8 @@ async function loadSupportTickets() {
         const response = await fetch('/api/admin/support', { headers: { 'Authorization': `Bearer ${token}` } });
         const data = await response.json();
         allTicketsData = Array.isArray(data) ? data : [];
+        const sideTickets = document.getElementById('side-stat-open-tickets');
+        if (sideTickets) sideTickets.innerText = allTicketsData.filter(t => !t.resolved).length;
         const box = document.getElementById('kf-support-box');
         box.innerHTML = '';
 

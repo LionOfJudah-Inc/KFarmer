@@ -530,6 +530,15 @@ def reset_password():
     return jsonify({"message": "Password reset successfully! You can now sign in."}), 200
 
 
+def _resolve_user_avatar(user_obj, seller_prof=None):
+    """Return uploaded profile photo filename from User or linked SellerProfile."""
+    if user_obj and getattr(user_obj, "profile_picture", None):
+        return user_obj.profile_picture
+    if seller_prof and getattr(seller_prof, "profile_picture", None):
+        return seller_prof.profile_picture
+    return None
+
+
 @main_bp.route("/api/me", methods=["GET"])
 @token_required
 def get_me(current_user):
@@ -552,6 +561,7 @@ def get_me(current_user):
         if user_thread_ids
         else 0
     )
+    pic = _resolve_user_avatar(current_user, sp)
     return jsonify({
         "id": current_user.id,
         "email": current_user.email,
@@ -567,8 +577,8 @@ def get_me(current_user):
         "business_name": sp.business_name if sp else None,
         "is_approved": sp.is_approved if sp else False,
         "is_verified": sp.is_verified if sp else False,
-        "profile_picture": sp.profile_picture if sp else None,
-        "profile_picture_url": f"/api/media/{sp.profile_picture}" if (sp and sp.profile_picture) else None,
+        "profile_picture": pic,
+        "profile_picture_url": f"/api/media/{pic}" if pic else None,
         "business_certificate": sp.business_certificate if sp else None,
         "saved_count": saved_count,
         "unread_chat_count": unread_chat_count,
@@ -758,7 +768,11 @@ def upgrade_seller(current_user):
 @main_bp.route("/api/media/<path:filename>", methods=["GET"])
 def serve_public_media(filename):
     safe_name = os.path.basename(filename or "").strip()
-    if not safe_name or not (safe_name.startswith("seller_") or safe_name.startswith("prod_")):
+    if not safe_name or not (
+        safe_name.startswith("seller_")
+        or safe_name.startswith("prod_")
+        or safe_name.startswith("user_")
+    ):
         return jsonify({"error": "Forbidden media access."}), 403
 
     doc = UploadedDocument.query.filter_by(filename=safe_name).first()
@@ -783,8 +797,6 @@ def serve_public_media(filename):
 @main_bp.route("/api/upload-picture", methods=["POST"])
 @token_required
 def upload_picture(current_user):
-    if not current_user.seller_profile:
-        return jsonify({"error": "Only sellers can upload pictures."}), 403
     if "file" not in request.files:
         return jsonify({"error": "No file part"}), 400
     file = request.files["file"]
@@ -800,10 +812,12 @@ def upload_picture(current_user):
     if not raw_bytes or len(raw_bytes) > 3 * 1024 * 1024:
         return jsonify({"error": "Profile picture must be non-empty and under 3 MB."}), 400
 
-    filename = f"seller_{current_user.seller_profile.id}_{int(time.time())}_{clean_orig}"
+    filename = f"user_{current_user.id}_{int(time.time())}.{ext}"
     content_type = file.mimetype or f"image/{'jpeg' if ext == 'jpg' else ext}"
     _store_uploaded_document(filename, raw_bytes, content_type)
-    current_user.seller_profile.profile_picture = filename
+    current_user.profile_picture = filename
+    if current_user.seller_profile:
+        current_user.seller_profile.profile_picture = filename
     db.session.commit()
 
     try:
@@ -1506,6 +1520,7 @@ def get_seller(seller_id):
     blocked_by_me, blocked_by_partner = (False, False)
     if current_user and int(current_user.id) != int(seller.user_id):
         blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, seller.user_id)
+    seller_pic = _resolve_user_avatar(seller.user, seller)
     products = Product.query.filter_by(seller_id=seller_id, is_active=True).all()
     return (
         jsonify(
@@ -1514,8 +1529,8 @@ def get_seller(seller_id):
                 "user_id": seller.user_id,
                 "business_name": seller.business_name,
                 "is_verified": seller.is_verified,
-                "profile_picture": seller.profile_picture,
-                "profile_picture_url": f"/api/media/{seller.profile_picture}" if seller.profile_picture else None,
+                "profile_picture": seller_pic,
+                "profile_picture_url": f"/api/media/{seller_pic}" if seller_pic else None,
                 "region": seller.region,
                 "blocked_by_me": blocked_by_me,
                 "blocked_by_partner": blocked_by_partner,
@@ -1602,20 +1617,24 @@ def create_thread(current_user):
 
 
 def _resolve_thread_partner(thread, current_user, seller_prof):
-    """Return (partner_name, partner_user_id, partner_online, partner_last_seen) for a thread."""
-    if current_user.id == thread.buyer_id:
+    """Return (partner_name, partner_user_id, partner_online, partner_last_seen, partner_avatar_url) for a thread."""
+    if int(current_user.id) == int(thread.buyer_id):
         partner_name = seller_prof.business_name if seller_prof else "Seller"
         partner_user_id = seller_prof.user_id if seller_prof else None
+        seller_owner = User.query.get(partner_user_id) if partner_user_id else None
+        pic = _resolve_user_avatar(seller_owner, seller_prof)
     else:
         buyer_user = User.query.get(thread.buyer_id)
         partner_name = (buyer_user.full_name or buyer_user.email) if buyer_user else "User"
         partner_user_id = buyer_user.id if buyer_user else None
+        pic = _resolve_user_avatar(buyer_user, buyer_user.seller_profile if buyer_user else None)
 
     return (
         partner_name,
         partner_user_id,
         is_user_online(partner_user_id),
         get_last_seen_iso(partner_user_id),
+        f"/api/media/{pic}" if pic else None,
     )
 
 
@@ -1649,9 +1668,11 @@ def get_threads(current_user):
     sellers_map = {
         s.id: s for s in SellerProfile.query.filter(SellerProfile.id.in_(seller_ids)).all()
     } if seller_ids else {}
-    buyers_map = {
-        u.id: u for u in User.query.filter(User.id.in_(buyer_ids)).all()
-    } if buyer_ids else {}
+    seller_user_ids = list({s.user_id for s in sellers_map.values() if s and s.user_id})
+    all_partner_user_ids = list(set(buyer_ids) | set(seller_user_ids))
+    partner_users_map = {
+        u.id: u for u in User.query.filter(User.id.in_(all_partner_user_ids)).all()
+    } if all_partner_user_ids else {}
 
     partner_uids = set()
     for t in threads:
@@ -1716,13 +1737,17 @@ def get_threads(current_user):
         if int(current_user.id) == int(t.buyer_id):
             partner_name = seller_prof.business_name if seller_prof else "Seller"
             partner_user_id = seller_prof.user_id if seller_prof else None
+            partner_u = partner_users_map.get(partner_user_id) if partner_user_id else None
+            pic = _resolve_user_avatar(partner_u, seller_prof)
         else:
-            buyer_user = buyers_map.get(t.buyer_id)
+            buyer_user = partner_users_map.get(t.buyer_id)
             partner_name = (buyer_user.full_name or buyer_user.email) if buyer_user else "User"
             partner_user_id = buyer_user.id if buyer_user else None
+            pic = _resolve_user_avatar(buyer_user, buyer_user.seller_profile if buyer_user else None)
 
         partner_online = is_user_online(partner_user_id)
         partner_last_seen = get_last_seen_iso(partner_user_id)
+        partner_avatar_url = f"/api/media/{pic}" if pic else None
 
         last_msg = last_msgs_by_thread.get(t.id)
         last_msg_at = last_msg.created_at if last_msg else t.updated_at
@@ -1747,6 +1772,7 @@ def get_threads(current_user):
                 "product_price_ghs": product_price_ghs,
                 "partner_name": partner_name,
                 "partner_user_id": partner_user_id,
+                "partner_avatar_url": partner_avatar_url,
                 "partner_online": partner_online,
                 "partner_last_seen": partner_last_seen,
                 "last_message": last_message_preview,
@@ -1791,20 +1817,24 @@ def get_thread_detail(current_user, thread_id):
         return jsonify({"error": "Forbidden: Not a participant in this conversation."}), 403
     p = Product.query.get(t.product_id)
     seller_prof = SellerProfile.query.get(t.seller_id)
-    partner_name, partner_user_id, partner_online, partner_last_seen = _resolve_thread_partner(
+    partner_name, partner_user_id, partner_online, partner_last_seen, partner_avatar_url = _resolve_thread_partner(
         t, current_user, seller_prof
     )
     blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, partner_user_id)
     return jsonify({
         "thread_id": t.id,
         "product_id": t.product_id,
+        "product_is_active": bool(p and p.is_active),
         "seller_id": t.seller_id,
+        "buyer_id": t.buyer_id,
+        "is_seller": int(current_user.id) != int(t.buyer_id),
         "product_name": p.name if p else "Market Product",
         "product_price_ghs": round(p.price_pesewas / 100, 2) if (p and p.price_pesewas) else 0,
         "weight_kg": round(p.weight_grams / 1000, 2) if (p and p.weight_grams) else None,
         "seller_name": seller_prof.business_name if seller_prof else "Seller",
         "partner_name": partner_name,
         "partner_user_id": partner_user_id,
+        "partner_avatar_url": partner_avatar_url,
         "partner_online": partner_online,
         "partner_last_seen": partner_last_seen,
         "is_blocked": bool(blocked_by_me or blocked_by_partner),
@@ -2475,6 +2505,7 @@ def admin_get_flags(current_user):
             "target_name": target_name,
             "target_email": target_email,
             "target_user_id": target_user_id,
+            "reporter_id": f.reporter_id,
             "reporter_name": (reporter.full_name or reporter.email) if reporter else "Unknown",
             "reporter_email": reporter.email if reporter else None,
             "category": f.category,
@@ -3114,41 +3145,103 @@ def get_inbox(current_user):
         })
     return jsonify(result), 200
 
+@main_bp.route("/api/products/<int:product_id>/buyers", methods=["GET"])
+@token_required
+def get_product_buyers(current_user, product_id):
+    if not current_user.seller_profile:
+        return jsonify({"error": "Only sellers can view product buyers."}), 403
+    product = Product.query.get_or_404(product_id)
+    if int(product.seller_id) != int(current_user.seller_profile.id):
+        return jsonify({"error": "Unauthorized"}), 403
+
+    threads = (
+        ChatThread.query.filter_by(product_id=product.id)
+        .order_by(ChatThread.updated_at.desc(), ChatThread.id.desc())
+        .all()
+    )
+    seen = set()
+    ordered = []
+    for t in threads:
+        if t.buyer_id and int(t.buyer_id) != int(current_user.id) and int(t.buyer_id) not in seen:
+            seen.add(int(t.buyer_id))
+            ordered.append((int(t.buyer_id), t.id, t.updated_at))
+
+    buyer_ids = [item[0] for item in ordered]
+    users_map = {
+        u.id: u for u in User.query.filter(User.id.in_(buyer_ids)).all()
+    } if buyer_ids else {}
+
+    buyers_out = []
+    for uid, tid, upd in ordered:
+        u = users_map.get(uid)
+        if not u or u.is_deleted:
+            continue
+        buyers_out.append({
+            "user_id": u.id,
+            "full_name": u.full_name or u.email,
+            "email": u.email,
+            "thread_id": tid,
+            "last_active": _format_utc_iso(upd),
+        })
+
+    return jsonify({
+        "product_id": product.id,
+        "product_name": product.name,
+        "is_active": bool(product.is_active),
+        "buyers": buyers_out,
+    }), 200
+
+
 @main_bp.route("/api/orders/accept-deal", methods=["POST"])
 @token_required
 @require_idempotency
 def accept_deal(current_user):
     if not current_user.seller_profile:
         return jsonify({"error": "You must be a seller."}), 403
-    
+
     data = request.get_json() or {}
     product_id = data.get("product_id")
     buyer_id = data.get("buyer_id")
-    
-    if not product_id or not buyer_id:
-        return jsonify({"error": "product_id and buyer_id required"}), 400
+    buyer_email = (data.get("buyer_email") or "").strip().lower()
+    complete_now = bool(data.get("complete_now", False))
+
+    if not product_id or (not buyer_id and not buyer_email):
+        return jsonify({"error": "product_id and either buyer_id or buyer_email are required"}), 400
 
     # Invariant 4: Pessimistic Locking to kill inventory race condition
-    product = Product.query.filter_by(id=product_id).with_for_update().first()
-    if not product or not product.is_active or product.seller_id != current_user.seller_profile.id:
+    product = Product.query.filter_by(id=int(product_id)).with_for_update().first()
+    if not product or not product.is_active or int(product.seller_id) != int(current_user.seller_profile.id):
         return jsonify({"error": "Product is unavailable, sold, or unauthorized"}), 409
-        
-    buyer = User.query.get(buyer_id)
-    if not buyer:
-        return jsonify({"error": "Buyer not found"}), 404
+
+    if buyer_id:
+        buyer = User.query.get(int(buyer_id))
+    else:
+        buyer = User.query.filter(
+            db.func.lower(User.email) == buyer_email,
+            User.is_deleted == False,
+        ).first()
+
+    if not buyer or buyer.is_deleted:
+        return jsonify({"error": "Buyer account not found."}), 404
+    if int(buyer.id) == int(current_user.id):
+        return jsonify({"error": "You cannot mark a product as sold to yourself."}), 400
 
     # Invariant 1: Zero Client Trust - recompute exact price strictly from database
     now_utc = datetime.now(timezone.utc)
-    if product.discount_price_pesewas and product.discount_expires_at and product.discount_expires_at > now_utc:
+    exp_at = product.discount_expires_at
+    if exp_at and exp_at.tzinfo is None:
+        exp_at = exp_at.replace(tzinfo=timezone.utc)
+    if product.discount_price_pesewas and exp_at and exp_at > now_utc:
         effective_price = product.discount_price_pesewas
     else:
         effective_price = product.price_pesewas
 
+    order_status = OrderStatus.COMPLETED if complete_now else OrderStatus.AGREED
     new_order = Order(
-        buyer_id=buyer_id,
+        buyer_id=buyer.id,
         seller_id=current_user.seller_profile.id,
-        product_id=product_id,
-        status=OrderStatus.AGREED
+        product_id=product.id,
+        status=order_status,
     )
     db.session.add(new_order)
     db.session.flush()
@@ -3156,19 +3249,50 @@ def accept_deal(current_user):
     # Invariant 3: Immutable Double-Entry Ledger Entry
     ledger_lock = FinancialLedgerEntry(
         order_id=new_order.id,
-        payer_id=buyer_id,
+        payer_id=buyer.id,
         payee_id=current_user.id,
         amount_pesewas=effective_price,
         currency=product.currency or "GHS",
         entry_type="ESCROW_LOCK",
-        created_at=now_utc
+        created_at=now_utc,
     )
     db.session.add(ledger_lock)
+    if complete_now:
+        ledger_settle = FinancialLedgerEntry(
+            order_id=new_order.id,
+            payer_id=buyer.id,
+            payee_id=current_user.id,
+            amount_pesewas=effective_price,
+            currency=product.currency or "GHS",
+            entry_type="SETTLEMENT",
+            created_at=now_utc,
+        )
+        db.session.add(ledger_settle)
+
     product.is_active = False
     db.session.commit()
-    logger.info(f"Order #{new_order.id} agreed: {product.name} ({effective_price} Pesewas locked)")
-    
-    return jsonify({"message": "Deal accepted.", "order_id": new_order.id}), 200
+    logger.info(
+        f"Order #{new_order.id} ({order_status.value}): {product.name} "
+        f"({effective_price} Pesewas) buyer={buyer.id}"
+    )
+
+    if complete_now:
+        seller_name = current_user.seller_profile.business_name or "Seller"
+        _notify_user_from_admin(
+            buyer,
+            f"Purchase Completed — Review {seller_name}",
+            (
+                f"{seller_name} marked '{product.name}' (Order #{new_order.id}) as sold to you. "
+                f"You can now rate and review this seller under More -> Orders & Handshakes."
+            ),
+            email_subject=f"KFarmer Order #{new_order.id} Completed — Leave a Review",
+        )
+
+    return jsonify({
+        "message": "Product marked as sold and tracked to buyer." if complete_now else "Deal accepted.",
+        "order_id": new_order.id,
+        "status": order_status.value,
+    }), 200
 
 @main_bp.route("/api/orders", methods=["GET"])
 @token_required
@@ -3190,7 +3314,12 @@ def get_orders(current_user):
         product = Product.query.get(order.product_id)
         if is_sale:
             buyer = User.query.get(order.buyer_id)
-            partner_name = buyer.email if buyer else "Unknown"
+            if buyer and buyer.full_name:
+                partner_name = f"{buyer.full_name} ({buyer.email})"
+            elif buyer:
+                partner_name = buyer.email
+            else:
+                partner_name = "Unknown"
         else:
             seller_prof = SellerProfile.query.get(order.seller_id)
             partner_name = seller_prof.business_name if seller_prof else "Unknown"
@@ -3237,6 +3366,21 @@ def finalize_order(current_user, order_id):
     )
     db.session.add(ledger_settle)
     db.session.commit()
+
+    buyer = User.query.get(order.buyer_id)
+    seller_name = current_user.seller_profile.business_name or "Seller"
+    prod_name = product.name if product else "Produce Order"
+    if buyer:
+        _notify_user_from_admin(
+            buyer,
+            f"Order Completed — Review {seller_name}",
+            (
+                f"Your order #{order.id} for '{prod_name}' with {seller_name} has been finalized. "
+                f"You can now leave a verified rating under More -> Orders & Handshakes."
+            ),
+            email_subject=f"KFarmer Order #{order.id} Finalized — Leave a Review",
+        )
+
     logger.info(f"Order #{order.id} finalized successfully.")
     return jsonify({"message": "Order finalized."}), 200
 

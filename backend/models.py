@@ -83,6 +83,7 @@ class User(db.Model):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     is_deleted = db.Column(db.Boolean, default=False, nullable=False)
     email_verified = db.Column(db.Boolean, default=True, nullable=False)
+    profile_picture = db.Column(db.String(255), nullable=True)
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )

@@ -281,7 +281,16 @@ async function fetchMyProducts() {
                 deleteProduct(p.id, p.name || '');
             });
 
+            const soldBtn = document.createElement('button');
+            soldBtn.type = 'button';
+            soldBtn.className = 'btn-secondary btn-sm sold-btn-flex';
+            soldBtn.innerText = 'Mark Sold';
+            soldBtn.addEventListener('click', () => {
+                openMarkSoldModal(p.id, p.name || '');
+            });
+
             actionsEl.appendChild(editBtn);
+            actionsEl.appendChild(soldBtn);
             actionsEl.appendChild(delBtn);
             el.appendChild(actionsEl);
             grid.appendChild(el);
@@ -414,4 +423,112 @@ async function deleteProductFromModal() {
     if (!id) return;
     closeEditModal();
     await deleteProduct(id, name);
+}
+
+async function openMarkSoldModal(productId, productName) {
+    const token = localStorage.getItem('kfarmer_access');
+    document.getElementById('sold-product-id').value = productId;
+    document.getElementById('sold-product-name').innerText = productName || 'this listing';
+    document.getElementById('sold-buyer-email').value = '';
+    const statusEl = document.getElementById('sold-status');
+    if (statusEl) {
+        statusEl.innerText = '';
+        statusEl.classList.remove('is-success', 'is-error');
+    }
+    const sel = document.getElementById('sold-buyer-select');
+    sel.innerHTML = '<option value="">Loading inquiring buyers...</option>';
+
+    const backdrop = document.getElementById('sold-modal-backdrop');
+    const modal = document.getElementById('sold-modal');
+    if (backdrop) backdrop.classList.remove('hidden');
+    if (modal) modal.classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/api/products/${productId}/buyers`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        const buyers = Array.isArray(data.buyers) ? data.buyers : [];
+        sel.innerHTML = '';
+        if (buyers.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.innerText = 'No chat inquiries yet — enter buyer email below';
+            sel.appendChild(opt);
+        } else {
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.innerText = '-- Choose buyer who chatted about this ad --';
+            sel.appendChild(defaultOpt);
+            buyers.forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = String(b.user_id);
+                opt.innerText = `${b.full_name} (${b.email})`;
+                sel.appendChild(opt);
+            });
+        }
+    } catch (e) {
+        sel.innerHTML = '<option value="">Could not load chat buyers — enter email below</option>';
+    }
+}
+
+function closeMarkSoldModal() {
+    const backdrop = document.getElementById('sold-modal-backdrop');
+    const modal = document.getElementById('sold-modal');
+    if (backdrop) backdrop.classList.add('hidden');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function submitMarkSold() {
+    const token = localStorage.getItem('kfarmer_access');
+    const productId = document.getElementById('sold-product-id').value;
+    const selectedBuyerId = document.getElementById('sold-buyer-select').value;
+    const manualEmail = (document.getElementById('sold-buyer-email').value || '').trim();
+    const statusEl = document.getElementById('sold-status');
+
+    if (!selectedBuyerId && !manualEmail) {
+        if (statusEl) {
+            statusEl.innerText = 'Please select an inquiring buyer or enter the buyer\'s email address.';
+            statusEl.classList.add('is-error');
+        }
+        return;
+    }
+
+    const payload = {
+        product_id: parseInt(productId),
+        complete_now: true
+    };
+    if (selectedBuyerId) payload.buyer_id = parseInt(selectedBuyerId);
+    else payload.buyer_email = manualEmail;
+
+    if (statusEl) {
+        statusEl.innerText = 'Recording sale and notifying buyer...';
+        statusEl.classList.remove('is-success', 'is-error');
+    }
+
+    try {
+        const res = await fetch('/api/orders/accept-deal', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                'Idempotency-Key': `sold-dash-${productId}-${Date.now()}`
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) {
+            closeMarkSoldModal();
+            fetchMyProducts();
+            alert('Marked as sold! The buyer is tracked in Orders & Handshakes and notified to submit a verified review.');
+        } else if (statusEl) {
+            statusEl.innerText = data.error || 'Could not record sale.';
+            statusEl.classList.add('is-error');
+        }
+    } catch (e) {
+        if (statusEl) {
+            statusEl.innerText = 'Network error saving sale.';
+            statusEl.classList.add('is-error');
+        }
+    }
 }

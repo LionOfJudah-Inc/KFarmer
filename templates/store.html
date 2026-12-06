@@ -65,7 +65,7 @@
             }
 
             document.getElementById('store-data').innerHTML = `
-                <img src="${imgSrc}" class="store-img" alt="Store Image">
+                <img src="${imgSrc}" class="store-img store-img-clickable" title="Click to view profile photo" onclick="if (typeof openAvatarModal === 'function') openAvatarModal('${imgSrc}', '${data.business_name.replace(/'/g, "\\'")}')" alt="Store Image">
                 <h1 class="store-title">${data.business_name} ${badge}</h1>
                 <p class="store-location">Based in: ${data.region || 'Unknown Location'}</p>
                 <div class="store-actions">

@@ -729,6 +729,9 @@ input:checked + .switch-slider:before {
     border-radius: 50%;
     object-fit: cover;
 }
+.clickable {
+    cursor: pointer;
+}
 
 /* ==========================================================================
    DEEP FARM FOREST NIGHT - DARK MODE SYSTEM FOR SETTINGS

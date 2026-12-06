@@ -105,8 +105,21 @@
     flex: 1;
 }
 #edit-modal.hidden,
+#sold-modal.hidden,
 .dashboard-modal-backdrop.hidden {
     display: none !important;
+}
+
+.card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.sold-btn-flex {
+    flex: 1 1 auto;
 }
 
 /* Dashboard Tabs */

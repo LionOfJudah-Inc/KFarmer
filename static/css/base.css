@@ -2370,3 +2370,79 @@ body.dark-mode .kf-terms-page-meta,
 body.dark-mode .kf-terms-section p {
     color: #cbd5e1 !important;
 }
+
+/* Profile Picture Lightbox Modal */
+.kf-avatar-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(4px);
+    z-index: 2300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.kf-avatar-modal-backdrop.hidden {
+    display: none !important;
+}
+
+.kf-avatar-modal-card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.32);
+    animation: kfTickerModalFadeIn 0.18s ease-out;
+}
+
+.kf-avatar-modal-top {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.kf-avatar-modal-name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink-900);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kf-avatar-modal-body {
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+}
+
+.kf-avatar-modal-img {
+    width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+    border-radius: 12px;
+}
+
+body.dark-mode .kf-avatar-modal-card,
+body.dark-mode .kf-avatar-modal-top {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .kf-avatar-modal-name {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-avatar-modal-body {
+    background: #121f17 !important;
+}

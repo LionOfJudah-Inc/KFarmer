@@ -151,6 +151,19 @@
     align-items: center;
     justify-content: center;
     text-transform: uppercase;
+    overflow: hidden;
+}
+
+.thread-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+}
+
+.chat-header-avatar.clickable {
+    cursor: pointer;
 }
 
 .chat-header-avatar {
@@ -566,6 +579,40 @@
     font-weight: 900;
     color: var(--green-700);
     white-space: nowrap;
+}
+
+.pinned-product-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.pinned-sold-btn {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #ffffff;
+    background: #16a34a;
+    border: 1px solid #16a34a;
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.pinned-sold-btn:hover:not(:disabled) {
+    background: #15803d;
+}
+
+.pinned-sold-btn:disabled {
+    background: #64748b;
+    border-color: #64748b;
+    cursor: default;
+}
+
+.pinned-sold-btn.hidden {
+    display: none !important;
 }
 
 .pinned-product-link {

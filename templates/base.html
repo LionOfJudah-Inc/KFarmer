@@ -1172,11 +1172,32 @@
             }
         }
 
+        function openAvatarModal(imgUrl, displayName) {
+            const modal = document.getElementById('kf-avatar-modal');
+            const img = document.getElementById('kf-avatar-modal-img');
+            const title = document.getElementById('kf-avatar-modal-name');
+            if (!modal || !img || !imgUrl) return;
+            img.src = imgUrl;
+            img.alt = (displayName || 'User') + ' profile photo';
+            if (title) title.innerText = displayName || 'Profile Photo';
+            modal.classList.remove('hidden');
+        }
+
+        function closeAvatarModal(event) {
+            if (event && event.target && event.target.id !== 'kf-avatar-modal') return;
+            const modal = document.getElementById('kf-avatar-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 const adModal = document.getElementById('kf-ad-modal');
                 if (adModal && !adModal.classList.contains('hidden')) {
                     closeAdModal();
+                }
+                const avatarModal = document.getElementById('kf-avatar-modal');
+                if (avatarModal && !avatarModal.classList.contains('hidden')) {
+                    closeAvatarModal();
                 }
             }
         });
@@ -1367,6 +1388,19 @@
 
             <div class="kf-ad-modal-footer">
                 <button type="button" id="kf-ad-modal-msg-btn" class="kf-ad-modal-msg-btn" onclick="messageSellerFromAdModal()">Message Seller</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE PICTURE VIEWER LIGHTBOX -->
+    <div id="kf-avatar-modal" class="kf-avatar-modal-backdrop hidden" onclick="closeAvatarModal(event)" role="dialog" aria-modal="true" aria-labelledby="kf-avatar-modal-name">
+        <div class="kf-avatar-modal-card" onclick="event.stopPropagation()">
+            <div class="kf-avatar-modal-top">
+                <h3 id="kf-avatar-modal-name" class="kf-avatar-modal-name">Profile Photo</h3>
+                <button type="button" class="kf-ad-modal-close" onclick="closeAvatarModal()" aria-label="Close photo">&times;</button>
+            </div>
+            <div class="kf-avatar-modal-body">
+                <img id="kf-avatar-modal-img" src="" alt="Profile photo" class="kf-avatar-modal-img">
             </div>
         </div>
     </div>

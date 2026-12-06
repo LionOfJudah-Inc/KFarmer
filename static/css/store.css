@@ -30,6 +30,10 @@
     margin-bottom: 15px;
 }
 
+.store-img-clickable {
+    cursor: pointer;
+}
+
 .store-badge {
     vertical-align: middle;
 }

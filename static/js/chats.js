@@ -9,9 +9,14 @@ let currentPartnerUserId = null;
 let currentPartnerName = '';
 let currentPartnerOnline = false;
 let currentPartnerLastSeen = null;
+let currentPartnerAvatarUrl = null;
 let currentBlockedByMe = false;
 let currentBlockedByPartner = false;
 let currentProductId = null;
+let currentThreadIsSeller = false;
+let currentThreadBuyerId = null;
+let currentProductIsActive = false;
+let currentProductName = '';
 let myUserId = null;
 let allThreadsData = [];
 let allAdminNotices = [];
@@ -234,10 +239,17 @@ function backToThreadList() {
     currentThreadId = null;
     currentPartnerUserId = null;
     currentPartnerName = '';
+    currentPartnerAvatarUrl = null;
     currentBlockedByMe = false;
     currentBlockedByPartner = false;
     currentProductId = null;
+    currentThreadIsSeller = false;
+    currentThreadBuyerId = null;
+    currentProductIsActive = false;
+    currentProductName = '';
     viewingAdminNotices = false;
+    const soldBtn = document.getElementById('pinned-mark-sold-btn');
+    if (soldBtn) soldBtn.classList.add('hidden');
     showThreadList();
     loadThreads();
 }
@@ -683,9 +695,14 @@ function openAdminNoticesThread() {
     currentThreadId = null;
     currentPartnerUserId = null;
     currentPartnerName = 'KFarmer Administration';
+    currentPartnerAvatarUrl = null;
     currentBlockedByMe = false;
     currentBlockedByPartner = false;
     currentProductId = null;
+    currentThreadIsSeller = false;
+    currentThreadBuyerId = null;
+    currentProductIsActive = false;
+    currentProductName = '';
 
     showActiveThread();
 
@@ -704,7 +721,12 @@ function openAdminNoticesThread() {
     const voiceBtn = document.getElementById('chat-voice-btn');
 
     if (titleEl) titleEl.innerText = 'KFarmer Administration';
-    if (avatarEl) avatarEl.innerText = 'KF';
+    if (avatarEl) {
+        avatarEl.innerText = 'KF';
+        avatarEl.classList.remove('clickable');
+        avatarEl.onclick = null;
+        avatarEl.removeAttribute('title');
+    }
     if (dotEl) {
         dotEl.classList.remove('offline');
         dotEl.classList.add('online');
@@ -850,6 +872,9 @@ function renderThreadList() {
         row.id = `thread-item-${t.thread_id}`;
 
         const initial = escChatHtml((t.partner_name || 'U').trim().charAt(0).toUpperCase());
+        const avatarInner = t.partner_avatar_url
+            ? `<img src="${escChatHtml(t.partner_avatar_url)}" alt="${escChatHtml(t.partner_name || 'User')}" class="thread-avatar-img">`
+            : initial;
         const dotClass = t.partner_online ? 'online' : 'offline';
         const statusLabel = t.partner_online
             ? '<span class="thread-status-label online">Online</span>'
@@ -864,7 +889,7 @@ function renderThreadList() {
 
         row.innerHTML = `
             <div class="thread-avatar-wrap">
-                <div class="thread-avatar">${initial}</div>
+                <div class="thread-avatar">${avatarInner}</div>
                 <span class="presence-dot ${dotClass}"></span>
             </div>
             <div class="thread-main">
@@ -930,10 +955,16 @@ async function joinThread(threadId) {
     const actionsEl = document.getElementById('chat-header-actions');
     const safetyBanner = document.getElementById('chat-safety-banner');
     const blockedBanner = document.getElementById('chat-blocked-banner');
+    const soldBtnReset = document.getElementById('pinned-mark-sold-btn');
     currentBlockedByMe = false;
     currentBlockedByPartner = false;
     currentProductId = null;
+    currentThreadIsSeller = false;
+    currentThreadBuyerId = null;
+    currentProductIsActive = false;
+    currentProductName = '';
     if (blockedBanner) blockedBanner.classList.add('hidden');
+    if (soldBtnReset) soldBtnReset.classList.add('hidden');
     input.disabled = false;
     input.placeholder = 'Write a message...';
     sendBtn.disabled = false;
@@ -964,7 +995,28 @@ async function joinThread(threadId) {
             const partnerName = td.partner_name || 'Market Participant';
             currentPartnerName = partnerName;
             document.getElementById('chat-header-title').innerText = partnerName;
-            document.getElementById('chat-header-avatar').innerText = partnerName.trim().charAt(0).toUpperCase();
+            const headerAv = document.getElementById('chat-header-avatar');
+            currentPartnerAvatarUrl = td.partner_avatar_url || null;
+            if (headerAv) {
+                headerAv.innerHTML = '';
+                if (currentPartnerAvatarUrl) {
+                    const img = document.createElement('img');
+                    img.src = currentPartnerAvatarUrl;
+                    img.alt = partnerName;
+                    img.className = 'thread-avatar-img';
+                    headerAv.appendChild(img);
+                    headerAv.classList.add('clickable');
+                    headerAv.title = 'Click to view profile photo';
+                    headerAv.onclick = () => {
+                        if (typeof openAvatarModal === 'function') openAvatarModal(currentPartnerAvatarUrl, partnerName);
+                    };
+                } else {
+                    headerAv.innerText = partnerName.trim().charAt(0).toUpperCase();
+                    headerAv.classList.remove('clickable');
+                    headerAv.onclick = null;
+                    headerAv.removeAttribute('title');
+                }
+            }
 
             currentPartnerUserId = td.partner_user_id;
             currentPartnerOnline = !!td.partner_online;
@@ -978,6 +1030,27 @@ async function joinThread(threadId) {
             document.getElementById('pinned-product-name').innerText = td.product_name;
             document.getElementById('pinned-product-price').innerText = `GH₵ ${td.product_price_ghs}`;
             currentProductId = td.product_id || null;
+            currentThreadIsSeller = !!td.is_seller;
+            currentThreadBuyerId = td.buyer_id || null;
+            currentProductIsActive = !!td.product_is_active;
+            currentProductName = td.product_name || 'this item';
+
+            const soldBtn = document.getElementById('pinned-mark-sold-btn');
+            if (soldBtn) {
+                if (currentThreadIsSeller && currentProductId && currentThreadBuyerId) {
+                    soldBtn.classList.remove('hidden');
+                    if (currentProductIsActive) {
+                        soldBtn.disabled = false;
+                        soldBtn.innerText = 'Mark Sold';
+                    } else {
+                        soldBtn.disabled = true;
+                        soldBtn.innerText = 'Sold';
+                    }
+                } else {
+                    soldBtn.classList.add('hidden');
+                }
+            }
+
             const link = document.getElementById('pinned-product-link');
             if (link) {
                 link.onclick = () => {
@@ -1031,6 +1104,59 @@ function sendQuickReply(text) {
     const input = document.getElementById('chat-msg-input');
     input.value = text;
     sendMessage();
+}
+
+async function markProductSoldFromChat() {
+    if (!currentThreadIsSeller || !currentProductId || !currentThreadBuyerId || !currentProductIsActive) return;
+    const buyerLabel = currentPartnerName || 'this buyer';
+    if (!confirm(`Mark "${currentProductName}" as SOLD to ${buyerLabel}?\n\nThis removes the ad from active listings and unlocks verified review access for this buyer.`)) {
+        return;
+    }
+
+    const soldBtn = document.getElementById('pinned-mark-sold-btn');
+    if (soldBtn) soldBtn.disabled = true;
+
+    try {
+        const idemKey = `sold-chat-${currentProductId}-${currentThreadBuyerId}-${Date.now()}`;
+        const res = await fetch('/api/orders/accept-deal', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                'Idempotency-Key': idemKey
+            },
+            body: JSON.stringify({
+                product_id: currentProductId,
+                buyer_id: currentThreadBuyerId,
+                complete_now: true
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            currentProductIsActive = false;
+            if (soldBtn) {
+                soldBtn.innerText = 'Sold';
+                soldBtn.disabled = true;
+            }
+            if (typeof showKfToast === 'function') {
+                showKfToast(`Marked sold to ${buyerLabel}! They can now leave a verified review.`, 'success');
+            } else {
+                alert(`Marked sold to ${buyerLabel}!`);
+            }
+        } else {
+            if (soldBtn) soldBtn.disabled = false;
+            if (typeof showKfToast === 'function') {
+                showKfToast(data.error || 'Could not mark item as sold.', 'error');
+            } else {
+                alert(data.error || 'Could not mark item as sold.');
+            }
+        }
+    } catch (e) {
+        if (soldBtn) soldBtn.disabled = false;
+        if (typeof showKfToast === 'function') {
+            showKfToast('Network error marking item as sold.', 'error');
+        }
+    }
 }
 
 function sendMessage() {

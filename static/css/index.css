@@ -193,6 +193,8 @@ body.dark-mode .home-category-card.all-products-card h3 {
 .kf-product-card {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
     padding: 22px;
     background: #fff;
     border: 1px solid var(--line);
@@ -262,11 +264,15 @@ body.dark-mode .home-category-card.all-products-card h3 {
 }
 .kf-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-top: 1rem;
+    width: 100%;
+    min-width: 0;
 }
 .kf-actions button {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
 }
 .badge {
     background: var(--green-50);
@@ -377,6 +383,31 @@ body.dark-mode .home-category-card.all-products-card h3 {
     }
     .kf-product-card p {
         font-size: 12px;
+    }
+    .kf-product-card .badge {
+        display: inline-block;
+        max-width: 100%;
+        white-space: normal;
+        word-break: break-word;
+        font-size: 10.5px;
+    }
+    .kf-actions {
+        gap: 6px;
+        margin-top: 0.75rem;
+    }
+    .kf-actions button:first-child {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+    .kf-actions button:not(:first-child) {
+        flex: 1 1 calc(50% - 3px);
+        padding: 7px 6px;
+        font-size: 12px;
+    }
+    .kf-product-card .btn-block {
+        width: 100%;
+        font-size: 12px;
+        padding: 7px 6px;
     }
     .home-deals-banner {
         flex-direction: column;

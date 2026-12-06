@@ -6,10 +6,10 @@
     <title>Admin Command Center | KFarmer</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col lg:flex-row font-sans antialiased">
+<body class="bg-slate-50 text-slate-900 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row font-sans antialiased">
 
     <!-- COMMAND CENTER SIDEBAR -->
-    <aside class="w-full lg:w-64 bg-emerald-950 text-emerald-50 flex flex-col shrink-0 border-b lg:border-b-0 lg:border-r border-emerald-900">
+    <aside class="w-full lg:w-64 lg:h-screen lg:overflow-y-auto bg-emerald-950 text-emerald-50 flex flex-col shrink-0 border-b lg:border-b-0 lg:border-r border-emerald-900">
         <div class="px-5 py-4 border-b border-emerald-900 flex items-center justify-between">
             <div>
                 <h2 class="text-lg font-extrabold tracking-tight text-white">KFarmer Admin</h2>
@@ -27,13 +27,36 @@
             <a href="#" id="nav-announcements" onclick="switchTab('announcements')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Broadcast Alerts</a>
         </nav>
 
-        <div class="hidden lg:block mt-auto p-4 border-t border-emerald-900">
+        <div class="hidden lg:block px-3 pb-3 mt-auto">
+            <div class="bg-emerald-900/60 border border-emerald-800/80 rounded-xl p-3.5 space-y-2.5">
+                <div class="text-xs font-bold uppercase tracking-wider text-emerald-300">Live System Pulse</div>
+                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                    <span>Active Users</span>
+                    <span id="side-stat-users" class="font-extrabold text-white">-</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                    <span>Pending Shops</span>
+                    <span id="side-stat-pending-sellers" class="font-extrabold text-amber-300">-</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                    <span>Open Reports</span>
+                    <span id="side-stat-open-flags" class="font-extrabold text-red-300">-</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-emerald-100/90">
+                    <span>Open Tickets</span>
+                    <span id="side-stat-open-tickets" class="font-extrabold text-emerald-200">-</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="hidden lg:block p-4 border-t border-emerald-900 space-y-2">
             <a href="/" class="block w-full text-center px-4 py-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">Exit to Marketplace</a>
+            <button type="button" onclick="adminLogout()" class="block w-full text-center px-4 py-2 rounded-lg border border-emerald-800 bg-emerald-950 hover:bg-emerald-900 text-emerald-200 text-xs font-bold transition-colors">Secure Logout</button>
         </div>
     </aside>
 
     <!-- MAIN DASHBOARD PANELS -->
-    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+    <main class="flex-1 min-w-0 lg:h-screen lg:overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
         <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 id="panel-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">User Directory &amp; Controls</h1>
