@@ -292,11 +292,83 @@ body.dark-mode .store-blocked-notice {
 
 @media (max-width: 640px) {
     .store-header {
-        padding: 24px 16px;
+        padding: 20px 12px;
+    }
+    .product-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
     .kf-product-card {
         width: 100%;
+        padding: 10px;
     }
+    .store-product-photo {
+        height: 112px;
+    }
+    .store-actions-row {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}
+
+.store-review-comments-thread {
+    margin-top: 12px;
+    padding-left: 12px;
+    border-left: 3px solid var(--green-500);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.store-review-comment-item {
+    background: var(--green-50);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+}
+
+.store-review-comment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.store-comment-role-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: var(--radius-full);
+}
+
+.store-comment-role-pill.seller {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.store-comment-role-pill.buyer {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.store-review-comment-body {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink-800);
+    white-space: pre-line;
+}
+
+body.dark-mode .store-review-comment-item {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .store-review-comment-body {
+    color: #f1f5f9 !important;
 }
 
 /* Storefront Public Reviews & Audit Trail */

@@ -2580,3 +2580,138 @@ body.dark-mode .kf-sold-input {
     border-color: #335941 !important;
     color: #f8fafc !important;
 }
+
+/* Zoomable Non-Downloadable Media Lightbox & Member Profile Quick Modal */
+.kf-ad-modal-img.clickable {
+    cursor: zoom-in;
+}
+
+.kf-lightbox-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.kf-lightbox-zoom-btn {
+    padding: 4px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    color: var(--ink-800);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.kf-lightbox-zoom-btn:hover {
+    background: var(--green-50);
+    border-color: var(--green-600);
+}
+
+.kf-lightbox-zoom-level {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--ink-700);
+    min-width: 32px;
+    text-align: center;
+}
+
+.kf-lightbox-stage {
+    position: relative;
+    overflow: auto;
+    max-height: 75vh;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.kf-lightbox-img {
+    transform-origin: center center;
+    transition: transform 0.15s ease;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+}
+
+.kf-lightbox-shield {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    cursor: zoom-in;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.kf-lightbox-stage.is-zoomed .kf-lightbox-shield {
+    cursor: grab;
+}
+
+.kf-user-prof-body {
+    padding: 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.kf-user-prof-avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--green-500);
+}
+
+.kf-user-prof-avatar.clickable {
+    cursor: pointer;
+}
+
+.kf-user-prof-name {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.kf-user-prof-badge {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    background: var(--green-100);
+    color: var(--green-800);
+}
+
+.kf-user-prof-meta {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-700);
+}
+
+.kf-user-prof-store-btn {
+    margin-top: 8px;
+    display: inline-block;
+    text-decoration: none;
+}
+
+.kf-user-prof-loading {
+    color: var(--ink-500);
+    font-size: 13px;
+}
+
+body.dark-mode .kf-lightbox-zoom-btn {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-lightbox-zoom-level,
+body.dark-mode .kf-user-prof-name,
+body.dark-mode .kf-user-prof-meta {
+    color: #f8fafc !important;
+}

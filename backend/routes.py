@@ -17,6 +17,7 @@ from models import (
     Order,
     OrderStatus,
     Review,
+    ReviewComment,
     ModerationFlag,
     FlagTarget,
     UserBlock,
@@ -52,6 +53,7 @@ from sockets import (
     record_site_activity,
     get_live_site_pulse_counts,
     is_user_active_on_site,
+    emit_to_room,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -564,6 +566,8 @@ def get_me(current_user):
             ChatMessage.thread_id.in_(user_thread_ids),
             ChatMessage.sender_id != current_user.id,
             ChatMessage.is_read == False,
+            ChatMessage.deleted_by_recipient == False,
+            ChatMessage.deleted_for_everyone == False,
         ).count()
         if user_thread_ids
         else 0
@@ -757,7 +761,7 @@ def get_my_notices(current_user):
     for t in all_user_tickets:
         subj = t.subject or ""
         raw_msg = t.message or ""
-        if subj.startswith("[ANNOUNCEMENT:"):
+        if subj.startswith("[ANNOUNCEMENT:") or subj.endswith("Responded to Your Review"):
             continue
         is_admin_msg = raw_msg.startswith("[ADMIN MESSAGE]:")
         clean_msg = raw_msg.replace("[ADMIN MESSAGE]:", "", 1).strip() if is_admin_msg else raw_msg
@@ -1607,6 +1611,31 @@ def get_seller(seller_id):
         p.id: p for p in Product.query.filter(Product.id.in_(ord_prod_ids)).all()
     } if ord_prod_ids else {}
 
+    review_ids = [r.id for r in seller_reviews]
+    raw_comments = (
+        ReviewComment.query.filter(ReviewComment.review_id.in_(review_ids))
+        .order_by(ReviewComment.id.asc())
+        .all()
+        if review_ids
+        else []
+    )
+    comment_author_ids = list({c.author_id for c in raw_comments if c.author_id})
+    comment_authors_map = {
+        u.id: u for u in User.query.filter(User.id.in_(comment_author_ids)).all()
+    } if comment_author_ids else {}
+    comments_by_review = {}
+    for c in raw_comments:
+        au = comment_authors_map.get(c.author_id)
+        is_seller_author = int(c.author_id) == int(seller.user_id)
+        comments_by_review.setdefault(c.review_id, []).append({
+            "id": c.id,
+            "author_id": c.author_id,
+            "author_name": (seller.business_name if is_seller_author else ((au.full_name or au.email.split("@")[0]) if au else "Verified Buyer")),
+            "author_role": "Seller" if is_seller_author else "Verified Buyer",
+            "body": c.body,
+            "created_at": _format_utc_iso(c.created_at),
+        })
+
     breakdown = {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0}
     review_items = []
     for r in seller_reviews:
@@ -1615,8 +1644,20 @@ def get_seller(seller_id):
         ru = reviewers_map.get(r.reviewer_id)
         ro = orders_map.get(r.order_id)
         rp = ord_prods_map.get(ro.product_id) if ro else None
+        r_comments = comments_by_review.get(r.id, [])
+        if not r_comments and getattr(r, "seller_reply", None):
+            r_comments = [{
+                "id": 0,
+                "author_id": seller.user_id,
+                "author_name": seller.business_name or "Seller",
+                "author_role": "Seller",
+                "body": r.seller_reply,
+                "created_at": _format_utc_iso(getattr(r, "seller_replied_at", None)),
+            }]
         review_items.append({
             "id": r.id,
+            "reviewer_id": r.reviewer_id,
+            "reviewee_id": r.reviewee_id,
             "order_code": _format_order_code(r.order_id),
             "product_name": rp.name if rp else "Produce Order",
             "reviewer_name": (ru.full_name or ru.email.split("@")[0]) if ru else "Verified Buyer",
@@ -1625,6 +1666,7 @@ def get_seller(seller_id):
             "created_at": _format_utc_iso(r.created_at),
             "seller_reply": getattr(r, "seller_reply", None),
             "seller_replied_at": _format_utc_iso(getattr(r, "seller_replied_at", None)),
+            "comments": r_comments,
         })
 
     review_count = len(review_items)
@@ -1701,6 +1743,44 @@ def _is_blocked_between(user_id_a, user_id_b):
 
 
 # --- PHASE 3 SOCIAL & MODERATION ---
+def _merge_buyer_seller_threads(buyer_id, seller_id, new_product_id=None):
+    """Ensure a buyer and seller share a single unified thread across all ads."""
+    existing = (
+        ChatThread.query.filter_by(buyer_id=buyer_id, seller_id=seller_id)
+        .order_by(ChatThread.updated_at.desc(), ChatThread.id.desc())
+        .all()
+    )
+    if not existing:
+        thread = ChatThread(
+            buyer_id=buyer_id,
+            seller_id=seller_id,
+            product_id=new_product_id,
+        )
+        db.session.add(thread)
+        db.session.commit()
+        return thread
+
+    primary = existing[0]
+    changed = False
+    if len(existing) > 1:
+        dup_ids = [t.id for t in existing[1:]]
+        ChatMessage.query.filter(ChatMessage.thread_id.in_(dup_ids)).update(
+            {"thread_id": primary.id}, synchronize_session=False
+        )
+        for dup in existing[1:]:
+            db.session.delete(dup)
+        changed = True
+    if new_product_id and int(primary.product_id or 0) != int(new_product_id):
+        primary.product_id = int(new_product_id)
+        changed = True
+    if new_product_id or len(existing) > 1:
+        primary.updated_at = datetime.now(timezone.utc)
+        changed = True
+    if changed:
+        db.session.commit()
+    return primary
+
+
 @main_bp.route("/api/chat/thread", methods=["POST"])
 @token_required
 def create_thread(current_user):
@@ -1716,15 +1796,7 @@ def create_thread(current_user):
         if blocked_by_partner:
             return jsonify({"error": "Cannot start chat because this user has blocked messaging."}), 403
 
-    thread = ChatThread.query.filter_by(
-        buyer_id=current_user.id, seller_id=product.seller_id, product_id=product.id
-    ).first()
-    if not thread:
-        thread = ChatThread(
-            buyer_id=current_user.id, seller_id=product.seller_id, product_id=product.id
-        )
-        db.session.add(thread)
-        db.session.commit()
+    thread = _merge_buyer_seller_threads(current_user.id, product.seller_id, new_product_id=product.id)
     return jsonify({"thread_id": thread.id}), 200
 
 
@@ -1765,9 +1837,19 @@ def get_threads(current_user):
     threads = ChatThread.query.filter(
         (ChatThread.buyer_id == current_user.id)
         | (ChatThread.seller_id == seller_prof_id)
-    ).order_by(ChatThread.updated_at.desc()).all()
+    ).order_by(ChatThread.updated_at.desc(), ChatThread.id.desc()).all()
     if not threads:
         return jsonify([]), 200
+
+    pair_groups = {}
+    for t in threads:
+        pair_groups.setdefault((int(t.buyer_id), int(t.seller_id)), []).append(t)
+    if any(len(v) > 1 for v in pair_groups.values()):
+        threads = [
+            _merge_buyer_seller_threads(b_id, s_id)
+            for (b_id, s_id) in pair_groups.keys()
+        ]
+        threads.sort(key=lambda x: (x.updated_at or datetime.min, x.id), reverse=True)
 
     thread_ids = [t.id for t in threads]
     product_ids = list({t.product_id for t in threads if t.product_id})
@@ -1815,22 +1897,27 @@ def get_threads(current_user):
             ChatMessage.thread_id.in_(thread_ids),
             ChatMessage.sender_id != current_user.id,
             ChatMessage.is_read == False,
+            ChatMessage.deleted_by_recipient == False,
+            ChatMessage.deleted_for_everyone == False,
         )
         .group_by(ChatMessage.thread_id)
         .all()
     )
 
-    last_msg_id_rows = (
-        db.session.query(ChatMessage.thread_id, db.func.max(ChatMessage.id))
-        .filter(ChatMessage.thread_id.in_(thread_ids))
-        .group_by(ChatMessage.thread_id)
-        .all()
-    )
-    last_msg_ids = [row[1] for row in last_msg_id_rows if row[1]]
     last_msgs_by_thread = {}
-    if last_msg_ids:
-        for m in ChatMessage.query.filter(ChatMessage.id.in_(last_msg_ids)).all():
-            last_msgs_by_thread[m.thread_id] = m
+    for m in (
+        ChatMessage.query.filter(ChatMessage.thread_id.in_(thread_ids))
+        .order_by(ChatMessage.id.desc())
+        .all()
+    ):
+        if m.thread_id in last_msgs_by_thread:
+            continue
+        is_sender = int(m.sender_id) == int(current_user.id)
+        if (is_sender and getattr(m, "deleted_by_sender", False)) or (
+            not is_sender and getattr(m, "deleted_by_recipient", False)
+        ):
+            continue
+        last_msgs_by_thread[m.thread_id] = m
 
     preview_labels = {
         "audio": "[Voice Note]",
@@ -1866,7 +1953,9 @@ def get_threads(current_user):
         unread_count = int(unread_counts_map.get(t.id, 0) or 0)
         last_message_preview = ""
         if last_msg:
-            if last_msg.message:
+            if getattr(last_msg, "deleted_for_everyone", False):
+                last_message_preview = "This message was deleted"
+            elif last_msg.message:
                 last_message_preview = last_msg.message
             elif last_msg.image_filename:
                 att = getattr(last_msg, "attachment_type", None) or "image"
@@ -1917,8 +2006,41 @@ def get_chat_unread_count(current_user):
         ChatMessage.thread_id.in_(thread_ids),
         ChatMessage.sender_id != current_user.id,
         ChatMessage.is_read == False,
+        ChatMessage.deleted_by_recipient == False,
+        ChatMessage.deleted_for_everyone == False,
     ).count()
     return jsonify({"unread_count": unread_count}), 200
+
+
+@main_bp.route("/api/users/<int:user_id>/public-profile", methods=["GET"])
+@token_required
+def get_public_user_profile(current_user, user_id):
+    u = User.query.get_or_404(user_id)
+    if getattr(u, "is_deleted", False):
+        return jsonify({"error": "User not found."}), 404
+    sp = u.seller_profile
+    pic = _resolve_user_avatar(u, sp)
+    avg_rating = None
+    review_count = 0
+    if sp:
+        revs = Review.query.filter_by(reviewee_id=u.id).all()
+        review_count = len(revs)
+        if review_count:
+            avg_rating = round(sum(r.rating for r in revs) / review_count, 1)
+    return jsonify({
+        "id": u.id,
+        "full_name": u.full_name or "KFarmer Member",
+        "region": (sp.region if sp and sp.region else getattr(u, "region", None)) or "Ghana",
+        "role": u.role.value if hasattr(u.role, "value") else str(u.role),
+        "profile_picture_url": f"/api/media/{pic}" if pic else None,
+        "is_seller": sp is not None,
+        "seller_id": sp.id if sp else None,
+        "business_name": sp.business_name if sp else None,
+        "is_verified": bool(sp and sp.is_verified),
+        "avg_rating": avg_rating,
+        "review_count": review_count,
+        "joined_at": _format_utc_iso(u.created_at),
+    }), 200
 
 
 @main_bp.route("/api/chat/thread/<int:thread_id>", methods=["GET"])
@@ -1932,6 +2054,13 @@ def get_thread_detail(current_user, thread_id):
     partner_name, partner_user_id, partner_online, partner_last_seen, partner_avatar_url = _resolve_thread_partner(
         t, current_user, seller_prof
     )
+    partner_seller_id = None
+    if int(current_user.id) == int(t.buyer_id) and seller_prof:
+        partner_seller_id = seller_prof.id
+    elif partner_user_id:
+        p_user = User.query.get(partner_user_id)
+        if p_user and p_user.seller_profile:
+            partner_seller_id = p_user.seller_profile.id
     blocked_by_me, blocked_by_partner = _get_block_status(current_user.id, partner_user_id)
     return jsonify({
         "thread_id": t.id,
@@ -1946,6 +2075,7 @@ def get_thread_detail(current_user, thread_id):
         "seller_name": seller_prof.business_name if seller_prof else "Seller",
         "partner_name": partner_name,
         "partner_user_id": partner_user_id,
+        "partner_seller_id": partner_seller_id,
         "partner_avatar_url": partner_avatar_url,
         "partner_online": partner_online,
         "partner_last_seen": partner_last_seen,
@@ -1979,12 +2109,33 @@ def get_messages(current_user, thread_id):
     )
     out = []
     for m in messages:
+        is_sender = int(m.sender_id) == int(current_user.id)
+        if (is_sender and getattr(m, "deleted_by_sender", False)) or (
+            not is_sender and getattr(m, "deleted_by_recipient", False)
+        ):
+            continue
+        is_everyone = bool(getattr(m, "deleted_for_everyone", False))
+        if is_everyone:
+            out.append({
+                "id": m.id,
+                "sender_id": m.sender_id,
+                "message": "This message was deleted",
+                "deleted_for_everyone": True,
+                "image_filename": None,
+                "image_url": None,
+                "attachment_type": None,
+                "attachment_name": None,
+                "attachment_url": None,
+                "created_at": _format_utc_iso(m.created_at),
+            })
+            continue
         att_type = getattr(m, "attachment_type", None) or ("image" if m.image_filename else None)
         att_url = f"/api/chat/file/{m.image_filename}" if m.image_filename else None
         out.append({
             "id": m.id,
             "sender_id": m.sender_id,
             "message": m.message,
+            "deleted_for_everyone": False,
             "image_filename": m.image_filename,
             "image_url": (f"/api/chat/image/{m.image_filename}" if (m.image_filename and att_type == "image") else None),
             "attachment_type": att_type,
@@ -1993,6 +2144,48 @@ def get_messages(current_user, thread_id):
             "created_at": _format_utc_iso(m.created_at),
         })
     return jsonify(out), 200
+
+
+@main_bp.route("/api/chat/messages/<int:msg_id>/delete", methods=["POST"])
+@token_required
+def delete_chat_message(current_user, msg_id):
+    msg = ChatMessage.query.get_or_404(msg_id)
+    thread = ChatThread.query.get(msg.thread_id)
+    if not _is_thread_participant(thread, current_user):
+        return jsonify({"error": "Forbidden: Not a participant in this conversation."}), 403
+
+    data = request.get_json(silent=True) or {}
+    scope = str(data.get("scope") or "me").strip().lower()
+    if scope not in ("me", "everyone"):
+        return jsonify({"error": "Delete scope must be 'me' or 'everyone'."}), 400
+
+    is_sender = int(msg.sender_id) == int(current_user.id)
+    if scope == "everyone":
+        if not is_sender:
+            return jsonify({"error": "Only the sender can delete a message for everyone."}), 403
+        msg.deleted_for_everyone = True
+        msg.message = ""
+        msg.image_filename = None
+        msg.attachment_type = None
+        msg.attachment_name = None
+        db.session.commit()
+        emit_to_room(
+            "message_deleted",
+            {"thread_id": msg.thread_id, "message_id": msg.id, "scope": "everyone"},
+            msg.thread_id,
+        )
+    else:
+        if is_sender:
+            msg.deleted_by_sender = True
+        else:
+            msg.deleted_by_recipient = True
+        db.session.commit()
+
+    return jsonify({
+        "message": "Message deleted.",
+        "message_id": msg.id,
+        "scope": scope,
+    }), 200
 
 
 @main_bp.route("/api/chat/threads/<int:thread_id>/read", methods=["POST"])
@@ -2874,7 +3067,7 @@ def admin_get_user_conversation(current_user, user_id):
     for t in rows:
         subj = t.subject or ""
         raw_msg = t.message or ""
-        if subj.startswith("[ANNOUNCEMENT:"):
+        if subj.startswith("[ANNOUNCEMENT:") or subj.endswith("Responded to Your Review"):
             continue
         is_admin_msg = raw_msg.startswith("[ADMIN MESSAGE]:")
         clean_msg = raw_msg.replace("[ADMIN MESSAGE]:", "", 1).strip() if is_admin_msg else raw_msg
@@ -3723,44 +3916,59 @@ def create_review(current_user):
 @token_required
 def reply_to_review(current_user, review_id):
     review = Review.query.get_or_404(review_id)
-    if int(review.reviewee_id) != int(current_user.id):
-        return jsonify({"error": "Only the reviewed seller can respond to this review."}), 403
+    is_seller_owner = int(review.reviewee_id) == int(current_user.id)
+    is_verified_buyer = int(review.reviewer_id) == int(current_user.id)
+    if not (is_seller_owner or is_verified_buyer):
+        return jsonify({"error": "Only the reviewed seller or verified buyer can comment on this review."}), 403
 
     data = request.get_json() or {}
-    reply_text = normalize_unicode(data.get("reply") or "").strip()
+    reply_text = normalize_unicode(data.get("reply") or data.get("body") or "").strip()
     if not reply_text:
-        return jsonify({"error": "Public response text is required."}), 400
+        return jsonify({"error": "Comment text is required."}), 400
     if len(reply_text) > 1500:
-        return jsonify({"error": "Response cannot exceed 1500 characters."}), 400
+        return jsonify({"error": "Comment cannot exceed 1500 characters."}), 400
 
     now_utc = datetime.now(timezone.utc)
-    review.seller_reply = reply_text
-    review.seller_replied_at = now_utc
-    db.session.commit()
-
-    reviewer = User.query.get(review.reviewer_id)
-    seller_name = (
-        current_user.seller_profile.business_name
-        if current_user.seller_profile and current_user.seller_profile.business_name
-        else (current_user.full_name or "Seller")
-    )
-    order_code = _format_order_code(review.order_id)
-    if reviewer:
-        _notify_user_from_admin(
-            reviewer,
-            f"{seller_name} Responded to Your Review",
-            (
-                f"{seller_name} posted a public response to your review on {order_code}:\n\n"
-                f"\"{reply_text}\""
-            ),
-            email_subject=f"KFarmer — {seller_name} responded to your review ({order_code})",
+    if is_seller_owner and ReviewComment.query.filter_by(review_id=review.id).count() == 0 and getattr(review, "seller_reply", None):
+        db.session.add(
+            ReviewComment(
+                review_id=review.id,
+                author_id=review.reviewee_id,
+                body=review.seller_reply,
+                created_at=getattr(review, "seller_replied_at", None) or review.created_at or now_utc,
+            )
         )
 
+    new_comment = ReviewComment(
+        review_id=review.id,
+        author_id=current_user.id,
+        body=reply_text,
+        created_at=now_utc,
+    )
+    db.session.add(new_comment)
+    if is_seller_owner:
+        review.seller_reply = reply_text
+        review.seller_replied_at = now_utc
+    db.session.commit()
+
+    seller_name = (
+        current_user.seller_profile.business_name
+        if is_seller_owner and current_user.seller_profile and current_user.seller_profile.business_name
+        else (current_user.full_name or current_user.email.split("@")[0])
+    )
     return jsonify({
-        "message": "Public response published.",
+        "message": "Public comment posted.",
         "review_id": review.id,
         "seller_reply": review.seller_reply,
         "seller_replied_at": _format_utc_iso(review.seller_replied_at),
+        "comment": {
+            "id": new_comment.id,
+            "author_id": current_user.id,
+            "author_name": seller_name,
+            "author_role": "Seller" if is_seller_owner else "Verified Buyer",
+            "body": new_comment.body,
+            "created_at": _format_utc_iso(new_comment.created_at),
+        },
     }), 200
 
 

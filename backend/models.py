@@ -185,6 +185,9 @@ class ChatMessage(db.Model):
     image_filename = db.Column(db.String(255), nullable=True)
     attachment_type = db.Column(db.String(20), nullable=True)
     attachment_name = db.Column(db.String(255), nullable=True)
+    deleted_for_everyone = db.Column(db.Boolean, default=False, nullable=False)
+    deleted_by_sender = db.Column(db.Boolean, default=False, nullable=False)
+    deleted_by_recipient = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )
@@ -233,6 +236,19 @@ class Review(db.Model):
     comment = db.Column(db.Text, nullable=True)
     seller_reply = db.Column(db.Text, nullable=True)
     seller_replied_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(
+        db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class ReviewComment(db.Model):
+    __tablename__ = "review_comments"
+    id = db.Column(db.Integer, primary_key=True)
+    review_id = db.Column(
+        db.Integer, db.ForeignKey("reviews.id"), nullable=False, index=True
+    )
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    body = db.Column(db.Text, nullable=False)
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )

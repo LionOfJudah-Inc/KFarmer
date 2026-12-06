@@ -1116,9 +1116,18 @@
                     if (imgSrc) {
                         imgEl.src = imgSrc;
                         imgEl.alt = p.name || 'Produce photo';
+                        imgEl.classList.add('clickable');
+                        imgEl.title = 'Tap to zoom photo (up to 3x)';
+                        imgEl.onclick = () => {
+                            if (typeof openMediaLightbox === 'function') {
+                                openMediaLightbox(imgSrc, p.name || 'Produce Photo');
+                            }
+                        };
                         mediaEl.classList.remove('hidden');
                     } else {
                         imgEl.removeAttribute('src');
+                        imgEl.classList.remove('clickable');
+                        imgEl.onclick = null;
                         mediaEl.classList.add('hidden');
                     }
                 }
@@ -1256,20 +1265,118 @@
             imgEl.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 260'%3E%3Crect width='400' height='260' fill='%23ecfdf5'/%3E%3Ccircle cx='200' cy='112' r='36' fill='%23bbf7d0'/%3E%3Cpath d='M182 124c10-20 26-26 40-26-4 14-14 26-34 30z' fill='%2315803d'/%3E%3Ctext x='200' y='178' text-anchor='middle' font-family='sans-serif' font-size='15' font-weight='700' fill='%23166534'%3EProduce Photo Unavailable%3C/text%3E%3C/svg%3E";
         };
 
-        function openAvatarModal(imgUrl, displayName) {
+        let _kfLightboxZoom = 1;
+
+        function setLightboxZoom(nextZoom) {
+            const clamped = Math.max(1, Math.min(3, Number(nextZoom) || 1));
+            _kfLightboxZoom = Math.round(clamped * 10) / 10;
+            const img = document.getElementById('kf-avatar-modal-img');
+            const label = document.getElementById('kf-lightbox-zoom-level');
+            const stage = document.getElementById('kf-lightbox-stage');
+            if (img) {
+                img.style.transform = `scale(${_kfLightboxZoom})`;
+            }
+            if (stage) {
+                stage.classList.toggle('is-zoomed', _kfLightboxZoom > 1);
+            }
+            if (label) {
+                label.innerText = _kfLightboxZoom.toFixed(1) + 'x';
+            }
+        }
+
+        function adjustLightboxZoom(delta) {
+            setLightboxZoom(_kfLightboxZoom + delta);
+        }
+
+        function openMediaLightbox(imgUrl, displayName) {
             const modal = document.getElementById('kf-avatar-modal');
             const img = document.getElementById('kf-avatar-modal-img');
             const title = document.getElementById('kf-avatar-modal-name');
             if (!modal || !img || !imgUrl) return;
             img.src = imgUrl;
-            img.alt = (displayName || 'User') + ' profile photo';
-            if (title) title.innerText = displayName || 'Profile Photo';
+            img.alt = (displayName || 'Photo') + ' preview';
+            if (title) title.innerText = displayName || 'Photo Preview';
+            setLightboxZoom(1);
             modal.classList.remove('hidden');
+        }
+
+        function openAvatarModal(imgUrl, displayName) {
+            openMediaLightbox(imgUrl, displayName || 'Profile Photo');
         }
 
         function closeAvatarModal(event) {
             if (event && event.target && event.target.id !== 'kf-avatar-modal') return;
             const modal = document.getElementById('kf-avatar-modal');
+            setLightboxZoom(1);
+            if (modal) modal.classList.add('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const shield = document.getElementById('kf-lightbox-shield');
+            const stage = document.getElementById('kf-lightbox-stage');
+            if (shield) {
+                shield.addEventListener('contextmenu', (e) => e.preventDefault());
+                shield.addEventListener('dblclick', () => {
+                    const next = _kfLightboxZoom >= 3 ? 1 : (_kfLightboxZoom >= 2 ? 3 : 2);
+                    setLightboxZoom(next);
+                });
+            }
+            if (stage) {
+                stage.addEventListener('wheel', (e) => {
+                    if (e.ctrlKey || _kfLightboxZoom > 1 || e.deltaY < 0) {
+                        e.preventDefault();
+                        adjustLightboxZoom(e.deltaY < 0 ? 0.5 : -0.5);
+                    }
+                }, { passive: false });
+            }
+        });
+
+        async function openUserProfileModal(userId) {
+            const token = localStorage.getItem('kfarmer_access');
+            const modal = document.getElementById('kf-user-profile-modal');
+            const body = document.getElementById('kf-user-profile-body');
+            if (!modal || !body || !userId || !token) return;
+            modal.classList.remove('hidden');
+            body.innerHTML = '<p class="kf-user-prof-loading">Loading profile...</p>';
+            try {
+                const res = await fetch(`/api/users/${userId}/public-profile`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const u = await res.json();
+                if (!res.ok) {
+                    body.innerHTML = '<p class="kf-user-prof-loading">Profile unavailable.</p>';
+                    return;
+                }
+                const defaultAv = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23dcfce7'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2316a34a'/%3E%3Cpath d='M16 70c4-14 14-20 24-20s20 6 24 20' fill='%2316a34a'/%3E%3C/svg%3E";
+                const avUrl = u.profile_picture_url || defaultAv;
+                const joinedStr = u.joined_at ? new Date(u.joined_at).toLocaleDateString() : 'Member';
+                const ratingLine = u.is_seller && u.avg_rating
+                    ? `<p class="kf-user-prof-meta">${kfRenderStars(u.avg_rating)} ${Number(u.avg_rating).toFixed(1)} / 5.0 (${u.review_count})</p>`
+                    : '';
+                const storeBtn = u.is_seller && u.seller_id
+                    ? `<a href="/store/${u.seller_id}" class="btn-primary kf-user-prof-store-btn">View Public Storefront &amp; Reviews</a>`
+                    : '';
+                body.innerHTML = `
+                    <img src="${kfEscHtml(avUrl)}" id="kf-user-prof-avatar" class="kf-user-prof-avatar clickable" alt="${kfEscHtml(u.full_name)}">
+                    <h4 class="kf-user-prof-name">${kfEscHtml(u.full_name || 'KFarmer Member')}</h4>
+                    <span class="kf-user-prof-badge">${u.is_seller ? 'Seller / Farmer Account' : 'Verified Member'}</span>
+                    ${ratingLine}
+                    <p class="kf-user-prof-meta"><strong>Region:</strong> ${kfEscHtml(u.region || 'Ghana')}</p>
+                    <p class="kf-user-prof-meta"><strong>Joined:</strong> ${kfEscHtml(joinedStr)}</p>
+                    ${storeBtn}
+                `;
+                const avEl = document.getElementById('kf-user-prof-avatar');
+                if (avEl && u.profile_picture_url) {
+                    avEl.addEventListener('click', () => openMediaLightbox(u.profile_picture_url, u.full_name || 'Profile Photo'));
+                }
+            } catch (e) {
+                body.innerHTML = '<p class="kf-user-prof-loading">Network error loading profile.</p>';
+            }
+        }
+
+        function closeUserProfileModal(event) {
+            if (event && event.target && event.target.id !== 'kf-user-profile-modal') return;
+            const modal = document.getElementById('kf-user-profile-modal');
             if (modal) modal.classList.add('hidden');
         }
 
@@ -1414,6 +1521,10 @@
                 const soldModal = document.getElementById('sold-modal');
                 if (soldModal && !soldModal.classList.contains('hidden')) {
                     closeMarkSoldModal();
+                }
+                const profModal = document.getElementById('kf-user-profile-modal');
+                if (profModal && !profModal.classList.contains('hidden')) {
+                    closeUserProfileModal();
                 }
             }
         });
@@ -1608,16 +1719,34 @@
         </div>
     </div>
 
-    <!-- PROFILE PICTURE VIEWER LIGHTBOX -->
+    <!-- ZOOMABLE NON-DOWNLOADABLE MEDIA & PROFILE LIGHTBOX -->
     <div id="kf-avatar-modal" class="kf-avatar-modal-backdrop hidden" onclick="closeAvatarModal(event)" role="dialog" aria-modal="true" aria-labelledby="kf-avatar-modal-name">
         <div class="kf-avatar-modal-card" onclick="event.stopPropagation()">
             <div class="kf-avatar-modal-top">
-                <h3 id="kf-avatar-modal-name" class="kf-avatar-modal-name">Profile Photo</h3>
-                <button type="button" class="kf-ad-modal-close" onclick="closeAvatarModal()" aria-label="Close photo">&times;</button>
+                <h3 id="kf-avatar-modal-name" class="kf-avatar-modal-name">Photo Preview</h3>
+                <div class="kf-lightbox-controls">
+                    <button type="button" class="kf-lightbox-zoom-btn" onclick="adjustLightboxZoom(-0.5)" aria-label="Zoom out">&minus;</button>
+                    <span id="kf-lightbox-zoom-level" class="kf-lightbox-zoom-level">1.0x</span>
+                    <button type="button" class="kf-lightbox-zoom-btn" onclick="adjustLightboxZoom(0.5)" aria-label="Zoom in">+</button>
+                    <button type="button" class="kf-lightbox-zoom-btn" onclick="setLightboxZoom(1)" aria-label="Reset zoom">1x</button>
+                    <button type="button" class="kf-ad-modal-close" onclick="closeAvatarModal()" aria-label="Close photo">&times;</button>
+                </div>
             </div>
-            <div class="kf-avatar-modal-body">
-                <img id="kf-avatar-modal-img" src="" alt="Profile photo" class="kf-avatar-modal-img">
+            <div class="kf-avatar-modal-body kf-lightbox-stage" id="kf-lightbox-stage" oncontextmenu="return false">
+                <img id="kf-avatar-modal-img" src="" alt="Photo preview" class="kf-avatar-modal-img kf-lightbox-img" draggable="false" oncontextmenu="return false">
+                <div id="kf-lightbox-shield" class="kf-lightbox-shield" title="Double-tap to zoom (max 3x)"></div>
             </div>
+        </div>
+    </div>
+
+    <!-- MEMBER PROFILE QUICK-VIEW MODAL -->
+    <div id="kf-user-profile-modal" class="kf-avatar-modal-backdrop hidden" onclick="closeUserProfileModal(event)" role="dialog" aria-modal="true" aria-labelledby="kf-user-profile-heading">
+        <div class="kf-avatar-modal-card" onclick="event.stopPropagation()">
+            <div class="kf-avatar-modal-top">
+                <h3 id="kf-user-profile-heading" class="kf-avatar-modal-name">Member Profile</h3>
+                <button type="button" class="kf-ad-modal-close" onclick="closeUserProfileModal()" aria-label="Close profile">&times;</button>
+            </div>
+            <div id="kf-user-profile-body" class="kf-user-prof-body"></div>
         </div>
     </div>
 

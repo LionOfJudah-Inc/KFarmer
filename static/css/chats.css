@@ -1104,3 +1104,113 @@ body.dark-mode .chat-rec-cancel-btn {
         font-size: 11px;
     }
 }
+
+.chat-header-name.clickable {
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(22, 163, 74, 0.45);
+    text-underline-offset: 2px;
+}
+
+.chat-header-name.clickable:hover {
+    color: var(--green-700);
+}
+
+.msg-image.clickable {
+    cursor: zoom-in;
+}
+
+.msg-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.msg-delete-btn {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.6;
+    cursor: pointer;
+    padding: 0 2px;
+}
+
+.msg-delete-btn:hover {
+    opacity: 1;
+    color: var(--red-600);
+}
+
+.msg-bubble.msg-deleted {
+    opacity: 0.78;
+}
+
+.msg-deleted-text {
+    font-style: italic;
+    font-size: 13px;
+}
+
+.chat-del-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(3px);
+    z-index: 2450;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.chat-del-modal-backdrop.hidden {
+    display: none !important;
+}
+
+.chat-del-modal-card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    width: 100%;
+    max-width: 380px;
+    box-shadow: var(--shadow-float);
+}
+
+.chat-del-modal-card h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.chat-del-modal-sub {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--ink-500);
+}
+
+.chat-del-modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chat-del-modal-actions .hidden {
+    display: none !important;
+}
+
+body.dark-mode .chat-del-modal-card {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .chat-del-modal-card h3 {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .chat-del-modal-sub {
+    color: #cbd5e1 !important;
+}

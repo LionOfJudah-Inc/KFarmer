@@ -185,8 +185,8 @@ body.dark-mode .home-category-card.all-products-card h3 {
 /* Product grid */
 .kf-product-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 22px;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 16px;
 }
 
 /* Product card */
@@ -195,7 +195,7 @@ body.dark-mode .home-category-card.all-products-card h3 {
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
-    padding: 22px;
+    padding: 14px;
     background: #fff;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
@@ -209,13 +209,13 @@ body.dark-mode .home-category-card.all-products-card h3 {
 }
 .kf-product-photo-link {
     display: block;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     border-radius: var(--radius-md);
     overflow: hidden;
 }
 .kf-product-photo {
     width: 100%;
-    height: 165px;
+    height: 150px;
     object-fit: cover;
     display: block;
     background: var(--green-50);
@@ -351,7 +351,7 @@ body.dark-mode .home-category-card.all-products-card h3 {
 .mt-1 { margin-top: 0.5rem; }
 .btn-browse-all { margin-top: 1rem; padding: 0.6rem 1.2rem; border-radius: 8px; }
 
-/* Mobile Full-Width Card Layout */
+/* Mobile Compact 2-Column Side-by-Side Card Layout */
 @media (max-width: 640px) {
     .home-categories-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -365,55 +365,67 @@ body.dark-mode .home-category-card.all-products-card h3 {
         font-size: 0.95rem;
     }
     .kf-product-grid {
-        grid-template-columns: 1fr;
-        gap: 14px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
     .kf-product-card {
-        padding: 16px 14px;
+        padding: 10px;
+    }
+    .kf-product-photo-link {
+        margin-bottom: 8px;
     }
     .kf-product-photo {
-        height: 190px;
+        height: 112px;
+    }
+    .kf-card-extra {
+        display: none;
     }
     .kf-product-card h3 {
-        font-size: 17px;
-        margin-bottom: 8px;
-        padding-bottom: 8px;
+        font-size: 13.5px;
+        margin-bottom: 5px;
+        padding-bottom: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .kf-product-card .price {
-        font-size: 19px;
+        font-size: 15px;
+        margin: 4px 0;
     }
     .kf-product-card p {
-        font-size: 13px;
+        font-size: 11.5px;
+        margin-bottom: 4px;
     }
     .kf-product-card .badge {
         display: inline-block;
         max-width: 100%;
         white-space: normal;
         word-break: break-word;
-        font-size: 11px;
+        font-size: 10px;
     }
     .kf-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 0.85rem;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+        margin-top: 8px;
         width: 100%;
     }
     .kf-actions button:first-child {
-        flex: 1.4 1 110px;
-        width: auto;
-        padding: 9px 10px;
-        font-size: 13px;
+        grid-column: 1 / -1;
+        width: 100%;
+        padding: 7px 6px;
+        font-size: 12px;
     }
     .kf-actions button:not(:first-child) {
-        flex: 1 1 70px;
-        padding: 9px 8px;
-        font-size: 13px;
+        width: 100%;
+        min-width: 0;
+        padding: 6px 4px;
+        font-size: 11.5px;
     }
     .kf-product-card .btn-block {
         width: 100%;
-        font-size: 12.5px;
-        padding: 8px 10px;
+        font-size: 11.5px;
+        padding: 6px;
     }
     .home-deals-banner {
         flex-direction: column;

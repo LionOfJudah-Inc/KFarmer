@@ -115,7 +115,9 @@ function ensureSocket() {
                 data.image_url,
                 data.attachment_type,
                 data.attachment_url,
-                data.attachment_name
+                data.attachment_name,
+                data.id,
+                !!data.deleted_for_everyone
             );
         }
 
@@ -166,6 +168,19 @@ function ensureSocket() {
             currentPartnerOnline = !!data.online;
             currentPartnerLastSeen = data.last_seen || null;
             updateHeaderPresence();
+        }
+    });
+
+    socket.on('message_deleted', (data) => {
+        const mid = parseInt(data.message_id);
+        const mTid = parseInt(data.thread_id);
+        if (currentThreadId && parseInt(currentThreadId) === mTid) {
+            const bubble = document.querySelector(`[data-msg-id="${mid}"]`);
+            if (bubble) applyDeletedEveryoneBubble(bubble);
+        }
+        const match = allThreadsData.find(t => parseInt(t.thread_id) === mTid);
+        if (match) {
+            loadThreads();
         }
     });
 
@@ -720,7 +735,12 @@ function openAdminNoticesThread() {
     const photoBtn = document.getElementById('chat-photo-btn');
     const voiceBtn = document.getElementById('chat-voice-btn');
 
-    if (titleEl) titleEl.innerText = 'KFarmer Administration';
+    if (titleEl) {
+        titleEl.innerText = 'KFarmer Administration';
+        titleEl.classList.remove('clickable');
+        titleEl.removeAttribute('title');
+        titleEl.onclick = null;
+    }
     if (avatarEl) {
         avatarEl.innerText = 'KF';
         avatarEl.classList.remove('clickable');
@@ -1008,7 +1028,29 @@ async function joinThread(threadId) {
             const td = await threadRes.json();
             const partnerName = td.partner_name || 'Market Participant';
             currentPartnerName = partnerName;
-            document.getElementById('chat-header-title').innerText = partnerName;
+            const titleEl = document.getElementById('chat-header-title');
+            if (titleEl) {
+                titleEl.innerText = partnerName;
+                if (td.partner_seller_id) {
+                    titleEl.classList.add('clickable');
+                    titleEl.title = 'Tap to view seller profile & reviews';
+                    titleEl.onclick = () => {
+                        window.location.href = `/store/${td.partner_seller_id}`;
+                    };
+                } else if (td.partner_user_id) {
+                    titleEl.classList.add('clickable');
+                    titleEl.title = 'Tap to view member profile';
+                    titleEl.onclick = () => {
+                        if (typeof openUserProfileModal === 'function') {
+                            openUserProfileModal(td.partner_user_id);
+                        }
+                    };
+                } else {
+                    titleEl.classList.remove('clickable');
+                    titleEl.removeAttribute('title');
+                    titleEl.onclick = null;
+                }
+            }
             const headerAv = document.getElementById('chat-header-avatar');
             currentPartnerAvatarUrl = td.partner_avatar_url || null;
             if (headerAv) {
@@ -1099,7 +1141,9 @@ async function joinThread(threadId) {
                 m.image_url,
                 m.attachment_type,
                 m.attachment_url,
-                m.attachment_name
+                m.attachment_name,
+                m.id,
+                !!m.deleted_for_everyone
             ));
         }
     } catch (e) {
@@ -1235,55 +1279,169 @@ async function sendMessage() {
     input.focus();
 }
 
-function appendMessage(text, isMine, createdAt, imageUrl, attachmentType, attachmentUrl, attachmentName) {
+let _pendingDeleteMsgId = null;
+
+function applyDeletedEveryoneBubble(bubbleEl) {
+    if (!bubbleEl) return;
+    bubbleEl.classList.add('msg-deleted');
+    bubbleEl.setAttribute('data-deleted-all', '1');
+    const timeEl = bubbleEl.querySelector('.msg-time');
+    const tsIso = timeEl ? timeEl.getAttribute('data-ts') : null;
+    bubbleEl.innerHTML = '';
+
+    const txt = document.createElement('span');
+    txt.className = 'msg-deleted-text';
+    txt.innerText = 'This message was deleted';
+    bubbleEl.appendChild(txt);
+
+    const footer = document.createElement('div');
+    footer.className = 'msg-footer';
+    const msgId = parseInt(bubbleEl.getAttribute('data-msg-id') || '0');
+    const isMine = bubbleEl.classList.contains('msg-mine');
+    if (msgId) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'msg-delete-btn';
+        delBtn.title = 'Remove from your view';
+        delBtn.innerText = 'Remove';
+        delBtn.onclick = () => openDeleteMsgModal(msgId, isMine, true);
+        footer.appendChild(delBtn);
+    }
+    const newTime = document.createElement('span');
+    newTime.className = 'msg-time';
+    if (tsIso) {
+        newTime.setAttribute('data-ts', tsIso);
+        newTime.innerText = formatRelativeTime(tsIso);
+    }
+    footer.appendChild(newTime);
+    bubbleEl.appendChild(footer);
+}
+
+function openDeleteMsgModal(msgId, isMine, deletedForEveryone) {
+    _pendingDeleteMsgId = msgId;
+    const modal = document.getElementById('chat-delete-modal');
+    const allBtn = document.getElementById('chat-del-all-btn');
+    if (allBtn) {
+        allBtn.classList.toggle('hidden', !(isMine && !deletedForEveryone));
+    }
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeDeleteMsgModal() {
+    _pendingDeleteMsgId = null;
+    const modal = document.getElementById('chat-delete-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function confirmDeleteChatMessage(scope) {
+    const mid = _pendingDeleteMsgId;
+    if (!mid) return;
+    const meBtn = document.getElementById('chat-del-me-btn');
+    const allBtn = document.getElementById('chat-del-all-btn');
+    if (meBtn) meBtn.disabled = true;
+    if (allBtn) allBtn.disabled = true;
+    try {
+        const res = await fetch(`/api/chat/messages/${mid}/delete`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ scope })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            const bubble = document.querySelector(`[data-msg-id="${mid}"]`);
+            if (scope === 'me') {
+                if (bubble) bubble.remove();
+            } else if (scope === 'everyone') {
+                if (bubble) applyDeletedEveryoneBubble(bubble);
+            }
+            closeDeleteMsgModal();
+            loadThreads();
+        } else if (typeof showKfToast === 'function') {
+            showKfToast(data.error || 'Could not delete message.', 'error');
+        }
+    } catch (e) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Network error deleting message.', 'error');
+        }
+    } finally {
+        if (meBtn) meBtn.disabled = false;
+        if (allBtn) allBtn.disabled = false;
+    }
+}
+
+function appendMessage(text, isMine, createdAt, imageUrl, attachmentType, attachmentUrl, attachmentName, msgId, deletedForEveryone) {
     const historyBox = document.getElementById('chat-history');
     const div = document.createElement('div');
     div.className = 'msg-bubble ' + (isMine ? 'msg-mine' : 'msg-theirs');
+    if (msgId) div.setAttribute('data-msg-id', String(msgId));
 
-    const mediaUrl = attachmentUrl || imageUrl;
-    const mediaType = attachmentType || (imageUrl ? 'image' : null);
+    if (deletedForEveryone) {
+        const delSpan = document.createElement('span');
+        delSpan.className = 'msg-deleted-text';
+        delSpan.innerText = 'This message was deleted';
+        div.classList.add('msg-deleted');
+        div.appendChild(delSpan);
+    } else {
+        const mediaUrl = attachmentUrl || imageUrl;
+        const mediaType = attachmentType || (imageUrl ? 'image' : null);
 
-    if (mediaUrl && mediaType === 'image') {
-        const imgLink = document.createElement('a');
-        imgLink.href = imageUrl || mediaUrl;
-        imgLink.target = '_blank';
-        imgLink.rel = 'noopener';
-        imgLink.className = 'msg-image-link';
+        if (mediaUrl && mediaType === 'image') {
+            const imgEl = document.createElement('img');
+            imgEl.src = imageUrl || mediaUrl;
+            imgEl.alt = 'Shared produce photo';
+            imgEl.className = 'msg-image clickable';
+            imgEl.title = 'Tap to zoom photo';
+            imgEl.onclick = () => {
+                if (typeof openMediaLightbox === 'function') {
+                    openMediaLightbox(imageUrl || mediaUrl, 'Shared Chat Photo');
+                }
+            };
+            div.appendChild(imgEl);
+        } else if (mediaUrl && mediaType === 'audio') {
+            const audioEl = document.createElement('audio');
+            audioEl.controls = true;
+            audioEl.src = mediaUrl;
+            audioEl.className = 'msg-audio';
+            div.appendChild(audioEl);
+        } else if (mediaUrl && mediaType === 'video') {
+            const videoEl = document.createElement('video');
+            videoEl.controls = true;
+            videoEl.playsInline = true;
+            videoEl.src = mediaUrl;
+            videoEl.className = 'msg-video';
+            div.appendChild(videoEl);
+        } else if (mediaUrl && mediaType === 'file') {
+            const fileLink = document.createElement('a');
+            fileLink.href = mediaUrl;
+            fileLink.target = '_blank';
+            fileLink.rel = 'noopener';
+            fileLink.download = attachmentName || 'document';
+            fileLink.className = 'msg-file-card';
+            fileLink.innerText = `Document: ${attachmentName || 'Download attachment'}`;
+            div.appendChild(fileLink);
+        }
 
-        const imgEl = document.createElement('img');
-        imgEl.src = imageUrl || mediaUrl;
-        imgEl.alt = 'Shared produce photo';
-        imgEl.className = 'msg-image';
-        imgLink.appendChild(imgEl);
-        div.appendChild(imgLink);
-    } else if (mediaUrl && mediaType === 'audio') {
-        const audioEl = document.createElement('audio');
-        audioEl.controls = true;
-        audioEl.src = mediaUrl;
-        audioEl.className = 'msg-audio';
-        div.appendChild(audioEl);
-    } else if (mediaUrl && mediaType === 'video') {
-        const videoEl = document.createElement('video');
-        videoEl.controls = true;
-        videoEl.playsInline = true;
-        videoEl.src = mediaUrl;
-        videoEl.className = 'msg-video';
-        div.appendChild(videoEl);
-    } else if (mediaUrl && mediaType === 'file') {
-        const fileLink = document.createElement('a');
-        fileLink.href = mediaUrl;
-        fileLink.target = '_blank';
-        fileLink.rel = 'noopener';
-        fileLink.download = attachmentName || 'document';
-        fileLink.className = 'msg-file-card';
-        fileLink.innerText = `Document: ${attachmentName || 'Download attachment'}`;
-        div.appendChild(fileLink);
+        if (text) {
+            const textEl = document.createElement('span');
+            textEl.innerText = text;
+            div.appendChild(textEl);
+        }
     }
 
-    if (text) {
-        const textEl = document.createElement('span');
-        textEl.innerText = text;
-        div.appendChild(textEl);
+    const footerEl = document.createElement('div');
+    footerEl.className = 'msg-footer';
+
+    if (msgId) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'msg-delete-btn';
+        delBtn.title = 'Delete message';
+        delBtn.innerText = deletedForEveryone ? 'Remove' : 'Delete';
+        delBtn.onclick = () => openDeleteMsgModal(msgId, isMine, !!deletedForEveryone);
+        footerEl.appendChild(delBtn);
     }
 
     const tsIso = createdAt || new Date().toISOString();
@@ -1291,7 +1449,8 @@ function appendMessage(text, isMine, createdAt, imageUrl, attachmentType, attach
     timeEl.className = 'msg-time';
     timeEl.setAttribute('data-ts', tsIso);
     timeEl.innerText = formatRelativeTime(tsIso);
-    div.appendChild(timeEl);
+    footerEl.appendChild(timeEl);
+    div.appendChild(footerEl);
 
     historyBox.appendChild(div);
     historyBox.scrollTop = historyBox.scrollHeight;

@@ -110,5 +110,18 @@
     </div>
 </section>
 
+<!-- DELETE CHAT MESSAGE MODAL -->
+<div id="chat-delete-modal" class="chat-del-modal-backdrop hidden" onclick="if(event.target===this) closeDeleteMsgModal()" role="dialog" aria-modal="true" aria-labelledby="chat-del-modal-title">
+    <div class="chat-del-modal-card" onclick="event.stopPropagation()">
+        <h3 id="chat-del-modal-title">Delete Message</h3>
+        <p class="chat-del-modal-sub">Choose how you would like to remove this message:</p>
+        <div class="chat-del-modal-actions">
+            <button type="button" id="chat-del-me-btn" class="btn-secondary" onclick="confirmDeleteChatMessage('me')">Delete for Me</button>
+            <button type="button" id="chat-del-all-btn" class="btn-danger hidden" onclick="confirmDeleteChatMessage('everyone')">Delete for Everyone</button>
+            <button type="button" class="btn-secondary" onclick="closeDeleteMsgModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
 <script src="{{ url_for('static', filename='js/chats.js') }}"></script>
 {% endblock %}

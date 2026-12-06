@@ -214,27 +214,40 @@
             card.className = 'store-review-card';
             const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString() : '';
             const safeComment = r.comment ? kfEscHtml(r.comment) : '<em>No written comment provided.</em>';
+            const commentsList = Array.isArray(r.comments) ? r.comments : [];
 
-            const replyBlock = r.seller_reply
+            const commentsThreadHtml = commentsList.length
                 ? `
-                    <div class="store-seller-reply-box">
-                        <div class="store-seller-reply-head">
-                            <span>Public Response from ${kfEscHtml(data.business_name || 'Seller')}</span>
-                            <small>${r.seller_replied_at ? kfEscHtml(new Date(r.seller_replied_at).toLocaleDateString()) : ''}</small>
-                        </div>
-                        <p class="store-seller-reply-body">${kfEscHtml(r.seller_reply)}</p>
+                    <div class="store-review-comments-thread">
+                        ${commentsList.map(c => {
+                            const cDate = c.created_at ? new Date(c.created_at).toLocaleDateString() : '';
+                            const roleCls = c.author_role === 'Seller' ? 'seller' : 'buyer';
+                            return `
+                                <div class="store-review-comment-item">
+                                    <div class="store-review-comment-head">
+                                        <strong>${kfEscHtml(c.author_name || 'Participant')}</strong>
+                                        <span class="store-comment-role-pill ${roleCls}">${kfEscHtml(c.author_role || 'Member')}</span>
+                                        <small>${kfEscHtml(cDate)}</small>
+                                    </div>
+                                    <p class="store-review-comment-body">${kfEscHtml(c.body || '')}</p>
+                                </div>
+                            `;
+                        }).join('')}
                     </div>
                 `
                 : '';
 
-            const ownerControls = isOwner
+            const canComment = Boolean(
+                isOwner || (myUserId && r.reviewer_id && parseInt(myUserId) === parseInt(r.reviewer_id))
+            );
+            const ownerControls = canComment
                 ? `
                     <div class="store-reply-owner-bar">
-                        <button type="button" class="btn-store-reply-toggle" data-rid="${r.id}">${r.seller_reply ? 'Edit Public Response' : 'Respond Publicly'}</button>
+                        <button type="button" class="btn-store-reply-toggle" data-rid="${r.id}">${commentsList.length ? 'Add Comment' : 'Reply / Add Comment'}</button>
                         <div class="store-reply-form hidden" id="store-reply-form-${r.id}">
-                            <textarea id="store-reply-text-${r.id}" rows="3" placeholder="Write a polite public response visible to all shoppers and auditors...">${kfEscHtml(r.seller_reply || '')}</textarea>
+                            <textarea id="store-reply-text-${r.id}" rows="2" placeholder="Write a public comment under this review..."></textarea>
                             <div class="store-reply-form-actions">
-                                <button type="button" class="btn-store-reply-submit" data-rid="${r.id}">Publish Public Response</button>
+                                <button type="button" class="btn-store-reply-submit" data-rid="${r.id}">Post Comment</button>
                                 <button type="button" class="btn-store-reply-cancel" data-rid="${r.id}">Cancel</button>
                             </div>
                         </div>
@@ -257,33 +270,31 @@
                     <strong>${kfEscHtml(r.reviewer_name || 'Verified Buyer')}</strong> on <strong>${kfEscHtml(r.product_name || 'Produce Order')}</strong> • ${kfEscHtml(dateStr)}
                 </div>
                 <p class="store-review-comment">${safeComment}</p>
-                ${replyBlock}
+                ${commentsThreadHtml}
                 ${ownerControls}
             `;
             listEl.appendChild(card);
         });
 
-        if (isOwner) {
-            listEl.querySelectorAll('.btn-store-reply-toggle').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const rid = btn.getAttribute('data-rid');
-                    const form = document.getElementById(`store-reply-form-${rid}`);
-                    if (form) form.classList.toggle('hidden');
-                });
+        listEl.querySelectorAll('.btn-store-reply-toggle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const rid = btn.getAttribute('data-rid');
+                const form = document.getElementById(`store-reply-form-${rid}`);
+                if (form) form.classList.toggle('hidden');
             });
-            listEl.querySelectorAll('.btn-store-reply-cancel').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const rid = btn.getAttribute('data-rid');
-                    const form = document.getElementById(`store-reply-form-${rid}`);
-                    if (form) form.classList.add('hidden');
-                });
+        });
+        listEl.querySelectorAll('.btn-store-reply-cancel').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const rid = btn.getAttribute('data-rid');
+                const form = document.getElementById(`store-reply-form-${rid}`);
+                if (form) form.classList.add('hidden');
             });
-            listEl.querySelectorAll('.btn-store-reply-submit').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    submitPublicReviewReply(btn.getAttribute('data-rid'), btn);
-                });
+        });
+        listEl.querySelectorAll('.btn-store-reply-submit').forEach(btn => {
+            btn.addEventListener('click', () => {
+                submitPublicReviewReply(btn.getAttribute('data-rid'), btn);
             });
-        }
+        });
     }
 
     async function submitPublicReviewReply(reviewId, btnEl) {

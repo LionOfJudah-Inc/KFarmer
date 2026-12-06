@@ -134,6 +134,15 @@ with app.app_context():
             db.session.execute(
                 text("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS seller_replied_at TIMESTAMP NULL;")
             )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_for_everyone BOOLEAN NOT NULL DEFAULT FALSE;")
+            )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN NOT NULL DEFAULT FALSE;")
+            )
+            db.session.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN NOT NULL DEFAULT FALSE;")
+            )
             db.session.commit()
         except Exception as e:
             db.session.rollback()

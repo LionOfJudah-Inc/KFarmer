@@ -64,6 +64,15 @@ IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('reviews') 
 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('reviews') AND name = 'seller_replied_at')
     ALTER TABLE reviews ADD seller_replied_at DATETIME NULL;
 
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'deleted_for_everyone')
+    ALTER TABLE chat_messages ADD deleted_for_everyone BIT DEFAULT 0 NOT NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'deleted_by_sender')
+    ALTER TABLE chat_messages ADD deleted_by_sender BIT DEFAULT 0 NOT NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('chat_messages') AND name = 'deleted_by_recipient')
+    ALTER TABLE chat_messages ADD deleted_by_recipient BIT DEFAULT 0 NOT NULL;
+
 UPDATE users SET role = 'admin' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'admin';
 UPDATE users SET role = 'buyer' WHERE LOWER(CAST(role AS VARCHAR(50))) = 'buyer';
 UPDATE products SET logistics_type = LOWER(CAST(logistics_type AS VARCHAR(50)));

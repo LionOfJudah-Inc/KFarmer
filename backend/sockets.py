@@ -51,6 +51,7 @@ def _socket_is_blocked(thread, sender_user_id):
     return blk is not None
 
 _PRESENCE_LOCK = threading.Lock()
+_SOCKETIO_REF = None
 ONLINE_USERS = {}
 SID_TO_USER = {}
 USER_LAST_SEEN = {}
@@ -134,7 +135,19 @@ def get_last_seen_iso(user_id):
         return dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
 
 
+def emit_to_room(event_name, payload, room_id):
+    """Emit a Socket.IO event safely to a chat room from REST endpoints."""
+    if _SOCKETIO_REF is None or room_id is None:
+        return
+    try:
+        _SOCKETIO_REF.emit(event_name, payload, room=str(room_id))
+    except Exception:
+        pass
+
+
 def init_sockets(socketio):
+    global _SOCKETIO_REF
+    _SOCKETIO_REF = socketio
 
     @socketio.on("identify")
     def on_identify(data):

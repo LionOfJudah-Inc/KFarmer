@@ -56,8 +56,15 @@ function renderAd(p) {
     const heroIcon = document.getElementById('ad-hero-icon');
     const emoji = EMOJI_MAP[p.category_name] || '🌾';
     if (heroImg && (p.image_url || p.image_filename)) {
-        heroImg.src = p.image_url || `/api/media/${p.image_filename}`;
+        const heroSrc = p.image_url || `/api/media/${p.image_filename}`;
+        heroImg.src = heroSrc;
         heroImg.alt = p.name || 'Produce photo';
+        heroImg.title = 'Tap to zoom photo (up to 3x)';
+        heroImg.onclick = () => {
+            if (typeof openMediaLightbox === 'function') {
+                openMediaLightbox(heroSrc, p.name || 'Produce Photo');
+            }
+        };
         heroImg.onerror = () => {
             if (typeof kfHandleProduceImgError === 'function') kfHandleProduceImgError(heroImg);
         };
