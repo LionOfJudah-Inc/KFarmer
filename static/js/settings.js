@@ -106,6 +106,7 @@ function populateSettingsUI(user) {
     if (user.profile_picture_url || user.profile_picture) {
         const imgSrc = user.profile_picture_url || `/api/media/${user.profile_picture}`;
         const ownerName = user.full_name || user.email || 'My Profile';
+        const viewPicBtn = document.getElementById('kf-view-pic-btn');
         if (heroAvatar) {
             heroAvatar.innerHTML = `<img src="${imgSrc}" alt="Avatar">`;
             heroAvatar.classList.add('clickable');
@@ -119,6 +120,12 @@ function populateSettingsUI(user) {
             profilePreview.classList.add('clickable');
             profilePreview.title = 'Click to view full photo';
             profilePreview.onclick = () => {
+                if (typeof openAvatarModal === 'function') openAvatarModal(imgSrc, ownerName);
+            };
+        }
+        if (viewPicBtn) {
+            viewPicBtn.classList.remove('hidden');
+            viewPicBtn.onclick = () => {
                 if (typeof openAvatarModal === 'function') openAvatarModal(imgSrc, ownerName);
             };
         }
@@ -334,6 +341,7 @@ async function uploadProfilePic() {
                 const ownerName = (currentUserData && (currentUserData.full_name || currentUserData.email)) || 'My Profile';
                 const prevEl = document.getElementById('kf-profile-pic-preview');
                 const heroAvEl = document.getElementById('kf-settings-hero-avatar');
+                const viewPicBtn = document.getElementById('kf-view-pic-btn');
                 if (prevEl) {
                     prevEl.src = newUrl;
                     prevEl.classList.add('clickable');
@@ -350,8 +358,22 @@ async function uploadProfilePic() {
                         if (typeof openAvatarModal === 'function') openAvatarModal(newUrl, ownerName);
                     };
                 }
+                if (viewPicBtn) {
+                    viewPicBtn.classList.remove('hidden');
+                    viewPicBtn.onclick = () => {
+                        if (typeof openAvatarModal === 'function') openAvatarModal(newUrl, ownerName);
+                    };
+                }
                 const headAv = document.getElementById('kf-header-avatar');
-                if (headAv) headAv.innerHTML = `<img src="${newUrl}" class="header-avatar-img">`;
+                if (headAv) {
+                    headAv.innerHTML = `<img src="${newUrl}" class="avatar-img" alt="Profile photo">`;
+                    headAv.classList.add('clickable');
+                    headAv.title = 'Tap to view full photo';
+                    headAv.onclick = (ev) => {
+                        ev.stopPropagation();
+                        if (typeof openAvatarModal === 'function') openAvatarModal(newUrl, ownerName);
+                    };
+                }
                 try { sessionStorage.removeItem('kf_me_cache'); } catch (e) {}
             }
         } else {

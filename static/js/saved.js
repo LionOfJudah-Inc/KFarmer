@@ -92,16 +92,20 @@ async function fetchSaved() {
                 priceHtml = `<p class="price"><strong>GH₵ ${originalPriceGhs}</strong></p>`;
             }
 
+            const safeName = typeof kfEscHtml === 'function' ? kfEscHtml(product.name) : product.name;
+            const safeSeller = typeof kfEscHtml === 'function' ? kfEscHtml(product.seller) : product.seller;
+            const safeCat = typeof kfEscHtml === 'function' ? kfEscHtml(product.category) : product.category;
+            const safeReg = typeof kfEscHtml === 'function' ? kfEscHtml(product.region || 'Ghana') : (product.region || 'Ghana');
             const imgHtml = product.image_url
-                ? `<a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="saved-card-photo-link"><img src="${product.image_url}" alt="${product.name}" class="saved-card-photo" loading="lazy"></a>`
+                ? `<a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="saved-card-photo-link"><img src="${product.image_url}" alt="${safeName}" class="saved-card-photo" loading="lazy" onerror="if(window.kfHandleProduceImgError) kfHandleProduceImgError(this)"></a>`
                 : '';
 
             card.innerHTML = `
                 ${imgHtml}
-                <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="saved-card-title-link">${product.name}</a></h3>
-                <p><strong>Seller:</strong> ${product.seller} ${product.is_verified ? '<span class="kf-badge-verified">VERIFIED</span>' : ''}</p>
-                <p><strong>Category:</strong> ${product.category}${weightText}</p>
-                <p><strong>Location:</strong> ${product.region || 'Ghana'}</p>
+                <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="saved-card-title-link">${safeName}</a></h3>
+                <p><strong>Seller:</strong> ${safeSeller} ${product.is_verified ? '<span class="kf-badge-verified">VERIFIED</span>' : ''}</p>
+                <p><strong>Category:</strong> ${safeCat}${weightText}</p>
+                <p><strong>Location:</strong> ${safeReg}</p>
                 ${priceHtml}
                 <div class="saved-card-actions">
                     <button onclick="startChatFromSaved(${product.id})" class="btn-primary btn-flex">Message</button>

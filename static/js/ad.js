@@ -58,6 +58,9 @@ function renderAd(p) {
     if (heroImg && (p.image_url || p.image_filename)) {
         heroImg.src = p.image_url || `/api/media/${p.image_filename}`;
         heroImg.alt = p.name || 'Produce photo';
+        heroImg.onerror = () => {
+            if (typeof kfHandleProduceImgError === 'function') kfHandleProduceImgError(heroImg);
+        };
         heroImg.classList.remove('ad-hidden');
         if (heroIcon) heroIcon.classList.add('ad-hidden');
     } else {
@@ -104,8 +107,11 @@ function renderAd(p) {
     updateSaveBtn(p.is_saved);
 
     if (p.is_owner) {
-        document.getElementById('ad-primary-action').innerHTML = '⚙️ Manage This Listing in Dashboard';
-        document.getElementById('ad-primary-action').onclick = () => { window.location.href = '/dashboard'; };
+        const primaryBtn = document.getElementById('ad-primary-action');
+        if (primaryBtn) {
+            primaryBtn.innerText = 'Mark as Sold';
+            primaryBtn.onclick = () => openMarkSoldModal(p.id, p.name || '', () => window.location.reload());
+        }
     }
 }
 

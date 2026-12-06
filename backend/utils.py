@@ -36,6 +36,9 @@ if not logger.handlers:
     logger.addHandler(handler)
     logger.setLevel(logging.INFO)
 
+if (os.environ.get("APP_ENV") == "production" or os.environ.get("RENDER")) and SECRET_KEY == "kfarmer_super_secret_phase3_v2":
+    logger.warning("SECURITY WARNING: Using default fallback JWT_SECRET_KEY in production. Configure JWT_SECRET_KEY in environment.")
+
 
 # --- UNICODE HOMOGRAPH ATTACK DEFENSE (Invariant 2) ---
 def normalize_unicode(text):
@@ -114,8 +117,8 @@ def token_required(f):
             current_user = User.query.get(int(data["sub"]))
             if not current_user or not current_user.is_active or getattr(current_user, "is_deleted", False):
                 return jsonify({"error": "Account is inactive or deleted"}), 403
-        except Exception as e:
-            return jsonify({"error": f"Invalid token: {str(e)}"}), 401
+        except Exception:
+            return jsonify({"error": "Invalid or expired token"}), 401
         return f(current_user, *args, **kwargs)
     return decorated
 
@@ -136,7 +139,7 @@ def require_idempotency(f):
                 try:
                     cached_data = json.loads(existing.response_body)
                     return jsonify(cached_data), existing.status_code
-                except:
+                except Exception:
                     return existing.response_body, existing.status_code
 
         response = f(*args, **kwargs)

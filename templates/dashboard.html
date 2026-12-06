@@ -165,28 +165,5 @@
     </div>
 </div>
 
-<!-- MARK SOLD MODAL -->
-<div id="sold-modal-backdrop" class="dashboard-modal-backdrop hidden" onclick="closeMarkSoldModal()"></div>
-<div id="sold-modal" class="kf-modal dashboard-modal hidden">
-    <h3>Mark as Sold</h3>
-    <input type="hidden" id="sold-product-id">
-    <p class="edit-modal-help">Tracking the exact buyer removes <strong id="sold-product-name">this listing</strong> from the active market and lets that buyer leave a verified seller review.</p>
-    <div class="field edit-modal-field">
-        <label for="sold-buyer-select">Select Buyer Who Inquired</label>
-        <select id="sold-buyer-select" class="edit-modal-input">
-            <option value="">Loading buyers...</option>
-        </select>
-    </div>
-    <div class="field edit-modal-field">
-        <label for="sold-buyer-email">Or Enter Buyer Registered Email</label>
-        <input type="email" id="sold-buyer-email" placeholder="buyer@example.com (if sold via another channel)" class="edit-modal-input">
-    </div>
-    <p id="sold-status" class="form-status"></p>
-    <div class="form-actions edit-modal-actions">
-        <button type="button" onclick="submitMarkSold()" class="btn-primary edit-save-btn">Confirm Sold &amp; Unlock Review</button>
-        <button type="button" onclick="closeMarkSoldModal()" class="btn-secondary">Cancel</button>
-    </div>
-</div>
-
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}

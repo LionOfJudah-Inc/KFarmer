@@ -284,9 +284,10 @@ document.getElementById('kfarmer-login-form').addEventListener('submit', async f
                 }
             } catch(e) {}
             
-            // Redirect regular users to intended page or catalog
+            // Redirect regular users to intended relative page or catalog (prevent open redirects)
             const nextUrl = new URLSearchParams(window.location.search).get('next');
-            window.location.href = (nextUrl && nextUrl.startsWith('/')) ? nextUrl : '/'; 
+            const isSafeNext = nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') && !nextUrl.startsWith('/\\');
+            window.location.href = isSafeNext ? nextUrl : '/'; 
         } else {
             // Display backend security errors (e.g. "Invalid credentials")
             errorDisplay.style.display = 'block';

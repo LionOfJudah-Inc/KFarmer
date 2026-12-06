@@ -171,25 +171,23 @@
     function renderCard(product, myUserId) {
         const card = document.createElement('div');
         card.className = 'kf-product-card';
-        
+        const isOwner = myUserId && parseInt(myUserId) === parseInt(product.seller_user_id);
+
         let badge = '';
         if (product.is_verified) {
-            badge = product.seller_type === 'warehouse' 
-                ? '<span title="Verified Warehouse" class="badge-warehouse">Verified Warehouse</span>' 
+            badge = product.seller_type === 'warehouse'
+                ? '<span title="Verified Warehouse" class="badge-warehouse">Verified Warehouse</span>'
                 : '<span title="Verified Shop/Farmer" class="badge-farmer">Verified Seller</span>';
         }
-        
-        let messageBtn = '';
-        if (myUserId !== product.seller_user_id) {
-            messageBtn = `<button onclick="startChat(${product.id})" class="btn-primary">Message</button>`;
-        } else {
-            messageBtn = `<button disabled class="btn-secondary btn-own">Your Product</button>`;
-        }
-        
+
+        const messageBtn = isOwner
+            ? `<button type="button" class="btn-primary btn-mark-sold">Mark as Sold</button>`
+            : `<button type="button" onclick="startChat(${product.id})" class="btn-primary">Message</button>`;
+
         const now = Date.now();
         let priceHtml = `<p class="price">${(product.price_pesewas / 100).toFixed(2)} GHS</p>`;
         let timerHtml = '';
-        
+
         let hasDiscount = (product.discount_price_pesewas && product.discount_price_pesewas < product.price_pesewas);
         let isFlashDeal = false;
 
@@ -205,18 +203,18 @@
                 isFlashDeal = true;
             }
         }
-        
+
         if (isFlashDeal) {
             const original = (product.price_pesewas / 100).toFixed(2);
             const discounted = (product.discount_price_pesewas / 100).toFixed(2);
             priceHtml = `<p class="price"><span class="strikethrough">${original} GHS</span> <span class="discount-price">${discounted} GHS</span></p>`;
-            
+
             if (product.discount_expires_at) {
                 let expStr = product.discount_expires_at;
                 if (!expStr.endsWith('Z') && !expStr.includes('+')) expStr += 'Z';
                 const target = new Date(expStr).getTime();
                 const timerId = `timer-${product.id}`;
-                
+
                 const diff = target - Date.now();
                 if (diff > 0) {
                     const d = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -228,7 +226,7 @@
                 } else {
                     timerHtml = `<p class="timer" id="${timerId}">Deal Ended</p>`;
                 }
-                
+
                 setTimeout(() => {
                     const timerEl = document.getElementById(timerId);
                     if (!timerEl) return;
@@ -244,7 +242,8 @@
                         const cs = Math.floor((curDiff % (1000 * 60)) / 1000);
                         timerEl.innerText = cd > 0 ? `Ends in ${cd}d ${ch}h ${cm}m` : `Ends in ${ch}h ${cm}m ${cs}s`;
                     };
-                    setInterval(updateCountdown, 1000);
+                    if (!window.__kfCardTimers) window.__kfCardTimers = [];
+                    window.__kfCardTimers.push(setInterval(updateCountdown, 1000));
                 }, 50);
             }
         }
@@ -252,29 +251,48 @@
         const ratingNum = (product.rating || product.seller_rating) ? Number(product.rating || product.seller_rating).toFixed(1) : null;
         const ratingStr = ratingNum ? `${ratingNum} / 5.0` : 'New Listing';
         const imgUrl = product.image_url || (product.image_filename ? `/api/media/${product.image_filename}` : '');
+        const safeName = kfEscHtml(product.name || '');
+        const safeImgUrl = kfEscHtml(imgUrl);
         const photoHtml = imgUrl
-            ? `<a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-photo-link"><img src="${imgUrl}" alt="${product.name}" class="kf-product-photo" loading="lazy"></a>`
+            ? `<a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-photo-link"><img src="${safeImgUrl}" alt="${safeName}" class="kf-product-photo" loading="lazy" onerror="if(window.kfHandleProduceImgError) kfHandleProduceImgError(this)"></a>`
             : '';
+
+        const reportBtnHtml = isOwner
+            ? ''
+            : `<button type="button" class="btn-danger btn-block btn-sm mt-1 btn-report-product">Report Product</button>`;
 
         card.innerHTML = `
             ${photoHtml}
-            <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-title-link">${product.name}</a></h3>
-            <p><strong>Seller:</strong> <a href="/store/${product.seller_id}" class="seller-link">${product.seller || 'Unknown'}</a> ${badge}</p>
-            <p><strong>Rating:</strong> ${ratingStr}</p>
-            <p><strong>Category:</strong> ${product.category}</p>
-            <p><strong>Region:</strong> ${product.region || 'Any'}</p>
+            <h3><a href="/ad/${product.id}" onclick="event.preventDefault(); openAdModal(${product.id});" class="kf-product-title-link">${safeName}</a></h3>
+            <p><strong>Seller:</strong> <a href="/store/${product.seller_id}" class="seller-link">${kfEscHtml(product.seller || 'Unknown')}</a> ${badge}</p>
+            <p><strong>Rating:</strong> ${kfEscHtml(ratingStr)}</p>
+            <p><strong>Category:</strong> ${kfEscHtml(product.category || '')}</p>
+            <p><strong>Region:</strong> ${kfEscHtml(product.region || 'Any')}</p>
             ${priceHtml}
             ${timerHtml}
-            <p><strong>Weight:</strong> ${product.weight_grams ? product.weight_grams + ' g' : 'N/A'}</p>
-            <p><strong>Logistics:</strong> <span class="badge">${(product.logistics || product.logistics_type || '').toUpperCase()}</span></p>
-            <p class="description-box">${product.description}</p>
+            <p><strong>Weight:</strong> ${product.weight_grams ? kfEscHtml(product.weight_grams) + ' g' : 'N/A'}</p>
+            <p><strong>Logistics:</strong> <span class="badge">${kfEscHtml((product.logistics || product.logistics_type || '').toUpperCase())}</span></p>
+            <p class="description-box">${kfEscHtml(product.description || '')}</p>
             <div class="kf-actions">
                 ${messageBtn}
-                <button onclick="toggleSave(${product.id}, this)" class="btn-secondary">Save</button>
-                <button onclick="shareProduct(${product.id})" class="btn-secondary">Share</button>
+                <button type="button" onclick="toggleSave(${product.id}, this)" class="btn-secondary">Save</button>
+                <button type="button" onclick="shareProduct(${product.id})" class="btn-secondary">Share</button>
             </div>
-            <button onclick="reportFraud('product', ${product.id}, '${product.name.replace(/'/g, "\\'")}')" class="btn-danger btn-block btn-sm mt-1">Report Product</button>
+            ${reportBtnHtml}
         `;
+
+        const markSoldBtn = card.querySelector('.btn-mark-sold');
+        if (markSoldBtn) {
+            markSoldBtn.addEventListener('click', () => {
+                openMarkSoldModal(product.id, product.name || '', fetchProducts);
+            });
+        }
+        const reportBtn = card.querySelector('.btn-report-product');
+        if (reportBtn) {
+            reportBtn.addEventListener('click', () => {
+                reportFraud('product', product.id, product.name || '');
+            });
+        }
         return card;
     }
 
@@ -372,6 +390,10 @@
 
     async function fetchProducts() {
         try {
+            if (Array.isArray(window.__kfCardTimers)) {
+                window.__kfCardTimers.forEach(id => clearInterval(id));
+            }
+            window.__kfCardTimers = [];
             const searchInput = document.getElementById('kf_global_search');
             const regionSelect = document.getElementById('kf-region-filter');
             

@@ -162,7 +162,8 @@
     display: block;
 }
 
-.chat-header-avatar.clickable {
+.chat-header-avatar.clickable,
+.thread-avatar.clickable {
     cursor: pointer;
 }
 

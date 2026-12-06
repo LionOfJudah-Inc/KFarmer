@@ -85,7 +85,10 @@
                     <p class="st-file-help">Supported formats: PNG, JPG, JPEG, WEBP (Max 3MB)</p>
                 </div>
             </div>
-            <button onclick="uploadProfilePic()" class="btn-secondary">Upload New Photo</button>
+            <div class="st-pic-actions">
+                <button onclick="uploadProfilePic()" class="btn-secondary">Upload New Photo</button>
+                <button type="button" id="kf-view-pic-btn" class="btn-secondary hidden">View Full Photo</button>
+            </div>
             <p id="kf-pic-status" class="st-status-msg"></p>
         </div>
     </div>

@@ -27,11 +27,9 @@ from models import (
     Announcement,
     IdempotencyRecord,
     FinancialLedgerEntry,
-    OutboxMessage,
-    ProductDTO,
-    ChatMessageDTO,
 )
 from utils import (
+    SECRET_KEY,
     token_required,
     generate_tokens,
     normalize_unicode,
@@ -41,6 +39,7 @@ from utils import (
     paginate_keyset,
     rate_limit,
 )
+import jwt
 from mailer import (
     enqueue_email,
     dispatch_outbox_async,
@@ -372,20 +371,25 @@ def login():
     )
 
 
+def _revoke_current_token():
+    """Decode Bearer access token and insert its JTI into TokenBlocklist if valid."""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return
+    token_str = auth_header.split(" ", 1)[1].strip()
+    try:
+        payload = jwt.decode(token_str, SECRET_KEY, algorithms=["HS256"])
+        jti = payload.get("jti")
+        if jti and not TokenBlocklist.query.filter_by(jti=jti).first():
+            db.session.add(TokenBlocklist(jti=jti))
+    except Exception:
+        pass
+
+
 @main_bp.route("/api/logout", methods=["POST"])
 @token_required
 def logout(current_user):
-    auth_header = request.headers.get("Authorization")
-    import jwt
-    from utils import SECRET_KEY
-
-    db.session.add(
-        TokenBlocklist(
-            jti=jwt.decode(auth_header.split(" ")[1], SECRET_KEY, algorithms=["HS256"])[
-                "jti"
-            ]
-        )
-    )
+    _revoke_current_token()
     db.session.commit()
     return jsonify({"message": "Logged out."}), 200
 
@@ -460,8 +464,6 @@ def verify_reset_otp():
         return jsonify({"error": err}), 400
 
     db.session.commit()
-    import jwt
-    from utils import SECRET_KEY
     reset_token = jwt.encode(
         {
             "sub": str(user.id),
@@ -491,8 +493,6 @@ def reset_password():
     user = None
     if reset_token:
         try:
-            import jwt
-            from utils import SECRET_KEY
             payload = jwt.decode(reset_token, SECRET_KEY, algorithms=["HS256"])
             if payload.get("purpose") != "password_reset":
                 return jsonify({"error": "Invalid reset authorization token."}), 400
@@ -592,16 +592,7 @@ def deactivate_account(current_user):
     if current_user.seller_profile:
         for p in Product.query.filter_by(seller_id=current_user.seller_profile.id).all():
             p.is_active = False
-    auth_header = request.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        import jwt
-        from utils import SECRET_KEY
-        token_str = auth_header.split(" ")[1]
-        try:
-            payload = jwt.decode(token_str, SECRET_KEY, algorithms=["HS256"])
-            db.session.add(TokenBlocklist(jti=payload["jti"]))
-        except:
-            pass
+    _revoke_current_token()
     db.session.commit()
     return jsonify({"message": "Account successfully deactivated. All product listings have been hidden."}), 200
 
@@ -614,16 +605,7 @@ def delete_account(current_user):
         Order, Review, ProductInquiry, SupportTicket
     )
     user_id = current_user.id
-    auth_header = request.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        import jwt
-        from utils import SECRET_KEY
-        token_str = auth_header.split(" ")[1]
-        try:
-            payload = jwt.decode(token_str, SECRET_KEY, algorithms=["HS256"])
-            db.session.add(TokenBlocklist(jti=payload["jti"]))
-        except:
-            pass
+    _revoke_current_token()
 
     PasswordResetOTP.query.filter_by(user_id=user_id).delete()
     EmailVerificationOTP.query.filter_by(user_id=user_id).delete()
@@ -782,7 +764,7 @@ def serve_public_media(filename):
             mimetype=doc.content_type or "image/jpeg",
             headers={
                 "Content-Disposition": f'inline; filename="{safe_name}"',
-                "Cache-Control": "public, max-age=86400",
+                "Cache-Control": "private, max-age=86400",
                 "X-Content-Type-Options": "nosniff",
             },
         )
@@ -915,16 +897,17 @@ def global_search():
 
 
 def get_current_user_optional():
-    from utils import SECRET_KEY
-    import jwt
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
+        token = auth_header.split(" ", 1)[1].strip()
         try:
             data = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-            if data.get("type") == "access" and not TokenBlocklist.query.filter_by(jti=data["jti"]).first():
-                return User.query.get(data["sub"])
-        except:
+            jti = data.get("jti")
+            if data.get("type") == "access" and (not jti or not TokenBlocklist.query.filter_by(jti=jti).first()):
+                u = User.query.get(int(data["sub"]))
+                if u and u.is_active and not getattr(u, "is_deleted", False):
+                    return u
+        except Exception:
             pass
     return None
 
@@ -1043,17 +1026,8 @@ def get_product_detail(product_id):
     seller_prof = SellerProfile.query.get(product.seller_id)
     cat = Category.query.get(product.category_id)
 
-    current_user_id = None
-    auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Bearer "):
-        token_str = auth_header.split(" ", 1)[1].strip()
-        try:
-            import jwt
-            from utils import SECRET_KEY
-            payload = jwt.decode(token_str, SECRET_KEY, algorithms=["HS256"])
-            current_user_id = int(payload["sub"])
-        except Exception:
-            current_user_id = None
+    opt_user = get_current_user_optional()
+    current_user_id = opt_user.id if opt_user else None
 
     now = datetime.now(timezone.utc)
     expires = product.discount_expires_at
@@ -1955,7 +1929,7 @@ def _save_chat_attachment(current_user, allowed_only_images=False):
         limit_mb = max_bytes // (1024 * 1024)
         return jsonify({"error": f"Attachment must be non-empty and under {limit_mb} MB."}), 400
 
-    unique_name = f"chat_{current_user.id}_{int(time.time())}_{uuid.uuid4().hex[:6]}_{filename}"
+    unique_name = f"chat_{current_user.id}_{int(time.time())}_{uuid.uuid4().hex[:16]}_{filename}"
     content_type = mimetype or "application/octet-stream"
     _store_uploaded_document(unique_name, raw_bytes, content_type)
     db.session.commit()
@@ -2001,7 +1975,7 @@ def _serve_chat_stored_file(filename, force_download=None):
             mimetype=doc.content_type or "application/octet-stream",
             headers={
                 "Content-Disposition": f'{disp}; filename="{safe_name}"',
-                "Cache-Control": "public, max-age=86400",
+                "Cache-Control": "private, max-age=86400",
                 "X-Content-Type-Options": "nosniff",
             },
         )
@@ -2451,7 +2425,11 @@ def admin_view_document(current_user, filename):
         return Response(
             doc.data,
             mimetype=doc.content_type or "application/octet-stream",
-            headers={"Content-Disposition": f'inline; filename="{safe_name}"'},
+            headers={
+                "Content-Disposition": f'inline; filename="{safe_name}"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
     for folder in (UPLOAD_FOLDER, EVIDENCE_FOLDER):
@@ -2940,13 +2918,9 @@ def admin_purge_all_users(current_user):
             "error": "Confirmation phrase 'PURGE_ALL_USERS' is required to execute this irreversible wipe."
         }), 400
 
-    from purge_all_users import purge_all_users_and_reset_admin
-    purge_all_users_and_reset_admin()
-
-    logger.info("Total platform purge executed by admin.")
     return jsonify({
-        "message": "All platform users and associated data have been completely wiped. Master admin reset."
-    }), 200
+        "error": "Total platform purge is disabled via HTTP API for safety."
+    }), 403
 
 
 @main_bp.route("/api/admin/announcements", methods=["POST"])

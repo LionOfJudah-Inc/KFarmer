@@ -23,20 +23,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Compresses an image client-side (max 1000px JPEG) before uploading to Render DB storage.
+// Compresses large produce images client-side while preserving small files and preventing blank/black JPEG exports.
 function compressProductImage(file) {
     return new Promise((resolve) => {
         if (!file || !file.type || !file.type.startsWith('image/')) {
             resolve(file);
             return;
         }
+        const safeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (file.size <= 1.2 * 1024 * 1024 && safeTypes.includes(file.type)) {
+            resolve(file);
+            return;
+        }
         const img = new Image();
         const objUrl = URL.createObjectURL(file);
-        img.onload = () => {
+        img.onload = async () => {
+            try {
+                if (typeof img.decode === 'function') {
+                    await img.decode();
+                }
+            } catch (e) {}
             URL.revokeObjectURL(objUrl);
-            const maxDim = 1000;
-            let w = img.width;
-            let h = img.height;
+
+            const maxDim = 1200;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (!w || !h) {
+                resolve(file);
+                return;
+            }
             if (w > maxDim || h > maxDim) {
                 if (w >= h) {
                     h = Math.round((h * maxDim) / w);
@@ -50,7 +65,35 @@ function compressProductImage(file) {
             canvas.width = w;
             canvas.height = h;
             const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                resolve(file);
+                return;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
             ctx.drawImage(img, 0, 0, w, h);
+
+            try {
+                let hasVisiblePixel = false;
+                const cols = 5;
+                const rows = 5;
+                for (let r = 0; r < rows && !hasVisiblePixel; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const px = Math.min(w - 1, Math.floor(((c + 0.5) * w) / cols));
+                        const py = Math.min(h - 1, Math.floor(((r + 0.5) * h) / rows));
+                        const d = ctx.getImageData(px, py, 1, 1).data;
+                        if (d[0] > 5 || d[1] > 5 || d[2] > 5) {
+                            hasVisiblePixel = true;
+                            break;
+                        }
+                    }
+                }
+                if (!hasVisiblePixel) {
+                    resolve(file);
+                    return;
+                }
+            } catch (e) {}
+
             canvas.toBlob(
                 (blob) => {
                     if (blob && blob.size > 0 && blob.size < file.size) {
@@ -61,7 +104,7 @@ function compressProductImage(file) {
                     }
                 },
                 'image/jpeg',
-                0.8
+                0.85
             );
         };
         img.onerror = () => {
@@ -237,6 +280,9 @@ async function fetchMyProducts() {
                 thumbEl.src = p.image_url;
                 thumbEl.alt = p.name || 'Produce photo';
                 thumbEl.className = 'prod-card-thumb';
+                thumbEl.onerror = () => {
+                    if (typeof kfHandleProduceImgError === 'function') kfHandleProduceImgError(thumbEl);
+                };
                 el.appendChild(thumbEl);
             }
 
@@ -284,9 +330,9 @@ async function fetchMyProducts() {
             const soldBtn = document.createElement('button');
             soldBtn.type = 'button';
             soldBtn.className = 'btn-secondary btn-sm sold-btn-flex';
-            soldBtn.innerText = 'Mark Sold';
+            soldBtn.innerText = 'Mark as Sold';
             soldBtn.addEventListener('click', () => {
-                openMarkSoldModal(p.id, p.name || '');
+                openMarkSoldModal(p.id, p.name || '', fetchMyProducts);
             });
 
             actionsEl.appendChild(editBtn);
@@ -423,112 +469,4 @@ async function deleteProductFromModal() {
     if (!id) return;
     closeEditModal();
     await deleteProduct(id, name);
-}
-
-async function openMarkSoldModal(productId, productName) {
-    const token = localStorage.getItem('kfarmer_access');
-    document.getElementById('sold-product-id').value = productId;
-    document.getElementById('sold-product-name').innerText = productName || 'this listing';
-    document.getElementById('sold-buyer-email').value = '';
-    const statusEl = document.getElementById('sold-status');
-    if (statusEl) {
-        statusEl.innerText = '';
-        statusEl.classList.remove('is-success', 'is-error');
-    }
-    const sel = document.getElementById('sold-buyer-select');
-    sel.innerHTML = '<option value="">Loading inquiring buyers...</option>';
-
-    const backdrop = document.getElementById('sold-modal-backdrop');
-    const modal = document.getElementById('sold-modal');
-    if (backdrop) backdrop.classList.remove('hidden');
-    if (modal) modal.classList.remove('hidden');
-
-    try {
-        const res = await fetch(`/api/products/${productId}/buyers`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const data = await res.json();
-        const buyers = Array.isArray(data.buyers) ? data.buyers : [];
-        sel.innerHTML = '';
-        if (buyers.length === 0) {
-            const opt = document.createElement('option');
-            opt.value = '';
-            opt.innerText = 'No chat inquiries yet — enter buyer email below';
-            sel.appendChild(opt);
-        } else {
-            const defaultOpt = document.createElement('option');
-            defaultOpt.value = '';
-            defaultOpt.innerText = '-- Choose buyer who chatted about this ad --';
-            sel.appendChild(defaultOpt);
-            buyers.forEach(b => {
-                const opt = document.createElement('option');
-                opt.value = String(b.user_id);
-                opt.innerText = `${b.full_name} (${b.email})`;
-                sel.appendChild(opt);
-            });
-        }
-    } catch (e) {
-        sel.innerHTML = '<option value="">Could not load chat buyers — enter email below</option>';
-    }
-}
-
-function closeMarkSoldModal() {
-    const backdrop = document.getElementById('sold-modal-backdrop');
-    const modal = document.getElementById('sold-modal');
-    if (backdrop) backdrop.classList.add('hidden');
-    if (modal) modal.classList.add('hidden');
-}
-
-async function submitMarkSold() {
-    const token = localStorage.getItem('kfarmer_access');
-    const productId = document.getElementById('sold-product-id').value;
-    const selectedBuyerId = document.getElementById('sold-buyer-select').value;
-    const manualEmail = (document.getElementById('sold-buyer-email').value || '').trim();
-    const statusEl = document.getElementById('sold-status');
-
-    if (!selectedBuyerId && !manualEmail) {
-        if (statusEl) {
-            statusEl.innerText = 'Please select an inquiring buyer or enter the buyer\'s email address.';
-            statusEl.classList.add('is-error');
-        }
-        return;
-    }
-
-    const payload = {
-        product_id: parseInt(productId),
-        complete_now: true
-    };
-    if (selectedBuyerId) payload.buyer_id = parseInt(selectedBuyerId);
-    else payload.buyer_email = manualEmail;
-
-    if (statusEl) {
-        statusEl.innerText = 'Recording sale and notifying buyer...';
-        statusEl.classList.remove('is-success', 'is-error');
-    }
-
-    try {
-        const res = await fetch('/api/orders/accept-deal', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`,
-                'Idempotency-Key': `sold-dash-${productId}-${Date.now()}`
-            },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (res.ok) {
-            closeMarkSoldModal();
-            fetchMyProducts();
-            alert('Marked as sold! The buyer is tracked in Orders & Handshakes and notified to submit a verified review.');
-        } else if (statusEl) {
-            statusEl.innerText = data.error || 'Could not record sale.';
-            statusEl.classList.add('is-error');
-        }
-    } catch (e) {
-        if (statusEl) {
-            statusEl.innerText = 'Network error saving sale.';
-            statusEl.classList.add('is-error');
-        }
-    }
 }

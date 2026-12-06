@@ -42,6 +42,8 @@
             let imgSrc = data.profile_picture_url || (data.profile_picture ? '/api/media/' + data.profile_picture : defaultAvatarSvg);
 
             const isOwner = myUserId && (myUserId === data.user_id);
+            const safeBizName = kfEscHtml(data.business_name || '');
+            const safeRegion = kfEscHtml(data.region || 'Unknown Location');
             let actionButtons = '';
             let blockedNoticeHtml = '';
             if (isOwner) {
@@ -51,66 +53,103 @@
                 `;
             } else {
                 const blockBtnHtml = data.blocked_by_me
-                    ? `<button class="btn-store-unblock" onclick="unblockUser(${data.user_id})">Unblock User</button>`
-                    : `<button class="btn-store-block" onclick="blockUser(${data.user_id})">Block User</button>`;
+                    ? `<button type="button" id="btn-store-unblock" class="btn-store-unblock">Unblock User</button>`
+                    : `<button type="button" id="btn-store-block" class="btn-store-block">Block User</button>`;
                 if (data.blocked_by_me) {
                     blockedNoticeHtml = `<p class="store-blocked-notice">You have blocked this seller. Unblock them to resume messaging.</p>`;
                 } else if (data.blocked_by_partner) {
                     blockedNoticeHtml = `<p class="store-blocked-notice">Messaging with this seller is currently unavailable.</p>`;
                 }
                 actionButtons = `
-                    <button class="btn-store-report" onclick="reportFraud('user', ${data.user_id}, '${data.business_name.replace(/'/g, "\\'")}')">Report Account</button>
+                    <button type="button" id="btn-store-report" class="btn-store-report">Report Account</button>
                     ${blockBtnHtml}
                 `;
             }
 
             document.getElementById('store-data').innerHTML = `
-                <img src="${imgSrc}" class="store-img store-img-clickable" title="Click to view profile photo" onclick="if (typeof openAvatarModal === 'function') openAvatarModal('${imgSrc}', '${data.business_name.replace(/'/g, "\\'")}')" alt="Store Image">
-                <h1 class="store-title">${data.business_name} ${badge}</h1>
-                <p class="store-location">Based in: ${data.region || 'Unknown Location'}</p>
+                <img src="${kfEscHtml(imgSrc)}" id="store-profile-img" class="store-img store-img-clickable" title="Tap to view profile photo" alt="Store Image">
+                <h1 class="store-title">${safeBizName} ${badge}</h1>
+                <p class="store-location">Based in: ${safeRegion}</p>
                 <div class="store-actions">
                     ${actionButtons}
                 </div>
                 ${blockedNoticeHtml}
             `;
+            const storeImgEl = document.getElementById('store-profile-img');
+            if (storeImgEl) {
+                storeImgEl.addEventListener('click', () => {
+                    if (typeof openAvatarModal === 'function') {
+                        openAvatarModal(imgSrc, data.business_name || 'Storefront');
+                    }
+                });
+            }
+            const storeReportBtn = document.getElementById('btn-store-report');
+            if (storeReportBtn) {
+                storeReportBtn.addEventListener('click', () => reportFraud('user', data.user_id, data.business_name || ''));
+            }
+            const storeBlockBtn = document.getElementById('btn-store-block');
+            if (storeBlockBtn) {
+                storeBlockBtn.addEventListener('click', () => blockUser(data.user_id));
+            }
+            const storeUnblockBtn = document.getElementById('btn-store-unblock');
+            if (storeUnblockBtn) {
+                storeUnblockBtn.addEventListener('click', () => unblockUser(data.user_id));
+            }
 
             let productHtml = '';
             if (data.products.length === 0) productHtml = '<p>No products listed yet.</p>';
-            
+
             const urlParams = new URLSearchParams(window.location.search);
             const highlightId = parseInt(urlParams.get('highlight'));
 
             data.products.forEach(p => {
+                const safeProdName = kfEscHtml(p.name || '');
                 let msgBtn = '';
                 if (isOwner) {
                     msgBtn = `
                         <div class="store-actions-row">
+                            <button type="button" class="btn-primary btn-store-action btn-store-mark-sold" data-pid="${p.id}">Mark as Sold</button>
                             <a href="/dashboard" class="btn-store-owner-sec btn-store-action">Edit</a>
-                            <button onclick="deleteProductFromStore(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="btn-store-report btn-store-action">Delete</button>
+                            <button type="button" class="btn-store-report btn-store-action btn-store-delete" data-pid="${p.id}">Delete</button>
                         </div>
                     `;
                 } else {
-                    msgBtn = `<button class="btn-message" onclick="startChat(${p.id})">Message Seller</button>`;
+                    msgBtn = `<button type="button" class="btn-message" onclick="startChat(${p.id})">Message Seller</button>`;
                 }
-                
+
                 const isHighlight = p.id === highlightId;
                 const highlightClass = isHighlight ? ' kf-product-card-highlight' : '';
                 const highlightBadge = isHighlight ? '<span class="highlight-badge">Featured Selection</span><br>' : '';
-                    
+
                 const pImg = p.image_url || (p.image_filename ? `/api/media/${p.image_filename}` : '');
-                const photoHtml = pImg ? `<a href="/ad/${p.id}" onclick="event.preventDefault(); openAdModal(${p.id});" class="store-product-photo-link"><img src="${pImg}" alt="${p.name}" class="store-product-photo" loading="lazy"></a>` : '';
+                const photoHtml = pImg ? `<a href="/ad/${p.id}" onclick="event.preventDefault(); openAdModal(${p.id});" class="store-product-photo-link"><img src="${kfEscHtml(pImg)}" alt="${safeProdName}" class="store-product-photo" loading="lazy" onerror="if(window.kfHandleProduceImgError) kfHandleProduceImgError(this)"></a>` : '';
 
                 productHtml += `
                     <div class="kf-product-card${highlightClass}" id="product-card-${p.id}">
                         ${highlightBadge}
                         ${photoHtml}
-                        <h3 class="product-title"><a href="/ad/${p.id}" onclick="event.preventDefault(); openAdModal(${p.id});" class="store-product-title-link">${p.name}</a></h3>
+                        <h3 class="product-title"><a href="/ad/${p.id}" onclick="event.preventDefault(); openAdModal(${p.id});" class="store-product-title-link">${safeProdName}</a></h3>
                         <p class="product-price"><strong>Price:</strong> ${(p.price_pesewas / 100).toFixed(2)} GHS</p>
                         ${msgBtn}
                     </div>
                 `;
             });
-            document.getElementById('store-products').innerHTML = productHtml;
+            const productsEl = document.getElementById('store-products');
+            productsEl.innerHTML = productHtml;
+            if (isOwner) {
+                data.products.forEach(p => {
+                    const cardEl = document.getElementById(`product-card-${p.id}`);
+                    if (!cardEl) return;
+                    const soldBtn = cardEl.querySelector('.btn-store-mark-sold');
+                    if (soldBtn) {
+                        soldBtn.addEventListener('click', () => openMarkSoldModal(p.id, p.name || '', loadStore));
+                    }
+                    const delBtn = cardEl.querySelector('.btn-store-delete');
+                    if (delBtn) {
+                        delBtn.addEventListener('click', () => deleteProductFromStore(p.id, p.name || ''));
+                    }
+                });
+            }
 
             if (highlightId) {
                 setTimeout(() => {

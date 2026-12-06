@@ -290,3 +290,12 @@ body.dark-mode .store-blocked-notice {
     color: #fecaca !important;
 }
 
+@media (max-width: 640px) {
+    .store-header {
+        padding: 24px 16px;
+    }
+    .kf-product-card {
+        width: 100%;
+    }
+}
+

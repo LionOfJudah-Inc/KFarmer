@@ -3,8 +3,28 @@ import threading
 import jwt
 from flask import request
 from flask_socketio import emit, join_room
-from models import db, ChatMessage, ChatThread, User, SellerProfile, UserBlock
+from models import db, ChatMessage, ChatThread, User, SellerProfile, UserBlock, TokenBlocklist
 from utils import SECRET_KEY
+
+
+def _decode_active_socket_user(token):
+    """Validate an access JWT, ensure it is unrevoked, and return active non-deleted user_id or None."""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        if payload.get("type") != "access":
+            return None
+        jti = payload.get("jti")
+        if jti and TokenBlocklist.query.filter_by(jti=jti).first():
+            return None
+        uid = int(payload["sub"])
+    except Exception:
+        return None
+    user = User.query.get(uid)
+    if not user or not user.is_active or getattr(user, "is_deleted", False):
+        return None
+    return user.id
 
 
 def _socket_is_participant(thread, user_id):
@@ -57,12 +77,8 @@ def init_sockets(socketio):
     @socketio.on("identify")
     def on_identify(data):
         token = (data or {}).get("token")
-        if not token:
-            return
-        try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-            user_id = int(payload["sub"])
-        except Exception:
+        user_id = _decode_active_socket_user(token)
+        if not user_id:
             return
 
         sid = request.sid
@@ -105,12 +121,11 @@ def init_sockets(socketio):
     def on_join(data):
         token = (data or {}).get("token")
         room_raw = (data or {}).get("room")
-        if not token or not room_raw:
+        user_id = _decode_active_socket_user(token)
+        if not user_id or not room_raw:
             emit("error", {"msg": "Unauthorized room access"})
             return
         try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-            user_id = int(payload["sub"])
             thread_id = int(room_raw)
         except Exception:
             emit("error", {"msg": "Unauthorized room access"})
@@ -126,11 +141,10 @@ def init_sockets(socketio):
     def on_typing(data):
         token = (data or {}).get("token")
         thread_id = (data or {}).get("thread_id")
-        if not token or not thread_id:
+        user_id = _decode_active_socket_user(token)
+        if not user_id or not thread_id:
             return
         try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-            user_id = int(payload["sub"])
             tid = int(thread_id)
         except Exception:
             return
@@ -157,11 +171,9 @@ def init_sockets(socketio):
             emit("error", {"msg": "Unauthorized"})
             return
 
-        try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-            user_id = int(payload["sub"])
-        except Exception:
-            emit("error", {"msg": "Invalid token"})
+        user_id = _decode_active_socket_user(token)
+        if not user_id:
+            emit("error", {"msg": "Invalid or revoked token"})
             return
 
         thread_id = (data or {}).get("thread_id")

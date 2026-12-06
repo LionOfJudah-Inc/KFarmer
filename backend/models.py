@@ -360,35 +360,3 @@ class OutboxMessage(db.Model):
         db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )
 
-
-# --- HIGH-VOLUME DATA TRANSFER OBJECTS (__slots__ memory discipline) ---
-
-class ProductDTO:
-    __slots__ = (
-        "id", "seller_id", "category_id", "name", "price_pesewas",
-        "currency", "discount_price_pesewas", "weight_grams", "logistics_type"
-    )
-
-    def __init__(self, id, seller_id, category_id, name, price_pesewas,
-                 currency="GHS", discount_price_pesewas=None, weight_grams=None, logistics_type="pickup"):
-        self.id = id
-        self.seller_id = seller_id
-        self.category_id = category_id
-        self.name = name
-        self.price_pesewas = price_pesewas
-        self.currency = currency
-        self.discount_price_pesewas = discount_price_pesewas
-        self.weight_grams = weight_grams
-        self.logistics_type = logistics_type
-
-
-class ChatMessageDTO:
-    __slots__ = ("id", "thread_id", "sender_id", "message", "created_at")
-
-    def __init__(self, id, thread_id, sender_id, message, created_at):
-        self.id = id
-        self.thread_id = thread_id
-        self.sender_id = sender_id
-        self.message = message
-        self.created_at = created_at
-

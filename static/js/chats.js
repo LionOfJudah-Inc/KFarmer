@@ -912,6 +912,17 @@ function renderThreadList() {
             </div>
         `;
         row.onclick = () => joinThread(t.thread_id);
+        const avEl = row.querySelector('.thread-avatar');
+        if (avEl && t.partner_avatar_url) {
+            avEl.classList.add('clickable');
+            avEl.title = 'Tap to view profile photo';
+            avEl.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                if (typeof openAvatarModal === 'function') {
+                    openAvatarModal(t.partner_avatar_url, t.partner_name || 'User');
+                }
+            });
+        }
         list.appendChild(row);
     });
 }

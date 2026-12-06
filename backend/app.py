@@ -1,5 +1,6 @@
 import gzip
 import os
+import time
 
 try:
     from dotenv import load_dotenv
@@ -24,6 +25,14 @@ app = Flask(
     static_folder=os.path.join(base_dir, "../static"),
 )
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+ASSET_VERSION = (os.environ.get("RENDER_GIT_COMMIT") or str(int(time.time())))[:12]
+
+
+@app.url_defaults
+def add_static_version(endpoint, values):
+    if endpoint == "static" and "v" not in values:
+        values["v"] = ASSET_VERSION
 
 # 2. Database Config (PostgreSQL / DATABASE_URL in production, local SQL Server fallback)
 SERVER_NAME = r"LIONOFJUDAH"
@@ -61,6 +70,9 @@ def set_security_headers(response):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(self), camera=()")
+
+    if (response.mimetype or "") == "text/html":
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
 
     if (
         not response.direct_passthrough

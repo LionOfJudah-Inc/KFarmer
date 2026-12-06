@@ -350,6 +350,15 @@
 
     <!-- GLOBAL JAVASCRIPT ENGINE -->
     <script>
+        window.kfEscHtml = function(val) {
+            return String(val == null ? '' : val)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
         // GLOBAL THEME CONTROLLER
         function applyGlobalTheme(isDark) {
             if (isDark) {
@@ -513,9 +522,22 @@
             const nameEl = document.getElementById('kf-header-name');
             const avatarEl = document.getElementById('kf-header-avatar');
             if (nameEl) nameEl.innerText = meData.full_name || (meData.email ? meData.email.split('@')[0] : 'My Account');
-            if (avatarEl && (meData.profile_picture_url || meData.profile_picture)) {
-                const avSrc = meData.profile_picture_url || `/api/media/${meData.profile_picture}`;
-                avatarEl.innerHTML = `<img src="${avSrc}" class="avatar-img">`;
+            if (avatarEl) {
+                if (meData.profile_picture_url || meData.profile_picture) {
+                    const avSrc = meData.profile_picture_url || `/api/media/${meData.profile_picture}`;
+                    const ownerLabel = meData.full_name || (meData.email ? meData.email.split('@')[0] : 'My Profile');
+                    avatarEl.innerHTML = `<img src="${avSrc}" class="avatar-img" alt="Profile photo">`;
+                    avatarEl.classList.add('clickable');
+                    avatarEl.title = 'Tap to view full photo';
+                    avatarEl.onclick = (ev) => {
+                        ev.stopPropagation();
+                        if (typeof openAvatarModal === 'function') openAvatarModal(avSrc, ownerLabel);
+                    };
+                } else {
+                    avatarEl.classList.remove('clickable');
+                    avatarEl.removeAttribute('title');
+                    avatarEl.onclick = null;
+                }
             }
 
             const sellerSection = document.getElementById('kf-seller-drawer-section');
@@ -654,9 +676,9 @@
 
                 html += `
                     <span class="kf-marquee-item" onclick="openTickerItem(${index})" role="button" tabindex="0">
-                        <span class="item-badge ${badgeClass}">${badgeText}</span>
-                        <span class="item-text">${text}</span>
-                        <span class="item-hint">${hint}</span>
+                        <span class="item-badge ${badgeClass}">${kfEscHtml(badgeText)}</span>
+                        <span class="item-text">${kfEscHtml(text)}</span>
+                        <span class="item-hint">${kfEscHtml(hint)}</span>
                     </span>
                 `;
             });
@@ -1115,8 +1137,13 @@
                 }
 
                 if (msgBtn) {
-                    msgBtn.disabled = false;
-                    msgBtn.innerText = p.is_owner ? 'Manage Listing in Dashboard' : 'Message Seller';
+                    if (p.is_owner) {
+                        msgBtn.disabled = (p.is_active === false);
+                        msgBtn.innerText = (p.is_active === false) ? 'Sold' : 'Mark as Sold';
+                    } else {
+                        msgBtn.disabled = false;
+                        msgBtn.innerText = 'Message Seller';
+                    }
                 }
 
                 if (loadingEl) loadingEl.classList.add('hidden');
@@ -1129,7 +1156,15 @@
         async function messageSellerFromAdModal() {
             if (!_kfAdModalProduct) return;
             if (_kfAdModalProduct.is_owner) {
-                window.location.href = '/dashboard';
+                const pid = _kfAdModalProduct.id;
+                const pname = _kfAdModalProduct.name || '';
+                closeAdModal();
+                openMarkSoldModal(pid, pname, () => {
+                    if (typeof fetchProducts === 'function') fetchProducts();
+                    else if (typeof loadStore === 'function') loadStore();
+                    else if (typeof fetchMyProducts === 'function') fetchMyProducts();
+                    else window.location.reload();
+                });
                 return;
             }
             const token = localStorage.getItem('kfarmer_access');
@@ -1172,6 +1207,12 @@
             }
         }
 
+        window.kfHandleProduceImgError = function(imgEl) {
+            if (!imgEl || imgEl.dataset.fallbackApplied === '1') return;
+            imgEl.dataset.fallbackApplied = '1';
+            imgEl.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 260'%3E%3Crect width='400' height='260' fill='%23ecfdf5'/%3E%3Ccircle cx='200' cy='112' r='36' fill='%23bbf7d0'/%3E%3Cpath d='M182 124c10-20 26-26 40-26-4 14-14 26-34 30z' fill='%2315803d'/%3E%3Ctext x='200' y='178' text-anchor='middle' font-family='sans-serif' font-size='15' font-weight='700' fill='%23166534'%3EProduce Photo Unavailable%3C/text%3E%3C/svg%3E";
+        };
+
         function openAvatarModal(imgUrl, displayName) {
             const modal = document.getElementById('kf-avatar-modal');
             const img = document.getElementById('kf-avatar-modal-img');
@@ -1189,6 +1230,134 @@
             if (modal) modal.classList.add('hidden');
         }
 
+        let _kfSoldSuccessCb = null;
+
+        async function openMarkSoldModal(productId, productName, onSuccessCb) {
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+            _kfSoldSuccessCb = (typeof onSuccessCb === 'function') ? onSuccessCb : null;
+            const pidEl = document.getElementById('sold-product-id');
+            const nameEl = document.getElementById('sold-product-name');
+            const emailEl = document.getElementById('sold-buyer-email');
+            const statusEl = document.getElementById('sold-status');
+            const sel = document.getElementById('sold-buyer-select');
+            if (pidEl) pidEl.value = productId;
+            if (nameEl) nameEl.innerText = productName || 'this listing';
+            if (emailEl) emailEl.value = '';
+            if (statusEl) {
+                statusEl.innerText = '';
+                statusEl.classList.remove('is-success', 'is-error');
+            }
+            if (sel) sel.innerHTML = '<option value="">Loading inquiring buyers...</option>';
+
+            const backdrop = document.getElementById('sold-modal-backdrop');
+            const modal = document.getElementById('sold-modal');
+            if (backdrop) backdrop.classList.remove('hidden');
+            if (modal) modal.classList.remove('hidden');
+
+            try {
+                const res = await fetch(`/api/products/${productId}/buyers`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                const buyers = Array.isArray(data.buyers) ? data.buyers : [];
+                if (!sel) return;
+                sel.innerHTML = '';
+                if (buyers.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.innerText = 'No chat inquiries yet — enter buyer email below';
+                    sel.appendChild(opt);
+                } else {
+                    const defaultOpt = document.createElement('option');
+                    defaultOpt.value = '';
+                    defaultOpt.innerText = '-- Choose buyer who chatted about this ad --';
+                    sel.appendChild(defaultOpt);
+                    buyers.forEach(b => {
+                        const opt = document.createElement('option');
+                        opt.value = String(b.user_id);
+                        opt.innerText = `${b.full_name} (${b.email})`;
+                        sel.appendChild(opt);
+                    });
+                }
+            } catch (e) {
+                if (sel) sel.innerHTML = '<option value="">Could not load chat buyers — enter email below</option>';
+            }
+        }
+
+        function closeMarkSoldModal() {
+            const backdrop = document.getElementById('sold-modal-backdrop');
+            const modal = document.getElementById('sold-modal');
+            if (backdrop) backdrop.classList.add('hidden');
+            if (modal) modal.classList.add('hidden');
+            _kfSoldSuccessCb = null;
+        }
+
+        async function submitMarkSold() {
+            const token = localStorage.getItem('kfarmer_access');
+            const productId = (document.getElementById('sold-product-id') || {}).value;
+            const selectedBuyerId = (document.getElementById('sold-buyer-select') || {}).value;
+            const manualEmail = ((document.getElementById('sold-buyer-email') || {}).value || '').trim();
+            const statusEl = document.getElementById('sold-status');
+
+            if (!selectedBuyerId && !manualEmail) {
+                if (statusEl) {
+                    statusEl.innerText = "Please select an inquiring buyer or enter the buyer's email address.";
+                    statusEl.classList.add('is-error');
+                }
+                return;
+            }
+
+            const payload = {
+                product_id: parseInt(productId),
+                complete_now: true
+            };
+            if (selectedBuyerId) payload.buyer_id = parseInt(selectedBuyerId);
+            else payload.buyer_email = manualEmail;
+
+            if (statusEl) {
+                statusEl.innerText = 'Recording sale and notifying buyer...';
+                statusEl.classList.remove('is-success', 'is-error');
+            }
+
+            try {
+                const res = await fetch('/api/orders/accept-deal', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                        'Idempotency-Key': `sold-global-${productId}-${Date.now()}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    const cb = _kfSoldSuccessCb;
+                    closeMarkSoldModal();
+                    if (cb) cb();
+                    else if (typeof fetchProducts === 'function') fetchProducts();
+                    else if (typeof loadStore === 'function') loadStore();
+                    else if (typeof fetchMyProducts === 'function') fetchMyProducts();
+                    if (typeof showKfToast === 'function') {
+                        showKfToast('Marked as sold! Buyer can now submit a verified review.', 'success');
+                    } else {
+                        alert('Marked as sold! The buyer is tracked in Orders & Handshakes and notified to submit a verified review.');
+                    }
+                } else if (statusEl) {
+                    statusEl.innerText = data.error || 'Could not record sale.';
+                    statusEl.classList.add('is-error');
+                }
+            } catch (e) {
+                if (statusEl) {
+                    statusEl.innerText = 'Network error saving sale.';
+                    statusEl.classList.add('is-error');
+                }
+            }
+        }
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 const adModal = document.getElementById('kf-ad-modal');
@@ -1198,6 +1367,10 @@
                 const avatarModal = document.getElementById('kf-avatar-modal');
                 if (avatarModal && !avatarModal.classList.contains('hidden')) {
                     closeAvatarModal();
+                }
+                const soldModal = document.getElementById('sold-modal');
+                if (soldModal && !soldModal.classList.contains('hidden')) {
+                    closeMarkSoldModal();
                 }
             }
         });
@@ -1356,7 +1529,7 @@
 
             <div id="kf-ad-modal-body" class="kf-ad-modal-body hidden">
                 <div class="kf-ad-modal-media hidden" id="kf-ad-modal-media">
-                    <img id="kf-ad-modal-img" src="" alt="Produce photo" class="kf-ad-modal-img">
+                    <img id="kf-ad-modal-img" src="" alt="Produce photo" class="kf-ad-modal-img" onerror="if(window.kfHandleProduceImgError) kfHandleProduceImgError(this)">
                 </div>
 
                 <h3 id="kf-ad-modal-title" class="kf-ad-modal-title">Produce Title</h3>
@@ -1402,6 +1575,29 @@
             <div class="kf-avatar-modal-body">
                 <img id="kf-avatar-modal-img" src="" alt="Profile photo" class="kf-avatar-modal-img">
             </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL MARK AS SOLD MODAL -->
+    <div id="sold-modal-backdrop" class="kf-sold-modal-backdrop hidden" onclick="closeMarkSoldModal()"></div>
+    <div id="sold-modal" class="kf-sold-modal hidden" role="dialog" aria-modal="true" aria-labelledby="sold-modal-heading">
+        <h3 id="sold-modal-heading">Mark as Sold</h3>
+        <input type="hidden" id="sold-product-id">
+        <p class="kf-sold-help">Tracking the exact buyer removes <strong id="sold-product-name">this listing</strong> from the active market and lets that buyer leave a verified seller review.</p>
+        <div class="kf-sold-field">
+            <label for="sold-buyer-select">Select Buyer Who Inquired</label>
+            <select id="sold-buyer-select" class="kf-sold-input">
+                <option value="">Loading buyers...</option>
+            </select>
+        </div>
+        <div class="kf-sold-field">
+            <label for="sold-buyer-email">Or Enter Buyer Registered Email</label>
+            <input type="email" id="sold-buyer-email" placeholder="buyer@example.com (if sold via another channel)" class="kf-sold-input">
+        </div>
+        <p id="sold-status" class="kf-sold-status"></p>
+        <div class="kf-sold-actions">
+            <button type="button" onclick="submitMarkSold()" class="btn-primary kf-sold-save-btn">Confirm Sold &amp; Unlock Review</button>
+            <button type="button" onclick="closeMarkSoldModal()" class="btn-secondary">Cancel</button>
         </div>
     </div>
 </body>
