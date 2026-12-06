@@ -366,9 +366,9 @@
     </main>
 
     <!-- 2-WAY ADMIN CONVERSATION & DIRECT MESSAGE MODAL -->
-    <div id="kf-msg-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeMsgModal()">
-        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4" onclick="event.stopPropagation()">
-            <div class="flex items-start justify-between gap-3">
+    <div id="kf-msg-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeMsgModal()">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-xl overflow-hidden my-auto" onclick="event.stopPropagation()">
+            <div class="shrink-0 px-5 pt-5 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
                 <div>
                     <div class="flex items-center gap-2">
                         <h3 class="text-lg font-extrabold text-slate-900">Admin Conversation</h3>
@@ -378,26 +378,28 @@
                 </div>
                 <button type="button" onclick="refreshAdminConversation()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh</button>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Participant</label>
-                <input type="text" id="msg-modal-recipient" disabled class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-700 font-semibold">
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Conversation History</label>
-                <div id="msg-modal-thread" class="max-h-56 overflow-y-auto space-y-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
-                    <p class="text-slate-400 text-center py-4">Loading conversation...</p>
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Participant</label>
+                    <input type="text" id="msg-modal-recipient" disabled class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Conversation History</label>
+                    <div id="msg-modal-thread" class="max-h-48 sm:max-h-56 overflow-y-auto space-y-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                        <p class="text-slate-400 text-center py-4">Loading conversation...</p>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Subject</label>
+                    <input type="text" id="msg-modal-subject" placeholder="e.g. Evidence Request, Account Warning, Clarification..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">New Message / Question</label>
+                    <textarea id="msg-modal-content" rows="3" placeholder="Ask for evidence, clarify a dispute, or send instructions..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+                </div>
+                <p id="msg-modal-status" class="text-xs font-bold min-h-[16px] text-emerald-700"></p>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Subject</label>
-                <input type="text" id="msg-modal-subject" placeholder="e.g. Evidence Request, Account Warning, Clarification..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">New Message / Question</label>
-                <textarea id="msg-modal-content" rows="3" placeholder="Ask for evidence, clarify a dispute, or send instructions..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
-            </div>
-            <p id="msg-modal-status" class="text-xs font-bold min-h-[16px] text-emerald-700"></p>
-            <div class="flex justify-end gap-2 pt-1">
+            <div class="shrink-0 px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
                 <button type="button" onclick="closeMsgModal()" class="px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Close</button>
                 <button type="button" id="msg-modal-send-btn" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Send (In-App + Email)</button>
             </div>
@@ -405,17 +407,17 @@
     </div>
 
     <!-- SUPPORT REPLY MODAL -->
-    <div id="kf-reply-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
-        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
-            <div>
+    <div id="kf-reply-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm items-center justify-center p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeReplyModal()">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col shadow-xl overflow-hidden my-auto" onclick="event.stopPropagation()">
+            <div class="shrink-0 px-5 pt-5 pb-3 border-b border-slate-100">
                 <h3 class="text-lg font-extrabold text-slate-900">Reply to Support Ticket</h3>
                 <p id="reply-modal-info" class="text-xs text-slate-500 mt-1 whitespace-pre-line"></p>
             </div>
-            <div>
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4">
                 <label class="block text-xs font-bold text-slate-600 mb-1">Response Content</label>
                 <textarea id="reply-modal-msg" rows="4" placeholder="Type your response..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
             </div>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="shrink-0 px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
                 <button type="button" onclick="closeReplyModal()" class="px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Cancel</button>
                 <button type="button" id="reply-modal-btn" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white">Send Reply</button>
             </div>
