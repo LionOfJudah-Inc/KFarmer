@@ -1,10 +1,11 @@
-const KF_CACHE_NAME = 'kfarmer-shell-v3';
+const KF_CACHE_NAME = 'kfarmer-shell-v5';
 const KF_SHELL_ASSETS = [
   '/',
   '/market-hub',
   '/static/css/base.css',
   '/static/manifest.json',
   '/static/icons/kfarmer-icon.svg',
+  '/static/js/mobile-keyboard.js',
   '/static/js/pwa.js'
 ];
 

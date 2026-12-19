@@ -205,6 +205,8 @@ function showActiveThread() {
 }
 
 function backToThreadList() {
+    const msgInput = document.getElementById('chat-msg-input');
+    if (msgInput && typeof msgInput.blur === 'function') msgInput.blur();
     cancelVoiceRecording();
     stopTypingSignal();
     hidePartnerTyping();
@@ -1113,7 +1115,9 @@ async function joinThread(threadId) {
         box.innerHTML = '<p class="chat-placeholder-error">Failed to load messages.</p>';
     }
 
-    if (!input.disabled) input.focus();
+    if (!input.disabled && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+        input.focus();
+    }
 }
 
 function sendQuickReply(text) {

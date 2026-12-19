@@ -695,6 +695,28 @@ img { max-width: 100%; display: block; }
     transition: background 0.15s;
 }
 .kf-drawer-upgrade-btn:hover { background: #fbbf24; }
+.kf-drawer-guest-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.kf-drawer-secondary-btn {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    font-weight: 700;
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: var(--radius-full);
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+}
+.kf-drawer-secondary-btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.6);
+    color: #fff;
+}
 
 /* COMPATIBILITY & FORM PRIMITIVES ------------------------------------------- */
 .form-card, .kf-dashboard {
@@ -761,6 +783,7 @@ img { max-width: 100%; display: block; }
     .kf-brand-title { font-size: 15.5px; }
     .kf-header-actions { gap: 8px; }
     .kf-header-heart, .kf-header-theme-toggle { width: 34px; height: 34px; }
+    .kf-btn-login, .kf-btn-join { white-space: nowrap; padding: 6px 10px; font-size: 12px; }
     .kf-user-pill { padding: 3px 10px 3px 3px; gap: 6px; }
     .kf-avatar { width: 28px; height: 28px; }
     .kf-user-name { max-width: 90px; font-size: 12px; }

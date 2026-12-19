@@ -21,7 +21,7 @@ function openSettingsTab(tabId) {
 
     const url = new URL(window.location);
     url.searchParams.set('tab', tabId);
-    window.history.replaceState({}, '', url);
+    window.history.replaceState(window.history.state || {}, '', url);
 }
 
 function toggleFullTerms() {

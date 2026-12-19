@@ -468,3 +468,33 @@ def test_payments_and_escrow_disabled_by_default(tmp_path):
     with disabled_app.app_context():
         db.session.remove()
         db.drop_all()
+
+
+def test_mobile_keyboard_back_guard_included(client, factories):
+    js_res = client.get("/static/js/mobile-keyboard.js")
+    assert js_res.status_code == 200
+    js_text = js_res.get_data(as_text=True)
+    assert "__kfKeyboardGuard" in js_text
+    assert "popstate" in js_text
+
+    home_html = client.get("/").get_data(as_text=True)
+    assert "js/mobile-keyboard.js" in home_html
+
+    admin = factories["create_user"](role=UserRole.ADMIN, full_name="Admin KB")
+    admin_res = client.get("/admin", headers=factories["bearer_headers"](admin))
+    assert admin_res.status_code == 200
+    assert "js/mobile-keyboard.js" in admin_res.get_data(as_text=True)
+
+
+def test_guest_header_and_stale_token_recovery(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'id="kf-unauth-header" class="kf-auth-group"' in html
+    assert 'id="kf-unauth-header" class="kf-auth-group" hidden' not in html
+    assert 'id="kf-auth-header" class="kf-user-pill" hidden' in html
+    assert 'id="kf-drawer-logout-btn" class="kf-drawer-item kf-drawer-logout" hidden' in html
+    assert 'id="kf-guest-drawer-section"' in html
+    assert 'id="kf-guest-drawer-section" hidden' not in html
+    assert 'id="kf-seller-drawer-section" hidden' in html
+    assert 'id="kf-upgrade-drawer-section" hidden' in html
+    assert "_kfClearLocalAuth" in html
+    assert "/api/auth/refresh" in html
