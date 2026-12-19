@@ -216,8 +216,20 @@
         </div>
 
         <div class="kf-drawer-body">
+            <!-- GUEST SIGN-IN / JOIN CARD (Visible when signed out) -->
+            <div class="kf-drawer-section" id="kf-guest-drawer-section">
+                <div class="kf-drawer-upgrade-card">
+                    <h4>Welcome to KFarmer</h4>
+                    <p>Sign in or create a free account to post produce, message farmers, and track orders.</p>
+                    <div class="kf-drawer-guest-actions">
+                        <a href="/login" class="kf-drawer-upgrade-btn">Sign In</a>
+                        <a href="/register" class="kf-drawer-secondary-btn">Create Account</a>
+                    </div>
+                </div>
+            </div>
+
             <!-- SECTION 1: SELLER STOREFRONT SETTINGS -->
-            <div class="kf-drawer-section" id="kf-seller-drawer-section">
+            <div class="kf-drawer-section" id="kf-seller-drawer-section" hidden>
                 <div class="kf-drawer-section-tag">
                     Shop & Storefront Settings
                 </div>
@@ -247,7 +259,7 @@
             </div>
 
             <!-- BUYER UPGRADE BANNER (Shown if not yet upgraded to seller) -->
-            <div class="kf-drawer-section" id="kf-upgrade-drawer-section">
+            <div class="kf-drawer-section" id="kf-upgrade-drawer-section" hidden>
                 <div class="kf-drawer-upgrade-card">
                     <h4>Start Selling Produce</h4>
                     <p>Upgrade your buyer account to open your store & list harvest directly.</p>
@@ -508,24 +520,74 @@
             }
         })();
 
+        function _kfParseJwtPayload(tok) {
+            if (typeof tok !== 'string') return null;
+            const parts = tok.split('.');
+            if (parts.length !== 3) return null;
+            try {
+                const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+                const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+                const parsed = JSON.parse(window.atob(padded));
+                return parsed && typeof parsed === 'object' ? parsed : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function _kfIsJwtExpired(tok) {
+            const payload = _kfParseJwtPayload(tok);
+            if (!payload) return true;
+            if (typeof payload.exp === 'number') {
+                return payload.exp * 1000 <= Date.now() + 5000;
+            }
+            return false;
+        }
+
+        function _kfClearLocalAuth() {
+            try {
+                localStorage.removeItem('kfarmer_access');
+                localStorage.removeItem('kfarmer_refresh');
+                localStorage.removeItem('kfarmer_user_region');
+            } catch (e) {}
+            try {
+                sessionStorage.removeItem('kf_me_cache');
+            } catch (e) {}
+        }
+
+        function _kfIsProtectedRoute(pathname, search) {
+            const path = pathname || '';
+            const qs = search || '';
+            const protectedRoutes = ['/dashboard', '/chat', '/saved', '/settings', '/shop-settings', '/orders', '/inbox', '/upgrade', '/admin'];
+            return protectedRoutes.some(p => path === p || path.startsWith(p + '/')) || qs.includes('deals=true');
+        }
+
+        function _kfHasUsableStoredSession() {
+            const access = localStorage.getItem('kfarmer_access');
+            if (access && !_kfIsJwtExpired(access)) return true;
+            const refresh = localStorage.getItem('kfarmer_refresh');
+            if (refresh && !_kfIsJwtExpired(refresh)) return true;
+            return false;
+        }
+
         // ROUTE GUARD: If unauthenticated user tries to view protected pages or flash deals, redirect to login
         (function() {
-            const token = localStorage.getItem('kfarmer_access');
+            const rawAccess = localStorage.getItem('kfarmer_access');
+            if (rawAccess && !_kfParseJwtPayload(rawAccess)) {
+                localStorage.removeItem('kfarmer_access');
+            }
+            const rawRefresh = localStorage.getItem('kfarmer_refresh');
+            if (rawRefresh && !_kfParseJwtPayload(rawRefresh)) {
+                localStorage.removeItem('kfarmer_refresh');
+            }
             const path = window.location.pathname;
             const search = window.location.search;
-            const protectedRoutes = ['/dashboard', '/chat', '/saved', '/settings', '/shop-settings', '/orders', '/inbox', '/upgrade', '/admin'];
-            
-            const isProtected = protectedRoutes.some(p => path === p || path.startsWith(p + '/'));
-            const isDeals = search.includes('deals=true');
-
-            if (!token && (isProtected || isDeals)) {
+            if (!_kfHasUsableStoredSession() && _kfIsProtectedRoute(path, search)) {
                 window.location.href = '/login?next=' + encodeURIComponent(path + search);
             }
         })();
 
         function checkProtectedAuth(e, dest) {
-            const token = localStorage.getItem('kfarmer_access');
-            if (!token) {
+            if (!_kfHasUsableStoredSession()) {
                 if (e) e.preventDefault();
                 window.location.href = '/login?next=' + encodeURIComponent(dest);
                 return false;
@@ -573,11 +635,13 @@
 
         // GLOBAL SEARCH EXECUTION
         function executeSearch() {
-            const q = document.getElementById('kf_global_search').value.trim();
+            const searchInput = document.getElementById('kf_global_search');
+            const q = searchInput ? searchInput.value.trim() : '';
             const r = document.getElementById('kf-region-filter') ? document.getElementById('kf-region-filter').value : '';
             if (window.location.pathname !== '/') {
                 window.location.href = `/?q=${encodeURIComponent(q)}&region=${encodeURIComponent(r)}`;
             } else {
+                if (searchInput && typeof searchInput.blur === 'function') searchInput.blur();
                 if (typeof fetchProducts === 'function') fetchProducts();
             }
         }
@@ -589,17 +653,23 @@
         // LOGOUT LOGIC
         async function logoutUser() {
             const token = localStorage.getItem('kfarmer_access');
+            const refreshToken = localStorage.getItem('kfarmer_refresh');
             try {
-                sessionStorage.removeItem('kf_me_cache');
                 sessionStorage.removeItem('kf_ticker_cache');
             } catch (e) {}
             if (token) {
                 try {
-                    await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+                    await fetch('/api/logout', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ refresh_token: refreshToken || '' })
+                    });
                 } catch(e) {}
             }
-            localStorage.removeItem('kfarmer_access');
-            localStorage.removeItem('kfarmer_refresh');
+            _kfClearLocalAuth();
             window.location.href = '/login';
         }
 
@@ -668,69 +738,156 @@
             }
         }
 
-        // INIT AUTH STATUS, SAVED COUNT & UNREAD BADGE (SINGLE FAST CALL + INSTANT CACHE)
+        // INIT AUTH STATUS, SAVED COUNT & UNREAD BADGE (VERIFIED SESSION + AUTO-REFRESH)
         document.addEventListener('DOMContentLoaded', async () => {
             const isDark = localStorage.getItem('kfarmer_theme') === 'dark';
             applyGlobalTheme(isDark);
 
-            const token = localStorage.getItem('kfarmer_access');
             const unauthGroup = document.getElementById('kf-unauth-header');
             const authPill = document.getElementById('kf-auth-header');
             const logoutDrawerBtn = document.getElementById('kf-drawer-logout-btn');
+            const guestSection = document.getElementById('kf-guest-drawer-section');
             const sellerSection = document.getElementById('kf-seller-drawer-section');
             const upgradeSection = document.getElementById('kf-upgrade-drawer-section');
             const adminLink = document.getElementById('kf-admin-drawer-link');
+            const savedBadge = document.getElementById('kf-saved-count');
+            const chatDot = document.getElementById('kf-chat-unread');
 
-            if (token) {
-                if (unauthGroup) unauthGroup.hidden = true;
-                if (authPill) authPill.hidden = false;
-                if (logoutDrawerBtn) logoutDrawerBtn.hidden = false;
-
-                try {
-                    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-                    const payload = JSON.parse(window.atob(base64));
-                    if (payload.role === 'admin' && adminLink) {
-                        adminLink.hidden = false;
-                    }
-                } catch(e) {}
-
-                const tokSig = token.slice(-16);
-                try {
-                    const cachedRaw = sessionStorage.getItem('kf_me_cache');
-                    if (cachedRaw) {
-                        const cached = JSON.parse(cachedRaw);
-                        if (cached && cached.sig === tokSig && (Date.now() - cached.ts) < 45000 && cached.data) {
-                            _applyMeShellUI(cached.data);
-                        }
-                    }
-                } catch(e) {}
-
-                try {
-                    window.__kfMePromise = fetch('/api/me', {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    }).then(async (resMe) => {
-                        if (!resMe.ok) return { ok: false, status: resMe.status, data: null };
-                        const meData = await resMe.json();
-                        return { ok: true, status: resMe.status, data: meData };
-                    });
-                    const result = await window.__kfMePromise;
-                    if (result && result.ok && result.data) {
-                        _applyMeShellUI(result.data);
-                        try {
-                            sessionStorage.setItem('kf_me_cache', JSON.stringify({
-                                sig: tokSig,
-                                ts: Date.now(),
-                                data: result.data
-                            }));
-                        } catch(e) {}
-                    }
-                } catch(e) {}
-            } else {
+            function _setGuestShellUI() {
                 if (unauthGroup) unauthGroup.hidden = false;
                 if (authPill) authPill.hidden = true;
                 if (logoutDrawerBtn) logoutDrawerBtn.hidden = true;
+                if (guestSection) guestSection.hidden = false;
                 if (sellerSection) sellerSection.hidden = true;
-                if (upgradeSection) upgradeSection.hidden = false;
+                if (upgradeSection) upgradeSection.hidden = true;
+                if (adminLink) adminLink.hidden = true;
+                if (savedBadge) savedBadge.innerText = '0';
+                if (chatDot) chatDot.hidden = true;
+            }
+
+            function _setAuthenticatedShellUI(activeToken, meData) {
+                if (unauthGroup) unauthGroup.hidden = true;
+                if (authPill) authPill.hidden = false;
+                if (logoutDrawerBtn) logoutDrawerBtn.hidden = false;
+                if (guestSection) guestSection.hidden = true;
+                const payload = _kfParseJwtPayload(activeToken);
+                const isAdmin = Boolean((meData && meData.role === 'admin') || (payload && payload.role === 'admin'));
+                if (adminLink) adminLink.hidden = !isAdmin;
+                if (meData) _applyMeShellUI(meData);
+            }
+
+            async function _tryRefreshAccessToken() {
+                const ref = localStorage.getItem('kfarmer_refresh');
+                if (!ref || _kfIsJwtExpired(ref)) return null;
+                try {
+                    const resRef = await fetch('/api/auth/refresh', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ refresh_token: ref })
+                    });
+                    if (!resRef.ok) return null;
+                    const dataRef = await resRef.json();
+                    if (dataRef && dataRef.access_token) {
+                        localStorage.setItem('kfarmer_access', dataRef.access_token);
+                        if (dataRef.refresh_token) {
+                            localStorage.setItem('kfarmer_refresh', dataRef.refresh_token);
+                        }
+                        return dataRef.access_token;
+                    }
+                    return null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            let access = localStorage.getItem('kfarmer_access');
+            if (access && !_kfParseJwtPayload(access)) {
+                localStorage.removeItem('kfarmer_access');
+                access = null;
+            }
+            let refresh = localStorage.getItem('kfarmer_refresh');
+            if (refresh && !_kfParseJwtPayload(refresh)) {
+                localStorage.removeItem('kfarmer_refresh');
+                refresh = null;
+            }
+
+            const hasValidAccess = Boolean(access && !_kfIsJwtExpired(access));
+            const hasValidRefresh = Boolean(refresh && !_kfIsJwtExpired(refresh));
+
+            if (!hasValidAccess && !hasValidRefresh) {
+                if (access || refresh) _kfClearLocalAuth();
+                _setGuestShellUI();
+            } else {
+                let showedOptimistic = false;
+                if (hasValidAccess) {
+                    const tokSig = access.slice(-16);
+                    try {
+                        const cachedRaw = sessionStorage.getItem('kf_me_cache');
+                        if (cachedRaw) {
+                            const cached = JSON.parse(cachedRaw);
+                            if (cached && cached.sig === tokSig && (Date.now() - cached.ts) < 45000 && cached.data) {
+                                _setAuthenticatedShellUI(access, cached.data);
+                                showedOptimistic = true;
+                            }
+                        }
+                    } catch (e) {}
+                }
+                if (!showedOptimistic) _setGuestShellUI();
+
+                window.__kfMePromise = (async () => {
+                    if (!hasValidAccess) {
+                        access = await _tryRefreshAccessToken();
+                        if (!access) {
+                            _kfClearLocalAuth();
+                            _setGuestShellUI();
+                            if (_kfIsProtectedRoute(window.location.pathname, window.location.search)) {
+                                window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+                            }
+                            return { ok: false, status: 401, data: null };
+                        }
+                    }
+
+                    async function _fetchMe(tok) {
+                        const resMe = await fetch('/api/me', {
+                            headers: { 'Authorization': `Bearer ${tok}` }
+                        });
+                        if (!resMe.ok) return { ok: false, status: resMe.status, data: null };
+                        const meData = await resMe.json();
+                        return { ok: true, status: resMe.status, data: meData };
+                    }
+
+                    let result = await _fetchMe(access);
+                    if (!result.ok && result.status === 401) {
+                        const refreshed = await _tryRefreshAccessToken();
+                        if (refreshed) {
+                            access = refreshed;
+                            result = await _fetchMe(access);
+                        }
+                    }
+                    return result;
+                })();
+
+                try {
+                    const result = await window.__kfMePromise;
+                    if (result && result.ok && result.data) {
+                        _setAuthenticatedShellUI(access, result.data);
+                        try {
+                            sessionStorage.setItem('kf_me_cache', JSON.stringify({
+                                sig: access.slice(-16),
+                                ts: Date.now(),
+                                data: result.data
+                            }));
+                        } catch (e) {}
+                    } else if (result && (result.status === 401 || result.status === 403)) {
+                        _kfClearLocalAuth();
+                        _setGuestShellUI();
+                        if (_kfIsProtectedRoute(window.location.pathname, window.location.search)) {
+                            window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+                        }
+                    }
+                } catch (e) {
+                    // Network/offline error: keep non-expired tokens intact
+                }
             }
 
             let pulseClientId = '';
@@ -2209,6 +2366,7 @@
         </div>
     </div>
     <script src="{{ url_for('static', filename='js/guide-player.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mobile-keyboard.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
 </body>
 </html>
