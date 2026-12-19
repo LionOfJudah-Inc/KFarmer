@@ -30,6 +30,8 @@ let voiceStream = null;
 let voiceTimerInterval = null;
 let voiceSeconds = 0;
 let cancelVoiceFlag = false;
+let lastLoadedMessageId = 0;
+let chatPollTimer = null;
 
 if (!token) {
     window.location.href = '/login';
@@ -86,117 +88,78 @@ function refreshRelativeTimestamps() {
     });
 }
 
-function ensureSocket() {
-    if (socket) return socket;
-    if (typeof io !== 'function') return null;
-
-    socket = io();
-    socket.on('connect', () => {
-        if (token) socket.emit('identify', { token: token });
-        if (currentThreadId) socket.emit('join', { room: currentThreadId, token: token });
-    });
-
-    socket.on('receive_message', (data) => {
-        const msgThreadId = parseInt(data.thread_id);
-        const senderId = parseInt(data.sender_id);
-        const isCurrentThread = msgThreadId === parseInt(currentThreadId);
-
-        if (isCurrentThread) {
-            const emptyBox = document.querySelector('.chat-empty-convo');
-            if (emptyBox) emptyBox.remove();
-            if (senderId !== myUserId) {
-                hidePartnerTyping();
-                markThreadAsRead(msgThreadId);
-            }
-            appendMessage(
-                data.message,
-                senderId === myUserId,
-                data.created_at,
-                data.image_url,
-                data.attachment_type,
-                data.attachment_url,
-                data.attachment_name,
-                data.id,
-                !!data.deleted_for_everyone
-            );
+function handleIncomingRestMessage(data) {
+    const msgThreadId = parseInt(data.thread_id || currentThreadId);
+    const senderId = parseInt(data.sender_id);
+    const msgId = parseInt(data.id || 0);
+    if (msgId && msgId > lastLoadedMessageId) {
+        lastLoadedMessageId = msgId;
+    }
+    const isCurrentThread = msgThreadId === parseInt(currentThreadId);
+    if (isCurrentThread) {
+        if (msgId && document.querySelector(`[data-msg-id="${msgId}"]`)) {
+            return;
         }
-
-        const match = allThreadsData.find(t => parseInt(t.thread_id) === msgThreadId);
-        if (match) {
-            const attLabels = { audio: '[Voice Note]', video: '[Video]', file: '[Document]', image: '[Photo]' };
-            match.last_message = data.message || (data.attachment_url || data.image_url ? (attLabels[data.attachment_type] || '[Photo]') : '');
-            match.last_message_at = data.created_at || new Date().toISOString();
-            if (!isCurrentThread && senderId !== myUserId) {
-                match.unread_count = (parseInt(match.unread_count) || 0) + 1;
-            } else if (isCurrentThread) {
-                match.unread_count = 0;
-            }
-            renderThreadList();
-            syncGlobalUnreadDot();
-        }
-    });
-
-    socket.on('user_typing', (data) => {
-        if (!currentThreadId) return;
-        if (parseInt(data.thread_id) !== parseInt(currentThreadId)) return;
-        if (parseInt(data.user_id) === myUserId) return;
-
-        const el = document.getElementById('chat-typing-indicator');
-        if (!el) return;
-        if (partnerTypingFallbackTimer) clearTimeout(partnerTypingFallbackTimer);
-
-        if (data.is_typing) {
-            el.innerText = `${currentPartnerName || 'User'} is typing...`;
-            el.classList.remove('hidden');
-            partnerTypingFallbackTimer = setTimeout(hidePartnerTyping, 4000);
-        } else {
+        const emptyBox = document.querySelector('.chat-empty-convo');
+        if (emptyBox) emptyBox.remove();
+        if (senderId !== myUserId) {
             hidePartnerTyping();
+            markThreadAsRead(msgThreadId);
         }
-    });
+        appendMessage(
+            data.message,
+            senderId === myUserId,
+            data.created_at,
+            data.image_url,
+            data.attachment_type,
+            data.attachment_url,
+            data.attachment_name,
+            data.id,
+            !!data.deleted_for_everyone
+        );
+    }
 
-    socket.on('presence_update', (data) => {
-        const uid = parseInt(data.user_id);
-        allThreadsData.forEach(t => {
-            if (parseInt(t.partner_user_id) === uid) {
-                t.partner_online = !!data.online;
-                t.partner_last_seen = data.last_seen || null;
-            }
-        });
+    const match = allThreadsData.find(t => parseInt(t.thread_id) === msgThreadId);
+    if (match) {
+        const attLabels = { audio: '[Voice Note]', video: '[Video]', file: '[Document]', image: '[Photo]' };
+        match.last_message = data.message || (data.attachment_url || data.image_url ? (attLabels[data.attachment_type] || '[Photo]') : '');
+        match.last_message_at = data.created_at || new Date().toISOString();
+        if (!isCurrentThread && senderId !== myUserId) {
+            match.unread_count = (parseInt(match.unread_count) || 0) + 1;
+        } else if (isCurrentThread) {
+            match.unread_count = 0;
+        }
         renderThreadList();
+        syncGlobalUnreadDot();
+    }
+}
 
-        if (currentPartnerUserId && parseInt(currentPartnerUserId) === uid) {
-            currentPartnerOnline = !!data.online;
-            currentPartnerLastSeen = data.last_seen || null;
-            updateHeaderPresence();
+async function pollCurrentThreadMessages() {
+    if (!currentThreadId || viewingAdminNotices) return;
+    try {
+        const qs = lastLoadedMessageId > 0 ? `?after_id=${lastLoadedMessageId}` : '';
+        const res = await fetch(`/api/chat/messages/${currentThreadId}${qs}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const list = await res.json();
+        if (Array.isArray(list)) {
+            list.forEach(m => {
+                m.thread_id = currentThreadId;
+                handleIncomingRestMessage(m);
+            });
         }
-    });
+    } catch (e) {}
+}
 
-    socket.on('message_deleted', (data) => {
-        const mid = parseInt(data.message_id);
-        const mTid = parseInt(data.thread_id);
-        if (currentThreadId && parseInt(currentThreadId) === mTid) {
-            const bubble = document.querySelector(`[data-msg-id="${mid}"]`);
-            if (bubble) applyDeletedEveryoneBubble(bubble);
-        }
-        const match = allThreadsData.find(t => parseInt(t.thread_id) === mTid);
-        if (match) {
-            loadThreads();
-        }
-    });
-
-    socket.on('error', (data) => {
-        console.error('Socket error:', data);
-        if (data && data.msg && typeof showKfToast === 'function') {
-            showKfToast(data.msg, 'error');
-        }
-    });
-
-    return socket;
+function ensureSocket() {
+    return null;
 }
 
 async function initChat() {
-    ensureSocket();
     setInterval(refreshRelativeTimestamps, 30000);
+    if (chatPollTimer) clearInterval(chatPollTimer);
+    chatPollTimer = setInterval(pollCurrentThreadMessages, 3500);
 
     const searchInput = document.getElementById('chat-search-input');
     if (searchInput) {
@@ -282,25 +245,13 @@ function hidePartnerTyping() {
 }
 
 function handleTypingInput() {
-    if (!currentThreadId) return;
-    const s = ensureSocket();
-    if (!s) return;
-
-    if (!isCurrentlyTyping) {
-        isCurrentlyTyping = true;
-        s.emit('typing', { token: token, thread_id: currentThreadId, is_typing: true });
-    }
-    if (typingTimeout) clearTimeout(typingTimeout);
-    typingTimeout = setTimeout(stopTypingSignal, 2200);
+    isCurrentlyTyping = true;
 }
 
 function stopTypingSignal() {
     if (typingTimeout) {
         clearTimeout(typingTimeout);
         typingTimeout = null;
-    }
-    if (isCurrentlyTyping && currentThreadId && socket) {
-        socket.emit('typing', { token: token, thread_id: currentThreadId, is_typing: false });
     }
     isCurrentlyTyping = false;
 }
@@ -357,23 +308,29 @@ async function uploadAndEmitChatAttachment(fileObj, filenameHint) {
 
     const caption = msgInput ? msgInput.value.trim() : '';
     stopTypingSignal();
-    const s = ensureSocket();
-    if (s) {
-        if (!s.connected) {
-            s.emit('identify', { token: token });
-            s.emit('join', { room: currentThreadId, token: token });
-        }
-        s.emit('send_message', {
-            token: token,
-            thread_id: currentThreadId,
+    const sendRes = await fetch(`/api/chat/messages/${currentThreadId}/send`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
             message: caption,
             image_filename: data.filename,
             attachment_type: data.attachment_type,
             attachment_name: data.attachment_name
-        });
+        })
+    });
+    const sentData = await sendRes.json();
+    if (sendRes.ok) {
+        handleIncomingRestMessage(sentData);
+        if (msgInput) msgInput.value = '';
+        return true;
     }
-    if (msgInput) msgInput.value = '';
-    return true;
+    if (typeof showKfToast === 'function') {
+        showKfToast(sentData.error || 'Could not send attachment.', 'error');
+    }
+    return false;
 }
 
 async function handleChatFileSelected(e) {
@@ -1126,6 +1083,7 @@ async function joinThread(threadId) {
         });
         const messages = await response.json();
         box.innerHTML = '';
+        lastLoadedMessageId = 0;
         if (!Array.isArray(messages) || messages.length === 0) {
             box.innerHTML = `
                 <div class="chat-empty-convo">
@@ -1134,26 +1092,27 @@ async function joinThread(threadId) {
                 </div>
             `;
         } else {
-            messages.forEach(m => appendMessage(
-                m.message,
-                parseInt(m.sender_id) === myUserId,
-                m.created_at,
-                m.image_url,
-                m.attachment_type,
-                m.attachment_url,
-                m.attachment_name,
-                m.id,
-                !!m.deleted_for_everyone
-            ));
+            messages.forEach(m => {
+                if (parseInt(m.id) > lastLoadedMessageId) {
+                    lastLoadedMessageId = parseInt(m.id);
+                }
+                appendMessage(
+                    m.message,
+                    parseInt(m.sender_id) === myUserId,
+                    m.created_at,
+                    m.image_url,
+                    m.attachment_type,
+                    m.attachment_url,
+                    m.attachment_name,
+                    m.id,
+                    !!m.deleted_for_everyone
+                );
+            });
         }
     } catch (e) {
         box.innerHTML = '<p class="chat-placeholder-error">Failed to load messages.</p>';
     }
 
-    const s = ensureSocket();
-    if (s) {
-        s.emit('join', { room: threadId, token: token });
-    }
     if (!input.disabled) input.focus();
 }
 
@@ -1262,20 +1221,27 @@ async function sendMessage() {
     if (!msgText || !currentThreadId) return;
 
     stopTypingSignal();
-    const s = ensureSocket();
-    if (s) {
-        if (!s.connected) {
-            s.emit('identify', { token: token });
-            s.emit('join', { room: currentThreadId, token: token });
-        }
-        s.emit('send_message', {
-            token: token,
-            thread_id: currentThreadId,
-            message: msgText
+    try {
+        const res = await fetch(`/api/chat/messages/${currentThreadId}/send`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ message: msgText })
         });
+        const data = await res.json();
+        if (res.ok) {
+            handleIncomingRestMessage(data);
+            input.value = '';
+        } else if (typeof showKfToast === 'function') {
+            showKfToast(data.error || 'Could not send message.', 'error');
+        }
+    } catch (err) {
+        if (typeof showKfToast === 'function') {
+            showKfToast('Network error sending message.', 'error');
+        }
     }
-
-    input.value = '';
     input.focus();
 }
 

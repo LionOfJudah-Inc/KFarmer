@@ -4,30 +4,64 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Command Center | KFarmer</title>
+    <script>
+        (function() {
+            const origFetch = window.fetch;
+            function genKey() {
+                if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                    return window.crypto.randomUUID();
+                }
+                return 'kf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+            }
+            window.fetch = function(input, init) {
+                const reqUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                if (reqUrl.indexOf('/api/') !== -1) {
+                    const opts = Object.assign({}, init || {});
+                    if (!opts.credentials) opts.credentials = 'same-origin';
+                    const hdrs = new Headers(opts.headers || (input instanceof Request ? input.headers : undefined));
+                    if (!hdrs.has('X-Requested-With')) hdrs.set('X-Requested-With', 'fetch');
+                    const method = String(opts.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+                    if ((method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') && !hdrs.has('Idempotency-Key')) {
+                        hdrs.set('Idempotency-Key', genKey());
+                    }
+                    opts.headers = hdrs;
+                    return origFetch.call(window, input, opts);
+                }
+                return origFetch.call(window, input, init);
+            };
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row font-sans antialiased">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans antialiased">
 
-    <!-- COMMAND CENTER SIDEBAR -->
-    <aside class="w-full lg:w-64 lg:h-screen lg:overflow-y-auto bg-emerald-950 text-emerald-50 flex flex-col shrink-0 border-b lg:border-b-0 lg:border-r border-emerald-900">
-        <div class="px-5 py-4 border-b border-emerald-900 flex items-center justify-between">
+    <!-- SLIDE-OUT SIDE PANEL BACKDROP -->
+    <div id="admin-side-backdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs" onclick="closeAdminDrawer()"></div>
+
+    <!-- COLLAPSIBLE COMMAND CENTER SIDE PANEL -->
+    <aside id="admin-side-drawer" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] bg-emerald-950 text-emerald-50 flex flex-col shadow-2xl border-r border-emerald-900 transform -translate-x-full transition-transform duration-200 ease-out overflow-y-auto" aria-label="Admin Navigation Panel">
+        <div class="px-5 py-4 border-b border-emerald-900 flex items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-extrabold tracking-tight text-white">KFarmer Admin</h2>
-                <p class="text-xs text-emerald-300/80">Enterprise Control Desk</p>
+                <p class="text-xs text-emerald-300/80">v2.0 Control Desk</p>
             </div>
-            <a href="/" class="lg:hidden text-xs font-semibold bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-1.5 rounded-lg">Marketplace</a>
+            <button type="button" onclick="closeAdminDrawer()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-900 hover:bg-emerald-800 text-emerald-100" aria-label="Close options panel">&times; Close</button>
         </div>
 
-        <nav class="sidebar-nav flex lg:flex-col gap-1 p-3 overflow-x-auto">
+        <nav class="sidebar-nav flex flex-col gap-1 p-3">
             <a href="#" id="nav-users" onclick="switchTab('users')" class="active px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors bg-emerald-700 text-white">User Directory</a>
             <a href="#" id="nav-verification" onclick="switchTab('verification')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Seller Approvals &amp; Badges</a>
             <a href="#" id="nav-moderation" onclick="switchTab('moderation')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Moderation &amp; Flags</a>
             <a href="#" id="nav-reported-accounts" onclick="switchTab('reported-accounts')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Reported Accounts</a>
+            {% if payments_enabled %}
+            <a href="#" id="nav-disputes" onclick="switchTab('disputes'); loadAdminDisputes();" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Escrow Disputes</a>
+            {% endif %}
+            <a href="#" id="nav-price-alerts" onclick="switchTab('price-alerts'); loadAdminPriceAlerts();" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Price Alerts</a>
             <a href="#" id="nav-support" onclick="switchTab('support')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Support Desk</a>
             <a href="#" id="nav-announcements" onclick="switchTab('announcements')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Broadcast Alerts</a>
         </nav>
 
-        <div class="hidden lg:block px-3 pb-3 mt-auto">
+        <div class="px-3 pb-3 mt-auto">
             <div class="bg-emerald-900/60 border border-emerald-800/80 rounded-xl p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
@@ -52,6 +86,16 @@
                     <span>Open Reports</span>
                     <span id="side-stat-open-flags" class="font-extrabold text-red-300">-</span>
                 </button>
+                {% if payments_enabled %}
+                <button type="button" onclick="switchTab('disputes'); loadAdminDisputes();" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
+                    <span>Open Disputes</span>
+                    <span id="side-stat-open-disputes" class="font-extrabold text-amber-200">-</span>
+                </button>
+                {% endif %}
+                <button type="button" onclick="switchTab('price-alerts'); loadAdminPriceAlerts();" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
+                    <span>Price Alerts</span>
+                    <span id="side-stat-pending-price-alerts" class="font-extrabold text-lime-300">-</span>
+                </button>
                 <button type="button" onclick="switchTab('support')" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
                     <span>Open Tickets</span>
                     <span id="side-stat-open-tickets" class="font-extrabold text-emerald-200">-</span>
@@ -59,18 +103,24 @@
             </div>
         </div>
 
-        <div class="hidden lg:block p-4 border-t border-emerald-900 space-y-2">
+        <div class="p-4 border-t border-emerald-900 space-y-2">
             <a href="/" class="block w-full text-center px-4 py-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">Exit to Marketplace</a>
             <button type="button" onclick="adminLogout()" class="block w-full text-center px-4 py-2 rounded-lg border border-emerald-800 bg-emerald-950 hover:bg-emerald-900 text-emerald-200 text-xs font-bold transition-colors">Secure Logout</button>
         </div>
     </aside>
 
     <!-- MAIN DASHBOARD PANELS -->
-    <main class="flex-1 min-w-0 lg:h-screen lg:overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+    <main class="flex-1 w-full min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
         <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-                <h1 id="panel-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">User Directory &amp; Controls</h1>
-                <p id="panel-desc" class="text-sm text-slate-500 mt-1">Manage all registered platform accounts, suspensions, direct messages, and removals.</p>
+            <div class="flex items-start gap-3">
+                <button type="button" id="admin-menu-toggle-btn" onclick="toggleAdminDrawer()" aria-expanded="false" aria-controls="admin-side-drawer" class="shrink-0 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white text-xs font-bold shadow-sm transition-colors">
+                    <svg class="w-4 h-4 stroke-current" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    <span>Options</span>
+                </button>
+                <div>
+                    <h1 id="panel-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">User Directory &amp; Controls</h1>
+                    <p id="panel-desc" class="text-sm text-slate-500 mt-1">Manage all registered platform accounts, suspensions, direct messages, and removals.</p>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
                 <div id="header-online-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
@@ -313,22 +363,9 @@
                         <label for="broadcast-region-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Target Audience / Ghana Region *</label>
                         <select id="broadcast-region-input" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
                             <option value="All Regions">All Regions (Nationwide Broadcast)</option>
-                            <option value="Ashanti">Ashanti Region</option>
-                            <option value="Greater Accra">Greater Accra Region</option>
-                            <option value="Eastern">Eastern Region</option>
-                            <option value="Central">Central Region</option>
-                            <option value="Western">Western Region</option>
-                            <option value="Western North">Western North Region</option>
-                            <option value="Volta">Volta Region</option>
-                            <option value="Oti">Oti Region</option>
-                            <option value="Northern">Northern Region</option>
-                            <option value="North East">North East Region</option>
-                            <option value="Savannah">Savannah Region</option>
-                            <option value="Upper East">Upper East Region</option>
-                            <option value="Upper West">Upper West Region</option>
-                            <option value="Bono">Bono Region</option>
-                            <option value="Bono East">Bono East Region</option>
-                            <option value="Ahafo">Ahafo Region</option>
+                            {% for reg in ghana_regions %}
+                            <option value="{{ reg }}">{{ reg }} Region</option>
+                            {% endfor %}
                         </select>
                         <p class="text-xs text-slate-400 mt-1">Only users and visitors in this region will receive and see this broadcast.</p>
                     </div>
@@ -360,6 +397,40 @@
                             <tr><td colspan="5" class="py-8 text-center text-slate-400">Loading announcements...</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </section>
+
+        {% if payments_enabled %}
+        <!-- 7. ESCROW DISPUTE CENTER TAB -->
+        <section id="section-disputes" class="tab-section hidden space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Escrow Dispute Center</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Inspect frozen Escrow orders and issue either a buyer wallet refund or seller escrow payout.</p>
+                    </div>
+                    <button type="button" onclick="loadAdminDisputes()" class="px-3.5 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh Disputes</button>
+                </div>
+                <div id="admin-disputes-list" class="space-y-3">
+                    <p class="text-sm text-slate-400 py-6 text-center">Loading escrow disputes...</p>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- 8. PRICE DROP & INCREMENT ALERTS REVIEW TAB -->
+        <section id="section-price-alerts" class="tab-section hidden space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Price Drops &amp; Increments Queue</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Verify buyer and seller commodity price reports before publishing under More &rarr; Prices or broadcasting to the regional Live Alerts ticker.</p>
+                    </div>
+                    <button type="button" onclick="loadAdminPriceAlerts()" class="px-3.5 py-2 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh Price Alerts</button>
+                </div>
+                <div id="admin-price-alerts-list" class="space-y-3">
+                    <p class="text-sm text-slate-400 py-6 text-center">Loading price reports...</p>
                 </div>
             </div>
         </section>

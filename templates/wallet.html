@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/wallet.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-wallet-page" aria-labelledby="kf-wallet-heading">
+    <header class="kf-wallet-hero">
+        <div class="kf-wallet-hero-top">
+            <div>
+                <span class="kf-wallet-eyebrow">KFarmer Financial Hub</span>
+                <h1 id="kf-wallet-heading">KFarmer Credit Wallet</h1>
+            </div>
+            <span id="kf-wallet-mode-badge" class="kf-wallet-mode-pill">Sandbox Test Mode</span>
+        </div>
+
+        <div class="kf-wallet-balances">
+            <div class="kf-wallet-stat-card is-primary">
+                <span class="kf-wallet-stat-label">Available Balance</span>
+                <strong id="kf-wallet-balance" class="kf-wallet-stat-value">GH₵ 0.00</strong>
+                <small>Ready to spend on produce or withdraw to MoMo / Telecel</small>
+            </div>
+            <div class="kf-wallet-stat-card">
+                <span class="kf-wallet-stat-label">Held Safely in Escrow</span>
+                <strong id="kf-wallet-escrow" class="kf-wallet-stat-value">GH₵ 0.00</strong>
+                <small>Released when delivery is confirmed with your 6-digit code</small>
+            </div>
+        </div>
+    </header>
+
+    <div class="kf-wallet-grid">
+        <!-- TOP UP KFARMER CREDIT -->
+        <article class="kf-wallet-card">
+            <h2>Top Up KFarmer Credit</h2>
+            <p class="kf-wallet-card-sub">Load wallet credit via MTN MoMo or Telecel Cash for instant checkout across ads.</p>
+
+            <form id="kf-topup-form" class="kf-wallet-form">
+                <div class="kf-wallet-field">
+                    <label for="kf-topup-amount">Amount (GH₵)</label>
+                    <input type="number" id="kf-topup-amount" min="1" max="50000" step="0.50" value="100" required>
+                </div>
+                <div class="kf-wallet-field">
+                    <label for="kf-topup-provider">Mobile Money Network</label>
+                    <select id="kf-topup-provider">
+                        <option value="mtn_momo">MTN MoMo</option>
+                        <option value="telecel_cash">Telecel Cash</option>
+                    </select>
+                </div>
+                <div class="kf-wallet-field">
+                    <label for="kf-topup-phone">Mobile Money Number (+233...)</label>
+                    <input type="tel" id="kf-topup-phone" placeholder="0244100201 or +233244100201" required>
+                </div>
+                <button type="submit" id="kf-topup-submit" class="btn-primary kf-wallet-btn">Top Up Credit</button>
+            </form>
+
+            <div id="kf-topup-pending-box" class="kf-wallet-pending hidden">
+                <p id="kf-topup-pending-msg"></p>
+                <button type="button" id="kf-topup-sandbox-btn" class="btn-primary kf-wallet-btn" onclick="approvePendingTopup()">Approve Sandbox Top-Up Now</button>
+            </div>
+            <p id="kf-topup-status" class="kf-wallet-status"></p>
+        </article>
+
+        <!-- WITHDRAW EARNINGS / CREDIT -->
+        <article class="kf-wallet-card">
+            <h2>Withdraw to MoMo / Telecel</h2>
+            <p class="kf-wallet-card-sub">Cash out your sales earnings or unused KFarmer Credit directly to your mobile wallet.</p>
+
+            <form id="kf-withdraw-form" class="kf-wallet-form">
+                <div class="kf-wallet-field">
+                    <label for="kf-withdraw-amount">Amount (Min GH₵ 5.00)</label>
+                    <input type="number" id="kf-withdraw-amount" min="5" step="0.50" placeholder="50.00" required>
+                </div>
+                <div class="kf-wallet-field">
+                    <label for="kf-withdraw-provider">Payout Network</label>
+                    <select id="kf-withdraw-provider">
+                        <option value="mtn_momo">MTN MoMo</option>
+                        <option value="telecel_cash">Telecel Cash</option>
+                    </select>
+                </div>
+                <div class="kf-wallet-field">
+                    <label for="kf-withdraw-phone">Recipient Number (+233...)</label>
+                    <input type="tel" id="kf-withdraw-phone" placeholder="0244100101 or +233244100101" required>
+                </div>
+                <div class="kf-wallet-field">
+                    <label for="kf-withdraw-name">Registered Account Name</label>
+                    <input type="text" id="kf-withdraw-name" placeholder="Account holder name">
+                </div>
+                <button type="submit" id="kf-withdraw-submit" class="btn-secondary kf-wallet-btn">Withdraw Credit</button>
+            </form>
+            <p id="kf-withdraw-status" class="kf-wallet-status"></p>
+        </article>
+    </div>
+
+    <!-- LEDGER HISTORY -->
+    <article class="kf-wallet-card">
+        <div class="kf-wallet-ledger-head">
+            <div>
+                <h2>Wallet Ledger History</h2>
+                <p class="kf-wallet-card-sub">Append-only audit trail of top-ups, escrow holds, payouts, and refunds.</p>
+            </div>
+            <button type="button" class="btn-secondary" onclick="loadWallet()">Refresh</button>
+        </div>
+        <div id="kf-wallet-tx-list" class="kf-wallet-tx-list">
+            <p class="kf-wallet-card-sub">Loading wallet transactions...</p>
+        </div>
+    </article>
+</section>
+
+<script src="{{ url_for('static', filename='js/wallet.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/market_hub.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="kf-hub-shell">
+    <section class="kf-hub-hero">
+        <p class="kf-hub-hero-eyebrow">Wholesale Marketplace &bull; All 16 Regions of Ghana</p>
+        <h1>B2B Bulk Requests, Regional Prices &amp; Alerts</h1>
+        <p>Post wholesale produce requests in any of Ghana's 16 regions, compare regional commodity prices, or set automatic price-drop alerts.</p>
+    </section>
+
+    <div class="kf-hub-tabs" role="tablist">
+        <button type="button" class="kf-hub-tab active" onclick="switchHubTab('rfq', this)">Buyer Bulk Requests (RFQ)</button>
+        <button type="button" class="kf-hub-tab" onclick="switchHubTab('prices', this)">Regional Price Tracker</button>
+        <button type="button" class="kf-hub-tab" onclick="switchHubTab('alerts', this)">Price-Drop Alerts</button>
+    </div>
+
+    <!-- TAB 1: B2B BULK BUYER REQUESTS (RFQ) -->
+    <section id="hub-panel-rfq" class="kf-hub-panel active">
+    <div class="kf-hub-toolbar">
+        <div class="kf-hub-filters">
+            <input type="search" id="rfq-search-input" placeholder="Search crop, commodity or notes...">
+            <select id="rfq-filter-region" onchange="loadRfqList()">
+                <option value="">All 16 Regions</option>
+                {% for reg in ghana_regions %}
+                <option value="{{ reg }}">{{ reg }}</option>
+                {% endfor %}
+            </select>
+            <select id="rfq-filter-status" onchange="loadRfqList()">
+                <option value="open">Open Requests</option>
+                <option value="fulfilled">Fulfilled Requests</option>
+                <option value="all">All Statuses</option>
+            </select>
+            <button type="button" class="btn-secondary" onclick="loadRfqList()">Filter</button>
+        </div>
+        <a href="/prices" class="btn-secondary">Check Regional Prices &rarr;</a>
+        <button type="button" id="btn-toggle-rfq-form" class="btn-primary" onclick="toggleRfqCreateBox()">+ Post Bulk Request</button>
+    </div>
+
+    <div id="rfq-create-box" class="kf-hub-card hidden">
+        <h3>Post a Wholesale Bulk Request</h3>
+        <div class="kf-hub-form-grid">
+            <div class="kf-hub-field">
+                <label for="rfq-category">Category *</label>
+                <select id="rfq-category" onchange="populateRfqCommodities()">
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}" data-cat-name="{{ cat.name }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-commodity">Standard Commodity *</label>
+                <select id="rfq-commodity" onchange="populateRfqVarietiesAndUnits()"></select>
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-variety">Variety / Grade *</label>
+                <select id="rfq-variety"></select>
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-unit">Standard Unit *</label>
+                <select id="rfq-unit"></select>
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-crop">Listing Headline (Optional)</label>
+                <input type="text" id="rfq-crop" placeholder="e.g. Dry Grade-A Yellow Maize for Accra Mill">
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-qty">Quantity Needed *</label>
+                <input type="number" id="rfq-qty" min="1" value="10">
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-target-price">Target Total Budget (GH₵)</label>
+                <input type="number" id="rfq-target-price" step="0.5" min="1" placeholder="Optional">
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-region">Delivery Region (All 16 Regions) *</label>
+                <select id="rfq-region">
+                    {% for reg in ghana_regions %}
+                    <option value="{{ reg }}">{{ reg }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="kf-hub-field">
+                <label for="rfq-deadline">Delivery Deadline</label>
+                <input type="text" id="rfq-deadline" placeholder="e.g. Within 7 days">
+            </div>
+            <div class="kf-hub-field span-full">
+                <label for="rfq-notes">Quality &amp; Logistics Notes</label>
+                <textarea id="rfq-notes" rows="2" placeholder="Specify moisture level, packaging, or delivery point..."></textarea>
+            </div>
+        </div>
+        <button type="button" class="btn-primary" onclick="submitRfqForm()">Publish Bulk Request</button>
+        <p id="rfq-create-status" class="kf-hub-status-msg"></p>
+    </div>
+
+    <div id="rfq-list-grid" class="kf-rfq-grid">Loading...</div>
+    </section>
+
+    <!-- TAB 2: REGIONAL PRICE TRACKER -->
+    <section id="hub-panel-prices" class="kf-hub-panel">
+        <div class="kf-hub-toolbar">
+            <div class="kf-hub-filters">
+                <select id="price-filter-region" onchange="loadPriceIndex()">
+                    <option value="">All 16 Regions</option>
+                    {% for reg in ghana_regions %}
+                    <option value="{{ reg }}">{{ reg }}</option>
+                    {% endfor %}
+                </select>
+                <select id="price-filter-cat" onchange="loadPriceIndex()">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="btn-secondary" onclick="loadPriceIndex()">Refresh Index</button>
+            </div>
+            <a href="/prices" class="btn-primary">Full Price Index &amp; Movements &rarr;</a>
+        </div>
+
+        <div class="kf-index-kpi-row">
+            <div class="kf-index-kpi">
+                <div class="kf-index-kpi-label">Active Listings Tracked</div>
+                <div class="kf-index-kpi-val" id="kpi-idx-listings">-</div>
+            </div>
+            <div class="kf-index-kpi">
+                <div class="kf-index-kpi-label">Categories Tracked</div>
+                <div class="kf-index-kpi-val" id="kpi-idx-cats">-</div>
+            </div>
+            <div class="kf-index-kpi">
+                <div class="kf-index-kpi-label">Regions Covered</div>
+                <div class="kf-index-kpi-val" id="kpi-idx-regions">-</div>
+            </div>
+        </div>
+
+        <div class="kf-hub-card">
+            <div class="kf-price-table-wrap">
+                <table class="kf-price-table">
+                    <thead>
+                        <tr>
+                            <th>Commodity / Category</th>
+                            <th>Region</th>
+                            <th>Listings</th>
+                            <th class="num-col">Min Price</th>
+                            <th class="num-col">Average Price</th>
+                            <th class="num-col">Max Price</th>
+                            <th class="num-col">Total Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody id="price-index-body">
+                        <tr><td colspan="7">Select Regional Price Tracker or click Refresh Index to load benchmarks.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 3: PRICE-DROP ALERTS -->
+    <section id="hub-panel-alerts" class="kf-hub-panel">
+        <div class="kf-hub-card">
+            <h3>Create a Produce Price-Drop Alert</h3>
+            <p class="kf-rfq-meta">Get notified in-app and via Push whenever a matching produce listing is posted within your price ceiling.</p>
+            <div class="kf-hub-form-grid">
+                <div class="kf-hub-field">
+                    <label for="alert-keyword">Produce Keyword *</label>
+                    <input type="text" id="alert-keyword" placeholder="e.g. Pona Yam, Obatanpa Maize, Tomato">
+                </div>
+                <div class="kf-hub-field">
+                    <label for="alert-region">Preferred Region</label>
+                    <select id="alert-region">
+                        <option value="">Any of 16 Regions</option>
+                        {% for reg in ghana_regions %}
+                        <option value="{{ reg }}">{{ reg }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="kf-hub-field">
+                    <label for="alert-max-price">Max Unit Price (GH₵)</label>
+                    <input type="number" id="alert-max-price" step="0.5" min="1" placeholder="Optional ceiling">
+                </div>
+            </div>
+            <button type="button" class="btn-primary" onclick="createSavedAlert()">Save Price-Drop Alert</button>
+            <p id="alert-create-status" class="kf-hub-status-msg"></p>
+        </div>
+
+        <div class="kf-hub-card">
+            <h3>My Active Price-Drop Alerts</h3>
+            <div id="alerts-list-container" class="kf-alerts-list">
+                <p class="kf-rfq-meta">Loading your saved price alerts...</p>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- SELLER QUOTE MODAL -->
+<div id="rfq-quote-modal" class="kf-hub-modal-backdrop hidden" onclick="if(event.target===this) closeQuoteModal()">
+    <div class="kf-hub-modal-card" onclick="event.stopPropagation()">
+        <h3 id="quote-modal-rfq-title">Submit Seller Quote</h3>
+        <div class="kf-hub-form-grid">
+            <div class="kf-hub-field span-full">
+                <label for="quote-price-input">Total Quote Price (GH₵) *</label>
+                <input type="number" id="quote-price-input" step="0.5" min="1" placeholder="e.g. 2400.00">
+            </div>
+            <div class="kf-hub-field span-full">
+                <label for="quote-note-input">Delivery Timeline &amp; Details</label>
+                <textarea id="quote-note-input" rows="3" placeholder="e.g. Grade-A stock ready in 48 hours via Sprinter Cargo"></textarea>
+            </div>
+        </div>
+        <p id="quote-modal-status" class="kf-hub-status-msg"></p>
+        <div class="kf-hub-modal-actions">
+            <button type="button" class="btn-secondary" onclick="closeQuoteModal()">Cancel</button>
+            <button type="button" class="btn-primary" onclick="submitRfqQuote()">Send Quote to Buyer</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/market_hub.js') }}"></script>
+{% endblock %}

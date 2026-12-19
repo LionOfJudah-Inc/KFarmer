@@ -17,12 +17,33 @@
             <input type="text" id="kf_reg_fullname" placeholder="e.g. Kwame Mensah" required>
         </div>
 
-        <!-- 2. DOB & GENDER -->
-        <div class="kf-input-grid">
-            <div class="kf-input-row">
-                <label for="kf_reg_dob">Date of Birth (DOB) *</label>
-                <input type="date" id="kf_reg_dob" required>
+        <!-- 2. DATE OF BIRTH (FULL WIDTH) -->
+        <div class="kf-input-row">
+            <label for="kf_reg_dob_day">Date of Birth (Min 16 yrs) *</label>
+            <div class="kf-dob-group">
+                <input type="text" id="kf_reg_dob_day" inputmode="numeric" maxlength="2" placeholder="Day" aria-label="Birth Day" required>
+                <select id="kf_reg_dob_month" aria-label="Birth Month" required>
+                    <option value="">Month</option>
+                    <option value="01">January</option>
+                    <option value="02">February</option>
+                    <option value="03">March</option>
+                    <option value="04">April</option>
+                    <option value="05">May</option>
+                    <option value="06">June</option>
+                    <option value="07">July</option>
+                    <option value="08">August</option>
+                    <option value="09">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                </select>
+                <input type="text" id="kf_reg_dob_year" inputmode="numeric" maxlength="4" placeholder="Year" aria-label="Birth Year" required>
             </div>
+            <small class="kf-field-hint">Type your Day and 4-digit Year, and select your Month. You must be at least 16 years old.</small>
+        </div>
+
+        <!-- 3. GENDER & REGION (GHANA) -->
+        <div class="kf-input-grid">
             <div class="kf-input-row">
                 <label for="kf_reg_gender">Gender *</label>
                 <select id="kf_reg_gender" required>
@@ -32,30 +53,28 @@
                     <option value="Other">Other</option>
                 </select>
             </div>
-        </div>
-
-        <!-- 3. REGION (GHANA) -->
-        <div class="kf-input-row">
-            <label for="kf_reg_region">Region in Ghana *</label>
-            <select id="kf_reg_region" required>
-                <option value="">Select Your Region</option>
-                <option value="Ashanti">Ashanti</option>
-                <option value="Greater Accra">Greater Accra</option>
-                <option value="Eastern">Eastern</option>
-                <option value="Central">Central</option>
-                <option value="Western">Western</option>
-                <option value="Western North">Western North</option>
-                <option value="Volta">Volta</option>
-                <option value="Oti">Oti</option>
-                <option value="Northern">Northern</option>
-                <option value="North East">North East</option>
-                <option value="Savannah">Savannah</option>
-                <option value="Upper East">Upper East</option>
-                <option value="Upper West">Upper West</option>
-                <option value="Bono">Bono</option>
-                <option value="Bono East">Bono East</option>
-                <option value="Ahafo">Ahafo</option>
-            </select>
+            <div class="kf-input-row">
+                <label for="kf_reg_region">Region in Ghana *</label>
+                <select id="kf_reg_region" required>
+                    <option value="">Select Your Region</option>
+                    <option value="Ashanti">Ashanti</option>
+                    <option value="Greater Accra">Greater Accra</option>
+                    <option value="Eastern">Eastern</option>
+                    <option value="Central">Central</option>
+                    <option value="Western">Western</option>
+                    <option value="Western North">Western North</option>
+                    <option value="Volta">Volta</option>
+                    <option value="Oti">Oti</option>
+                    <option value="Northern">Northern</option>
+                    <option value="North East">North East</option>
+                    <option value="Savannah">Savannah</option>
+                    <option value="Upper East">Upper East</option>
+                    <option value="Upper West">Upper West</option>
+                    <option value="Bono">Bono</option>
+                    <option value="Bono East">Bono East</option>
+                    <option value="Ahafo">Ahafo</option>
+                </select>
+            </div>
         </div>
 
         <!-- 4. EMAIL ADDRESS -->
@@ -118,7 +137,7 @@
         <div class="kf-terms-modal-header">
             <div>
                 <h3 id="kf-terms-modal-heading" class="kf-modal-title">KFarmer Terms and Conditions</h3>
-                <span class="kf-modal-subtitle">Version 1.0.0 • Republic of Ghana</span>
+                <span class="kf-modal-subtitle">Version 2.0.0 • Republic of Ghana</span>
             </div>
             <button type="button" id="kf_close_terms_modal_btn" class="kf-ticker-close-btn" aria-label="Close Terms modal">
                 <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>

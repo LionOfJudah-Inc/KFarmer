@@ -185,7 +185,8 @@
 .kf-order-actions {
     margin-top: 10px;
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .back-link {
@@ -198,4 +199,273 @@
 
 .back-link:hover {
     text-decoration: underline;
+}
+
+.kf-order-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.kf-order-meta {
+    font-size: 12.5px;
+    color: var(--ink-700);
+    margin: 2px 0;
+}
+
+.kf-order-timeline {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    margin: 10px 0 4px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    background: #f8fafc;
+    border: 1px solid var(--line);
+}
+
+.kf-tl-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+}
+
+.kf-tl-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--ink-300);
+    border: 2px solid #ffffff;
+}
+
+.kf-tl-step.is-done .kf-tl-dot {
+    background: var(--green-600);
+}
+
+.kf-tl-step.is-current .kf-tl-dot {
+    background: var(--gold-500);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.kf-tl-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--ink-500);
+}
+
+.kf-tl-step.is-done .kf-tl-label,
+.kf-tl-step.is-current .kf-tl-label {
+    color: var(--ink-900);
+}
+
+.kf-order-timeline.is-cancelled {
+    display: flex;
+    justify-content: center;
+    background: var(--red-50);
+    border-color: var(--red-100);
+}
+
+.kf-tl-cancelled {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--red-600);
+}
+
+.kf-btn-primary-sm {
+    background: var(--blue-600);
+    color: #ffffff;
+    padding: 5px 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.kf-modal-dispatch {
+    border: 2px solid var(--green-600);
+}
+
+.kf-modal-dispatch h3 {
+    color: var(--green-700);
+}
+
+.kf-modal-btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+body.dark-mode .kf-orders-col {
+    background: #162b1e !important;
+}
+
+body.dark-mode .kf-order-card {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-order-meta {
+    color: #cbd5e1 !important;
+}
+
+body.dark-mode .kf-order-timeline {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .kf-tl-step.is-done .kf-tl-label,
+body.dark-mode .kf-tl-step.is-current .kf-tl-label {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-modal {
+    background: #1b2e22 !important;
+    color: #f8fafc !important;
+}
+
+@media (max-width: 720px) {
+    .kf-orders-split {
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .kf-modal {
+        width: 92%;
+    }
+}
+
+.kf-order-pay-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 5px 0 6px;
+}
+
+.kf-pay-pill {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.kf-pay-status-pill {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.kf-pay-status-pill.is-escrow_held {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.kf-pay-status-pill.is-released,
+.kf-pay-status-pill.is-paid_cod {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.kf-pay-status-pill.is-refunded {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.kf-delivery-code-box {
+    margin: 8px 0 4px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: #fefce8;
+    border: 1px dashed #d97706;
+    font-size: 12.5px;
+    color: #78350f;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.kf-delivery-code-box strong {
+    font-size: 15px;
+    letter-spacing: 0.14em;
+}
+
+.kf-handover-input {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-align: center;
+}
+
+body.dark-mode .kf-delivery-code-box {
+    background: rgba(245, 158, 11, 0.15) !important;
+    color: #fcd34d !important;
+}
+
+body.dark-mode .kf-handover-input {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+.kf-btn-dispute {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #fdba74;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 12.5px;
+}
+
+.kf-btn-dispute:hover {
+    background: #ffedd5;
+}
+
+.kf-dispute-select {
+    width: 100%;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+}
+
+.kf-dispute-banner {
+    margin: 6px 0;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 700;
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #fed7aa;
+}
+
+.kf-dispute-banner.is-refunded {
+    background: #fee2e2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.kf-dispute-banner.is-released {
+    background: #dcfce7;
+    color: #166534;
+    border-color: #bbf7d0;
 }

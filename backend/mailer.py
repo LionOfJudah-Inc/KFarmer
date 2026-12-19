@@ -1,15 +1,14 @@
+from datetime import datetime, timezone
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 import json
 import os
 import re
 import smtplib
-import threading
-import urllib.error
 import urllib.request
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 
-from models import db, OutboxMessage
-from utils import logger
+from models import OutboxMessage, db
+from observability import logger
 
 
 def has_email_provider():
@@ -48,13 +47,22 @@ def enqueue_email(to_email, subject, text_body, html_body=None):
     return msg
 
 
+def enqueue_outbox_event(event_type, payload_dict):
+    """Queue a generic non-email external integration event in Transactional Outbox."""
+    msg = OutboxMessage(
+        event_type=str(event_type)[:100],
+        payload=json.dumps(payload_dict or {}),
+        is_dispatched=False,
+    )
+    db.session.add(msg)
+    return msg
+
+
 def _send_via_brevo(to_email, subject, text_body, html_body=None):
     api_key = (os.environ.get("BREVO_API_KEY") or "").strip()
     if not api_key:
         return False
-    sender_name, sender_email = _parse_sender(
-        os.environ.get("BREVO_FROM") or os.environ.get("SMTP_FROM")
-    )
+    sender_name, sender_email = _parse_sender(os.environ.get("BREVO_FROM") or os.environ.get("SMTP_FROM"))
     body = {
         "sender": {"name": sender_name, "email": sender_email},
         "to": [{"email": to_email}],
@@ -63,7 +71,6 @@ def _send_via_brevo(to_email, subject, text_body, html_body=None):
     }
     if html_body:
         body["htmlContent"] = html_body
-
     req = urllib.request.Request(
         "https://api.brevo.com/v3/smtp/email",
         data=json.dumps(body).encode("utf-8"),
@@ -98,7 +105,6 @@ def _send_via_resend(to_email, subject, text_body, html_body=None):
     }
     if html_body:
         body["html"] = html_body
-
     req = urllib.request.Request(
         "https://api.resend.com/emails",
         data=json.dumps(body).encode("utf-8"),
@@ -122,9 +128,7 @@ def send_smtp_email(to_email, subject, text_body, html_body=None):
     smtp_user = os.environ.get("SMTP_USER", "supportkfarmer@gmail.com")
     smtp_pass = (os.environ.get("SMTP_PASS") or "").strip()
     smtp_from = os.environ.get("SMTP_FROM", "KFarmer Support <supportkfarmer@gmail.com>")
-
     if not smtp_pass:
-        logger.warning("SMTP_PASS not set; SMTP email skipped")
         return False
 
     mime_msg = MIMEMultipart("alternative")
@@ -146,54 +150,55 @@ def send_smtp_email(to_email, subject, text_body, html_body=None):
             server.ehlo()
             server.login(smtp_user, smtp_pass)
             server.sendmail(smtp_user, [to_email], mime_msg.as_string())
-
     logger.info(f"SMTP email delivered to {to_email}")
     return True
 
 
 def send_email_message(to_email, subject, text_body, html_body=None):
-    """Attempt HTTPS email providers first (works on Render Free tier), then SMTP fallback."""
+    """Attempt HTTPS email providers first, then SMTP fallback."""
     if (os.environ.get("BREVO_API_KEY") or "").strip():
         return _send_via_brevo(to_email, subject, text_body, html_body=html_body)
     if (os.environ.get("RESEND_API_KEY") or "").strip():
         return _send_via_resend(to_email, subject, text_body, html_body=html_body)
     if (os.environ.get("SMTP_PASS") or "").strip():
         return send_smtp_email(to_email, subject, text_body, html_body=html_body)
-    logger.warning("No email provider configured (BREVO_API_KEY, RESEND_API_KEY, or SMTP_PASS).")
     return False
 
 
-def deliver_email_now(outbox_id):
-    """Synchronously attempt delivery of a committed OutboxMessage and mark dispatched on success."""
+def deliver_outbox_message(outbox_id):
+    """Deliver a committed OutboxMessage outside open DB locks."""
+    msg = db.session.get(OutboxMessage, outbox_id)
+    if not msg or msg.is_dispatched:
+        return bool(msg and msg.is_dispatched)
     try:
-        msg = db.session.get(OutboxMessage, outbox_id)
-        if not msg:
-            return False
-        if msg.is_dispatched:
-            return True
         data = json.loads(msg.payload)
-        sent = send_email_message(
-            to_email=data["to_email"],
-            subject=data["subject"],
-            text_body=data.get("text_body", ""),
-            html_body=data.get("html_body"),
-        )
-        if sent:
+        if msg.event_type == "SEND_EMAIL":
+            ok = send_email_message(
+                to_email=data["to_email"],
+                subject=data["subject"],
+                text_body=data.get("text_body", ""),
+                html_body=data.get("html_body"),
+            )
+        else:
+            ok = True
+        msg.attempts = int(msg.attempts or 0) + 1
+        if ok:
             msg.is_dispatched = True
-            db.session.commit()
-        return bool(sent)
+            msg.dispatched_at = datetime.now(timezone.utc)
+            msg.last_error = None
+        else:
+            msg.last_error = "Delivery returned False"
+        db.session.commit()
+        return bool(ok)
     except Exception as exc:
         db.session.rollback()
-        logger.error(f"Synchronous email delivery failed for outbox {outbox_id}: {exc}")
+        try:
+            row = db.session.get(OutboxMessage, outbox_id)
+            if row:
+                row.attempts = int(row.attempts or 0) + 1
+                row.last_error = str(exc)[:255]
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+        logger.warning(f"Outbox delivery failed id={outbox_id}: {exc}")
         return False
-
-
-def dispatch_outbox_async(flask_app, outbox_id):
-    """Dispatch a committed OutboxMessage asynchronously in a background daemon thread."""
-    def _worker():
-        with flask_app.app_context():
-            deliver_email_now(outbox_id)
-
-    thread = threading.Thread(target=_worker, daemon=True)
-    thread.start()
-    return thread

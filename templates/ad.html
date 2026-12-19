@@ -24,6 +24,12 @@
 
         <div class="ad-card-body">
             <img id="ad-hero-img" src="" alt="Produce photo" class="ad-hero-img ad-hidden">
+            <div class="kf-gallery-nav ad-hidden" id="ad-gallery-nav">
+                <button type="button" id="ad-gallery-prev" class="kf-gallery-btn" aria-label="Previous photo">&lsaquo;</button>
+                <span id="ad-gallery-count" class="kf-gallery-count">1 / 1</span>
+                <button type="button" id="ad-gallery-next" class="kf-gallery-btn" aria-label="Next photo">&rsaquo;</button>
+            </div>
+            <div id="ad-gallery-thumbs" class="kf-gallery-thumbs ad-hidden"></div>
 
             <h1 class="ad-title" id="ad-title">Produce Title</h1>
 
@@ -47,6 +53,10 @@
                     <strong id="ad-spec-weight">N/A</strong>
                 </div>
                 <div class="ad-spec-item">
+                    <span>Stock Left</span>
+                    <strong id="ad-spec-stock">Available</strong>
+                </div>
+                <div class="ad-spec-item">
                     <span>Location</span>
                     <strong id="ad-spec-region">Ghana</strong>
                 </div>
@@ -59,6 +69,72 @@
             <div class="ad-desc-box">
                 <h4>Produce Description</h4>
                 <p id="ad-description">No additional details provided.</p>
+            </div>
+
+            <div id="ad-order-box" class="kf-ad-order-box ad-hidden">
+                <div class="kf-ad-order-title">Order &amp; Logistics Estimator</div>
+                <div class="kf-ad-order-grid">
+                    <div>
+                        <label for="ad-order-qty">Quantity</label>
+                        <input type="number" id="ad-order-qty" min="1" value="1" oninput="refreshAdPageEstimate()">
+                    </div>
+                    <div>
+                        <label for="ad-order-method">Logistics</label>
+                        <select id="ad-order-method" onchange="refreshAdPageEstimate()">
+                            <option value="pickup">Buyer Pickup (GH₵ 0)</option>
+                            <option value="seller_delivery">Seller Delivery</option>
+                            <option value="regional_transport">Regional Transport Partner</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ad-order-region">Delivery Region</label>
+                        <select id="ad-order-region" onchange="refreshAdPageEstimate()">
+                            <option value="Greater Accra">Greater Accra</option>
+                            <option value="Ashanti">Ashanti</option>
+                            <option value="Eastern">Eastern</option>
+                            <option value="Central">Central</option>
+                            <option value="Western">Western</option>
+                            <option value="Volta">Volta</option>
+                            <option value="Northern">Northern</option>
+                            <option value="Bono">Bono</option>
+                            <option value="Ahafo">Ahafo</option>
+                            <option value="Savannah">Savannah</option>
+                            <option value="Upper East">Upper East</option>
+                            <option value="Upper West">Upper West</option>
+                            <option value="Oti">Oti</option>
+                            <option value="Western North">Western North</option>
+                            <option value="Bono East">Bono East</option>
+                            <option value="North East">North East</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ad-order-address">Drop-off / Pickup Point</label>
+                        <input type="text" id="ad-order-address" placeholder="e.g. Kejetia Station / Farm gate">
+                    </div>
+                    {% if payments_enabled %}
+                    <div>
+                        <label for="ad-order-payment-method">Payment Method</label>
+                        <select id="ad-order-payment-method" onchange="toggleAdPagePaymentPhone()">
+                            <option value="kfarmer_credit">KFarmer Credit Wallet (Escrow)</option>
+                            <option value="mtn_momo">MTN MoMo (Escrow)</option>
+                            <option value="telecel_cash">Telecel Cash (Escrow)</option>
+                            <option value="cod" id="ad-order-cod-opt" selected>Cash on Delivery (COD)</option>
+                        </select>
+                    </div>
+                    <div id="ad-order-phone-wrap" class="ad-hidden">
+                        <label for="ad-order-phone">MoMo / Telecel Number (+233...)</label>
+                        <input type="tel" id="ad-order-phone" placeholder="0244100201 or +233...">
+                    </div>
+                    {% else %}
+                    <input type="hidden" id="ad-order-payment-method" value="cod">
+                    {% endif %}
+                </div>
+                <p id="ad-order-fee-summary" class="kf-order-fee-summary"></p>
+                <button type="button" id="ad-order-submit-btn" class="btn-primary kf-order-submit-btn" onclick="submitAdPageOrder()">Place Order (Cash on Delivery)</button>
+                {% if payments_enabled %}
+                <button type="button" id="ad-sandbox-approve-btn" class="btn-secondary kf-order-submit-btn ad-hidden" onclick="approveAdPageSandboxOrder()">Approve Sandbox Payment Now</button>
+                {% endif %}
+                <p id="ad-order-status" class="kf-ad-order-status"></p>
             </div>
 
             <div class="ad-seller-card">

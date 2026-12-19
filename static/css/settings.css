@@ -971,3 +971,17 @@ body.dark-mode .st-notice-title {
 body.dark-mode .st-notice-msg {
     color: #cbd5e1 !important;
 }
+
+.st-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.st-action-row .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}

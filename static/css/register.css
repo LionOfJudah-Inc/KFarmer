@@ -36,9 +36,39 @@
     grid-template-columns: 1fr 1fr;
     gap: 14px;
 }
+.kf-dob-group {
+    display: grid;
+    grid-template-columns: 82px minmax(140px, 1fr) 104px;
+    gap: 10px;
+}
+.kf-dob-group input,
+.kf-dob-group select {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    color: var(--ink-900);
+}
+.kf-field-hint {
+    display: block;
+    margin-top: 5px;
+    font-size: 11.5px;
+    color: var(--ink-500);
+    line-height: 1.35;
+}
 @media (max-width: 540px) {
     .kf-input-grid {
         grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 420px) {
+    .kf-dob-group {
+        grid-template-columns: 68px minmax(115px, 1fr) 88px;
+        gap: 6px;
+    }
+    .kf-dob-group input,
+    .kf-dob-group select {
+        padding: 10px 8px;
+        font-size: 13px;
     }
 }
 
@@ -279,5 +309,15 @@
 }
 .dark-mode .kf-terms-modal-footer {
     background: var(--clr-bg);
+    border-color: var(--clr-border);
+}
+.dark-mode .kf-field-hint {
+    color: var(--clr-text-muted);
+}
+.dark-mode .kf-dob-group input,
+.dark-mode .kf-dob-group select,
+.dark-mode .kf-dob-group select option {
+    background: #101b14;
+    color: #f8fafc;
     border-color: var(--clr-border);
 }
