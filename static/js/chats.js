@@ -261,8 +261,26 @@ function stopTypingSignal() {
 function syncGlobalUnreadDot() {
     const dot = document.getElementById('kf-chat-unread');
     if (!dot) return;
-    const totalUnread = allThreadsData.reduce((sum, t) => sum + (parseInt(t.unread_count) || 0), 0);
-    dot.hidden = totalUnread === 0;
+    const threadUnread = allThreadsData.reduce((sum, t) => sum + (parseInt(t.unread_count) || 0), 0);
+    const adminUnread = (allAdminNotices || []).filter(n => n.sender === 'admin' && !n.is_read).length;
+    dot.hidden = (threadUnread + adminUnread) === 0;
+}
+
+function markAdminNoticesRead() {
+    const hasUnread = (allAdminNotices || []).some(n => n.sender === 'admin' && !n.is_read);
+    if (!hasUnread) return;
+    allAdminNotices.forEach(n => {
+        if (n.sender === 'admin') n.is_read = true;
+    });
+    try {
+        sessionStorage.removeItem('kf_me_cache');
+    } catch (e) {}
+    renderThreadList();
+    syncGlobalUnreadDot();
+    fetch('/api/my-notices/read', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+    }).catch(() => {});
 }
 
 async function markThreadAsRead(threadId) {
@@ -652,6 +670,9 @@ async function loadThreads() {
         const notices = (noticesRes && noticesRes.ok) ? await noticesRes.json() : [];
         allThreadsData = Array.isArray(threads) ? threads : [];
         allAdminNotices = Array.isArray(notices) ? notices : [];
+        if (viewingAdminNotices) {
+            markAdminNoticesRead();
+        }
         renderThreadList();
         syncGlobalUnreadDot();
     } catch (e) {
@@ -666,6 +687,7 @@ function openAdminNoticesThread() {
     hidePartnerTyping();
     cancelVoiceRecording();
     viewingAdminNotices = true;
+    markAdminNoticesRead();
     currentThreadId = null;
     currentPartnerUserId = null;
     currentPartnerName = 'KFarmer Administration';
@@ -813,6 +835,8 @@ function renderThreadList() {
         adminRow.id = 'thread-item-admin-notices';
         const nTime = latestNotice.created_at ? formatRelativeTime(latestNotice.created_at) : '';
         const nPreview = escChatHtml(`${latestNotice.subject ? latestNotice.subject + ': ' : ''}${latestNotice.message || ''}`);
+        const unreadAdminCount = allAdminNotices.filter(n => n.sender === 'admin' && !n.is_read).length;
+        const adminBadgeHtml = unreadAdminCount > 0 ? `<span class="thread-unread-badge">${unreadAdminCount}</span>` : '';
         adminRow.innerHTML = `
             <div class="thread-avatar-wrap">
                 <div class="thread-avatar thread-avatar-admin">KF</div>
@@ -823,7 +847,7 @@ function renderThreadList() {
                     <span class="thread-partner-name">KFarmer Administration</span>
                     <div class="thread-top-right">
                         <span class="thread-time" ${latestNotice.created_at ? `data-ts="${escChatHtml(latestNotice.created_at)}"` : ''}>${escChatHtml(nTime)}</span>
-                        <span class="thread-unread-badge">${allAdminNotices.length}</span>
+                        ${adminBadgeHtml}
                     </div>
                 </div>
                 <div class="thread-mid-line">

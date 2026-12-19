@@ -242,6 +242,7 @@ class SupportTicket(db.Model):
     subject = db.Column(db.String(150), nullable=False)
     message = db.Column(db.Text, nullable=False)
     is_resolved = db.Column(db.Boolean, default=False, nullable=False)
+    is_read_by_user = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(UTCDateTime(), default=lambda: datetime.now(timezone.utc), nullable=False)
 
 

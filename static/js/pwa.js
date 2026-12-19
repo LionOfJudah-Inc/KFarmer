@@ -17,6 +17,28 @@
         if (pill) pill.innerText = text;
     }
 
+    async function syncPushPillFromSubscription() {
+        if (!('Notification' in window)) {
+            updatePushPillText('Off');
+            return;
+        }
+        if (Notification.permission === 'denied') {
+            updatePushPillText('Blocked');
+            return;
+        }
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            updatePushPillText('Off');
+            return;
+        }
+        try {
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.getSubscription();
+            updatePushPillText(sub ? 'Enabled' : 'Off');
+        } catch (e) {
+            updatePushPillText('Off');
+        }
+    }
+
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
@@ -58,36 +80,63 @@
             alert('This browser does not support notifications.');
             return;
         }
-
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-            updatePushPillText('Blocked');
-            alert('Please enable Notifications in your browser site settings to receive instant KFarmer alerts.');
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            alert('Push alerts require a modern browser supporting Service Workers and Web Push.');
             return;
         }
 
         try {
-            const pkRes = await fetch('/api/push/public-key');
-            const pkData = await pkRes.json();
+            const reg = await navigator.serviceWorker.ready;
+            const existingSub = await reg.pushManager.getSubscription();
 
-            let subscriptionPayload = null;
-            if ('serviceWorker' in navigator && 'PushManager' in window && pkData.configured && pkData.public_key) {
-                const reg = await navigator.serviceWorker.ready;
-                let sub = await reg.pushManager.getSubscription();
-                if (!sub) {
-                    sub = await reg.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(pkData.public_key)
-                    });
-                }
-                subscriptionPayload = sub.toJSON();
-            } else {
-                // Local / fallback registration record when VAPID keys are not configured
-                subscriptionPayload = {
-                    endpoint: `browser-local://${window.location.host}/uid-${Date.now()}`,
-                    keys: { p256dh: 'local-browser-permission', auth: 'granted' }
-                };
+            if (existingSub) {
+                const wantsPause = confirm('Push alerts are currently enabled on this device. Would you like to pause them?');
+                if (!wantsPause) return;
+                const endpoint = existingSub.endpoint;
+                try {
+                    await existingSub.unsubscribe();
+                } catch (e) {}
+                await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ endpoint })
+                }).catch(() => {});
+                updatePushPillText('Off');
+                alert('Push notification alerts paused on this device.');
+                return;
             }
+
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                updatePushPillText('Blocked');
+                alert('Please enable Notifications in your browser site settings to receive instant KFarmer alerts.');
+                return;
+            }
+
+            const pkRes = await fetch('/api/push/public-key');
+            const pkData = pkRes.ok ? await pkRes.json() : {};
+
+            if (!pkData.configured || !pkData.public_key) {
+                updatePushPillText('Off');
+                if (typeof reg.showNotification === 'function') {
+                    reg.showNotification('KFarmer Notifications Allowed', {
+                        body: 'Browser permission is granted, but server VAPID keys are not configured yet.',
+                        icon: '/static/icons/kfarmer-icon.svg',
+                        badge: '/static/icons/kfarmer-icon.svg'
+                    }).catch(() => {});
+                }
+                alert('Push notifications need VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY configured in the server environment (Render) before background push alerts can be delivered.');
+                return;
+            }
+
+            const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(pkData.public_key)
+            });
+            const subscriptionPayload = sub.toJSON();
 
             const saveRes = await fetch('/api/push/subscribe', {
                 method: 'POST',
@@ -97,11 +146,23 @@
                 },
                 body: JSON.stringify(subscriptionPayload)
             });
-            const saveData = await saveRes.json();
+            const saveData = await saveRes.json().catch(() => ({}));
             if (saveRes.ok) {
                 updatePushPillText('Enabled');
+                if (typeof reg.showNotification === 'function') {
+                    reg.showNotification('KFarmer Alerts Enabled', {
+                        body: 'You will receive instant order, chat, and admin alerts on this device.',
+                        icon: '/static/icons/kfarmer-icon.svg',
+                        badge: '/static/icons/kfarmer-icon.svg',
+                        data: { url: '/chat' }
+                    }).catch(() => {});
+                }
                 alert(saveData.message || 'Push notification alerts enabled!');
             } else {
+                try {
+                    await sub.unsubscribe();
+                } catch (e) {}
+                updatePushPillText('Off');
                 alert(saveData.error || 'Could not enable push alerts.');
             }
         } catch (err) {
@@ -112,12 +173,13 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
-                console.warn('SW registration notice:', err);
-            });
-        }
-        if ('Notification' in window && Notification.permission === 'granted') {
-            updatePushPillText('Enabled');
+            navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                .then(() => syncPushPillFromSubscription())
+                .catch((err) => {
+                    console.warn('SW registration notice:', err);
+                });
+        } else {
+            syncPushPillFromSubscription();
         }
         const installBtn = document.getElementById('kf-pwa-install-btn');
         if (installBtn) {

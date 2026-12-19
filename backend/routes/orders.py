@@ -16,6 +16,7 @@ from ledger import (
     record_wallet_withdrawal,
 )
 from mailer import enqueue_outbox_event
+from webpush import enqueue_web_push
 from models import (
     ChatThread,
     Order,
@@ -876,6 +877,16 @@ def update_order_status(current_user, order_id):
     order_code = format_order_code(order.id)
     if order.status == OrderStatus.COMPLETED:
         record_escrow_release(order, seller_prof.user_id if seller_prof else None, order_code, now_utc)
+    recipient_uid = seller_prof.user_id if (is_buyer and not is_seller and seller_prof) else order.buyer_id
+    if recipient_uid:
+        status_label = order.status.value.title()
+        enqueue_web_push(
+            recipient_uid,
+            f"Order {order_code} {status_label}",
+            f"Your order status has been updated to {status_label}."
+            + (f" Note: {transport_note}" if transport_note else ""),
+            url="/orders",
+        )
     db.session.commit()
 
     return jsonify({

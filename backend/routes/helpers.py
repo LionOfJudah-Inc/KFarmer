@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from html import escape as html_escape
 
 from mailer import deliver_outbox_message, enqueue_email, has_email_provider
+from webpush import enqueue_web_push
 from models import (
     Order,
     Product,
@@ -82,11 +83,17 @@ def notify_user_from_admin(user_obj, subject, message_text, email_subject=None):
         subject=subj,
         message=f"[ADMIN MESSAGE]: {body_txt}",
         is_resolved=True,
+        is_read_by_user=False,
     )
     db.session.add(notice)
+    push_msg = enqueue_web_push(user_obj.id, subj, body_txt[:180], url="/chat")
 
     queued = False
     outbox_id = None
+    push_outbox_id = None
+    if push_msg is not None:
+        db.session.flush()
+        push_outbox_id = push_msg.id
     if user_obj.email and has_email_provider():
         mail_subj = normalize_unicode(email_subject or f"KFarmer: {subj}")[:200]
         greeting = user_display_name(user_obj)
@@ -110,6 +117,11 @@ def notify_user_from_admin(user_obj, subject, message_text, email_subject=None):
         queued = True
 
     db.session.commit()
+    if push_outbox_id:
+        try:
+            deliver_outbox_message(push_outbox_id)
+        except Exception:
+            pass
     if outbox_id and has_email_provider():
         sent = deliver_outbox_message(outbox_id)
         return notice, bool(sent)

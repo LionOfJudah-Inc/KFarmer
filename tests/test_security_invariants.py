@@ -498,3 +498,97 @@ def test_guest_header_and_stale_token_recovery(client):
     assert 'id="kf-upgrade-drawer-section" hidden' in html
     assert "_kfClearLocalAuth" in html
     assert "/api/auth/refresh" in html
+
+
+def test_admin_notice_unread_badge_clears_after_read(app, client, factories):
+    from models import User, db
+    from routes.helpers import notify_user_from_admin
+
+    buyer = factories["create_user"](full_name="Notice Buyer")
+    with app.app_context():
+        u = db.session.get(User, buyer.id)
+        notify_user_from_admin(u, "Account Update", "Your listing guidelines have been updated.")
+
+    hdrs = factories["bearer_headers"](buyer)
+
+    me_before = client.get("/api/me", headers=hdrs).get_json()
+    assert me_before["unread_admin_notices"] == 1
+    assert me_before["unread_chat_count"] >= 1
+
+    notices_before = client.get("/api/my-notices", headers=hdrs).get_json()
+    assert len(notices_before) == 1
+    assert notices_before[0]["is_read"] is False
+
+    read_res = client.post("/api/my-notices/read", headers=hdrs)
+    assert read_res.status_code == 200
+    assert read_res.get_json()["updated"] == 1
+
+    notices_after = client.get("/api/my-notices", headers=hdrs).get_json()
+    assert notices_after[0]["is_read"] is True
+
+    me_after = client.get("/api/me", headers=hdrs).get_json()
+    assert me_after["unread_admin_notices"] == 0
+    assert me_after["unread_chat_count"] == 0
+
+
+def test_web_push_crypto_and_vapid_pipeline(client, factories, monkeypatch):
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from webpush import (
+        build_vapid_authorization,
+        encrypt_web_push_payload,
+        generate_vapid_keys,
+        load_vapid_keys,
+    )
+
+    pub_b64, priv_b64 = generate_vapid_keys()
+    monkeypatch.setenv("VAPID_PUBLIC_KEY", pub_b64)
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", priv_b64)
+    monkeypatch.setenv("VAPID_SUBJECT", "mailto:supportkfarmer@gmail.com")
+
+    pk_res = client.get("/api/push/public-key")
+    assert pk_res.status_code == 200
+    pk_data = pk_res.get_json()
+    assert pk_data["configured"] is True
+    assert pk_data["public_key"] == pub_b64
+
+    # Generate valid subscriber P-256 key + auth secret
+    ua_priv = ec.generate_private_key(ec.SECP256R1())
+    ua_pub_raw = ua_priv.public_key().public_bytes(
+        encoding=serialization.Encoding.X962,
+        format=serialization.PublicFormat.UncompressedPoint,
+    )
+    p256dh = base64.urlsafe_b64encode(ua_pub_raw).rstrip(b"=").decode("ascii")
+    auth_b64 = base64.urlsafe_b64encode(b"0123456789abcdef").rstrip(b"=").decode("ascii")
+
+    encrypted = encrypt_web_push_payload(b'{"title":"Hi","body":"Test"}', p256dh, auth_b64)
+    assert isinstance(encrypted, bytes)
+    assert len(encrypted) > 86  # 16 salt + 4 rs + 1 idlen + 65 pubkey + ciphertext
+
+    priv_obj, loaded_pub, subject = load_vapid_keys()
+    auth_hdr = build_vapid_authorization(
+        "https://fcm.googleapis.com/fcm/send/example-token", priv_obj, loaded_pub, subject
+    )
+    assert auth_hdr.startswith("vapid t=")
+    assert f", k={pub_b64}" in auth_hdr
+
+    user = factories["create_user"](full_name="Push Tester")
+    hdrs = factories["bearer_headers"](user)
+
+    bad_res = client.post(
+        "/api/push/subscribe",
+        headers=hdrs,
+        json={"endpoint": "https://fcm.googleapis.com/fcm/send/missing-keys", "keys": {}},
+    )
+    assert bad_res.status_code == 400
+
+    ok_res = client.post(
+        "/api/push/subscribe",
+        headers=hdrs,
+        json={
+            "endpoint": "https://fcm.googleapis.com/fcm/send/valid-test-token",
+            "keys": {"p256dh": p256dh, "auth": auth_b64},
+        },
+    )
+    assert ok_res.status_code == 201

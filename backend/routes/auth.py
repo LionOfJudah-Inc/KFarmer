@@ -18,6 +18,7 @@ from models import (
     PasswordResetOTP,
     Product,
     SavedItem,
+    SupportTicket,
     TokenBlocklist,
     User,
     UserBlock,
@@ -510,6 +511,13 @@ def get_me(current_user):
         if user_thread_ids
         else 0
     )
+    unread_admin_notices = SupportTicket.query.filter(
+        SupportTicket.user_id == current_user.id,
+        SupportTicket.message.startswith("[ADMIN MESSAGE]:"),
+        ~SupportTicket.subject.startswith("[ANNOUNCEMENT:"),
+        ~SupportTicket.subject.endswith("Responded to Your Review"),
+        SupportTicket.is_read_by_user == False,
+    ).count()
     pic = resolve_user_avatar(current_user, sp)
     wallet_row = WalletAccount.query.filter_by(user_id=current_user.id).first()
     wallet_bal_ghs = round(int(wallet_row.balance_pesewas or 0) / 100.0, 2) if wallet_row else 0.0
@@ -536,7 +544,8 @@ def get_me(current_user):
         "profile_picture_url": resolve_media_url(pic),
         "business_certificate": sp.business_certificate if sp else None,
         "saved_count": saved_count,
-        "unread_chat_count": unread_chat_count,
+        "unread_admin_notices": unread_admin_notices,
+        "unread_chat_count": unread_chat_count + unread_admin_notices,
         "wallet_balance_ghs": wallet_bal_ghs,
     }), 200
 

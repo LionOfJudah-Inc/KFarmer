@@ -40,6 +40,12 @@ services:
         value: KFarmer Support <supportkfarmer@gmail.com>
       - key: SMTP_PASS
         sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:supportkfarmer@gmail.com
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

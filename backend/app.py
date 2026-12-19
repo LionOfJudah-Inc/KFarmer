@@ -134,6 +134,9 @@ def _sync_schema_columns(engine):
             ("request_hash", f"{str64_type} NOT NULL DEFAULT ''"),
             ("state", f"{str20_type} NOT NULL DEFAULT 'completed'"),
         ],
+        "support_tickets": [
+            ("is_read_by_user", bool_false),
+        ],
     }
 
     insp = inspect(engine)

@@ -21,7 +21,8 @@ from models import (
     db,
 )
 from presence import is_user_active_on_site
-from routes.helpers import get_block_status, is_thread_participant, resolve_user_avatar
+from routes.helpers import get_block_status, is_thread_participant, resolve_user_avatar, user_display_name
+from webpush import enqueue_web_push
 from security import (
     format_utc_iso,
     normalize_unicode,
@@ -403,6 +404,12 @@ def send_chat_message(current_user, thread_id):
     )
     db.session.add(new_msg)
     t.updated_at = now_utc
+    if partner_uid:
+        sender_label = user_display_name(current_user)
+        preview = (message or "").strip()[:140] or (
+            f"Sent a {att_type}" if att_type else "New message"
+        )
+        enqueue_web_push(partner_uid, f"Message from {sender_label}", preview, url="/chat")
     db.session.commit()
 
     att_url = f"/api/chat/file/{att_filename}" if att_filename else None
@@ -596,9 +603,24 @@ def get_my_notices(current_user):
             "sender": "admin" if is_admin else "user",
             "subject": subj,
             "message": clean_msg,
+            "is_read": True if not is_admin else bool(t.is_read_by_user),
             "created_at": format_utc_iso(t.created_at),
         })
     return jsonify(items), 200
+
+
+@chat_bp.route("/api/my-notices/read", methods=["POST"])
+@token_required
+def mark_my_notices_read(current_user):
+    updated = SupportTicket.query.filter(
+        SupportTicket.user_id == current_user.id,
+        SupportTicket.message.startswith("[ADMIN MESSAGE]:"),
+        ~SupportTicket.subject.startswith("[ANNOUNCEMENT:"),
+        ~SupportTicket.subject.endswith("Responded to Your Review"),
+        SupportTicket.is_read_by_user == False,
+    ).update({"is_read_by_user": True}, synchronize_session=False)
+    db.session.commit()
+    return jsonify({"message": "Admin notices marked as read.", "updated": int(updated or 0)}), 200
 
 
 @chat_bp.route("/api/my-notices/reply", methods=["POST"])
@@ -618,6 +640,7 @@ def reply_to_admin_notices(current_user):
         subject=subj_text or "Reply to KFarmer Administration",
         message=msg_text,
         is_resolved=False,
+        is_read_by_user=True,
     )
     db.session.add(ticket)
     db.session.commit()
@@ -626,6 +649,7 @@ def reply_to_admin_notices(current_user):
         "sender": "user",
         "subject": ticket.subject,
         "message": ticket.message,
+        "is_read": True,
         "created_at": format_utc_iso(ticket.created_at),
     }), 201
 
@@ -642,7 +666,7 @@ def create_support_ticket(current_user):
         return jsonify({"error": "Subject and Message required"}), 400
     if len(message) > 3000:
         return jsonify({"error": "Message cannot exceed 3000 characters."}), 400
-    db.session.add(SupportTicket(user_id=current_user.id, subject=subject, message=message))
+    db.session.add(SupportTicket(user_id=current_user.id, subject=subject, message=message, is_read_by_user=True))
     db.session.commit()
     return jsonify({"message": "Ticket securely transmitted to Admin HQ."}), 201
 

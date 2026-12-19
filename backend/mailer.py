@@ -179,6 +179,15 @@ def deliver_outbox_message(outbox_id):
                 text_body=data.get("text_body", ""),
                 html_body=data.get("html_body"),
             )
+        elif msg.event_type == "SEND_PUSH":
+            from webpush import send_web_push_to_user
+
+            ok = send_web_push_to_user(
+                user_id=data["user_id"],
+                title=data.get("title", "KFarmer Alert"),
+                body=data.get("body", ""),
+                url=data.get("url", "/"),
+            )
         else:
             ok = True
         msg.attempts = int(msg.attempts or 0) + 1

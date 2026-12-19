@@ -1,4 +1,4 @@
-const KF_CACHE_NAME = 'kfarmer-shell-v5';
+const KF_CACHE_NAME = 'kfarmer-shell-v6';
 const KF_SHELL_ASSETS = [
   '/',
   '/market-hub',
