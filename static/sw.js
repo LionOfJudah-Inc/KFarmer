@@ -1,4 +1,4 @@
-const KF_CACHE_NAME = 'kfarmer-shell-v6';
+const KF_CACHE_NAME = 'kfarmer-shell-v7';
 const KF_SHELL_ASSETS = [
   '/',
   '/market-hub',
@@ -32,9 +32,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return;
 
+  const shouldRevalidate =
+    req.mode === 'navigate' ||
+    url.pathname.startsWith('/static/js/') ||
+    url.pathname.startsWith('/static/css/');
+
   // Network-first with cache fallback for offline resilience
   event.respondWith(
-    fetch(req)
+    fetch(shouldRevalidate ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
         if (res && res.status === 200 && (url.pathname.startsWith('/static/') || req.mode === 'navigate')) {
           const clone = res.clone();
