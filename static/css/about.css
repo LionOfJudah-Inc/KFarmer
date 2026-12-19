@@ -1,0 +1,389 @@
+/* ==========================================================================
+   about.css  -  KFarmer Dedicated About Page (LionOfJudah Inc.)
+   ========================================================================== */
+
+.kf-about-page {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.kf-about-hero {
+    background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 55%, #fefce8 100%);
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-lg);
+    padding: 32px 28px;
+    box-shadow: var(--shadow-soft);
+}
+
+.kf-about-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    background: var(--green-100);
+    color: var(--green-800);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.kf-about-hero h1 {
+    margin: 14px 0 10px;
+    font-size: clamp(26px, 4vw, 34px);
+    line-height: 1.15;
+    color: var(--ink-900);
+}
+
+.kf-about-lead {
+    margin: 0 0 18px;
+    max-width: 68ch;
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--clr-text-muted);
+}
+
+.kf-about-owner-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--radius-full);
+    background: var(--gold-100);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #92400e;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.kf-about-owner-card,
+.kf-about-guide-card,
+.kf-about-contact-card {
+    background: var(--clr-surface);
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-lg);
+    padding: 26px 24px;
+    box-shadow: var(--shadow-soft);
+}
+
+.kf-about-guide-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+}
+
+.kf-about-guide-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--green-700);
+    margin-bottom: 6px;
+}
+
+.kf-about-guide-info h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    color: var(--ink-900);
+}
+
+.kf-about-guide-info p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--clr-text-muted);
+    max-width: 62ch;
+}
+
+.kf-about-guide-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.kf-about-owner-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.kf-about-owner-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--green-50);
+    border: 1px solid var(--green-100);
+    color: var(--green-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kf-about-owner-header h2 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--ink-900);
+}
+
+.kf-about-owner-subtitle {
+    margin: 3px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--green-700);
+}
+
+.kf-about-copy {
+    margin: 0 0 20px;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--clr-text-muted);
+}
+
+.kf-about-meta-grid {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.kf-about-meta-item {
+    background: var(--clr-surface-alt);
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+}
+
+.kf-about-meta-item dt {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-500);
+    margin-bottom: 4px;
+}
+
+.kf-about-meta-item dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-900);
+}
+
+.kf-about-section-title {
+    margin: 0 0 12px;
+    font-size: 19px;
+    color: var(--ink-900);
+}
+
+.kf-about-pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.kf-about-pillar-card {
+    background: var(--clr-surface);
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-md);
+    padding: 20px 18px;
+    box-shadow: var(--shadow-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.kf-about-pillar-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    background: var(--green-50);
+    color: var(--green-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kf-about-pillar-card h3 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--ink-900);
+}
+
+.kf-about-pillar-card p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--clr-text-muted);
+}
+
+.kf-about-contact-head h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    color: var(--ink-900);
+}
+
+.kf-about-contact-head p {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--clr-text-muted);
+}
+
+.kf-about-contact-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.kf-about-contact-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--clr-surface-alt);
+    border: 1px solid var(--clr-border);
+    color: var(--ink-800);
+    font-size: 13px;
+    font-weight: 600;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kf-about-contact-chip:hover {
+    border-color: var(--green-600);
+    background: var(--green-50);
+    color: var(--green-800);
+}
+
+.kf-about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.kf-about-actions .btn-primary,
+.kf-about-actions .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+/* DARK MODE ---------------------------------------------------------------- */
+body.dark-mode .kf-about-hero {
+    background: linear-gradient(135deg, #162b1e 0%, #1b2e22 65%, #23331f 100%);
+    border-color: #335941;
+}
+
+body.dark-mode .kf-about-guide-card {
+    background: linear-gradient(135deg, #162b1e 0%, #1b2e22 100%);
+    border-color: #335941;
+}
+
+body.dark-mode .kf-about-badge {
+    background: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+}
+
+body.dark-mode .kf-about-lead,
+body.dark-mode .kf-about-copy,
+body.dark-mode .kf-about-pillar-card p,
+body.dark-mode .kf-about-guide-info p,
+body.dark-mode .kf-about-contact-head p {
+    color: #cbd5e1;
+}
+
+body.dark-mode .kf-about-owner-pill {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fcd34d;
+}
+
+body.dark-mode .kf-about-owner-card,
+body.dark-mode .kf-about-pillar-card,
+body.dark-mode .kf-about-contact-card {
+    background: #1b2e22;
+    border-color: #335941;
+}
+
+body.dark-mode .kf-about-owner-icon,
+body.dark-mode .kf-about-pillar-icon {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(34, 197, 94, 0.3);
+    color: #4ade80;
+}
+
+body.dark-mode .kf-about-owner-subtitle,
+body.dark-mode .kf-about-guide-tag {
+    color: #4ade80;
+}
+
+body.dark-mode .kf-about-meta-item {
+    background: #121f17;
+    border-color: #335941;
+}
+
+body.dark-mode .kf-about-meta-item dt {
+    color: #94a3b8;
+}
+
+body.dark-mode .kf-about-meta-item dd {
+    color: #f8fafc;
+}
+
+body.dark-mode .kf-about-contact-chip {
+    background: #121f17;
+    border-color: #335941;
+    color: #e2e8f0;
+}
+
+body.dark-mode .kf-about-contact-chip:hover {
+    background: #243d2d;
+    border-color: #4ade80;
+    color: #ffffff;
+}
+
+/* RESPONSIVE --------------------------------------------------------------- */
+@media (max-width: 900px) {
+    .kf-about-meta-grid,
+    .kf-about-pillars-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kf-about-guide-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 640px) {
+    .kf-about-hero,
+    .kf-about-owner-card,
+    .kf-about-guide-card,
+    .kf-about-contact-card {
+        padding: 20px 16px;
+        border-radius: var(--radius-md);
+    }
+
+    .kf-about-meta-grid,
+    .kf-about-pillars-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .kf-about-guide-btn,
+    .kf-about-actions .btn-primary,
+    .kf-about-actions .btn-secondary {
+        width: 100%;
+        justify-content: center;
+    }
+}

@@ -61,12 +61,75 @@ if (termsModal) {
     });
 }
 
+// Keep DOB numeric fields digits-only
+const dobDayInput = document.getElementById('kf_reg_dob_day');
+const dobMonthSelect = document.getElementById('kf_reg_dob_month');
+const dobYearInput = document.getElementById('kf_reg_dob_year');
+
+[dobDayInput, dobYearInput].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('input', () => {
+        el.value = el.value.replace(/\D+/g, '');
+    });
+});
+
+function parseAndValidateDob() {
+    const dayStr = (dobDayInput ? dobDayInput.value : '').trim();
+    const monthStr = (dobMonthSelect ? dobMonthSelect.value : '').trim();
+    const yearStr = (dobYearInput ? dobYearInput.value : '').trim();
+
+    if (!dayStr || !monthStr || !yearStr || yearStr.length !== 4) {
+        return { error: 'Please type your Day and 4-digit Year, and select your Month of birth.' };
+    }
+
+    const day = parseInt(dayStr, 10);
+    const month = parseInt(monthStr, 10);
+    const year = parseInt(yearStr, 10);
+    if (!Number.isFinite(day) || !Number.isFinite(month) || !Number.isFinite(year) || day < 1 || day > 31 || month < 1 || month > 12) {
+        return { error: 'Please enter a valid calendar Date of Birth.' };
+    }
+
+    const candidate = new Date(year, month - 1, day);
+    if (
+        candidate.getFullYear() !== year ||
+        candidate.getMonth() !== month - 1 ||
+        candidate.getDate() !== day
+    ) {
+        return { error: 'That calendar date does not exist. Check the day for the selected month.' };
+    }
+
+    const today = new Date();
+    let age = today.getFullYear() - year;
+    const mDiff = today.getMonth() - (month - 1);
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < day)) {
+        age -= 1;
+    }
+
+    if (age < 16) {
+        return { error: 'You must be at least 16 years old to register on KFarmer.' };
+    }
+    if (age > 110) {
+        return { error: 'Please enter a realistic birth year.' };
+    }
+
+    const dd = String(day).padStart(2, '0');
+    const mm = String(month).padStart(2, '0');
+    return { dob: `${year}-${mm}-${dd}` };
+}
+
 // Form Submission & Validation
 document.getElementById('kfarmer-register-form').addEventListener('submit', async function(event) {
     event.preventDefault();
     
     const fullNameValue = document.getElementById('kf_reg_fullname').value.trim();
-    const dobValue = document.getElementById('kf_reg_dob').value;
+    const dobResult = parseAndValidateDob();
+    if (dobResult.error) {
+        errorDisplay.style.color = 'var(--red-600)';
+        errorDisplay.style.display = 'block';
+        errorDisplay.innerText = dobResult.error;
+        return;
+    }
+    const dobValue = dobResult.dob;
     const genderValue = document.getElementById('kf_reg_gender').value;
     const regionValue = document.getElementById('kf_reg_region').value;
     const emailValue = document.getElementById('kf_reg_email').value.trim();

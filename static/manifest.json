@@ -1,0 +1,19 @@
+{
+  "name": "KFarmer Agricultural Hub",
+  "short_name": "KFarmer",
+  "description": "Ghana's Farm-to-Market Produce Exchange — Fresh produce, Escrow Mobile Money, Wholesale B2B RFQs & Regional Price Tracker.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7f5",
+  "theme_color": "#14532d",
+  "icons": [
+    {
+      "src": "/static/icons/kfarmer-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

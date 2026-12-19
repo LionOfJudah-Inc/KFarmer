@@ -39,6 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
     loadAdminUsers();
     loadAdminSellers();
     loadAdminFlags();
+    loadAdminDisputes();
+    loadAdminPriceAlerts();
     loadSupportTickets();
     loadAdminAnnouncements();
     setInterval(loadAdminPulse, 15000);
@@ -60,12 +62,16 @@ async function loadAdminPulse() {
         const sideUsers = document.getElementById('side-stat-users');
         const sidePending = document.getElementById('side-stat-pending-sellers');
         const sideFlags = document.getElementById('side-stat-open-flags');
+        const sideDisputes = document.getElementById('side-stat-open-disputes');
+        const sidePriceAlerts = document.getElementById('side-stat-pending-price-alerts');
         const sideTickets = document.getElementById('side-stat-open-tickets');
         if (sideOnline) sideOnline.innerText = onlineLabel;
         if (headOnline) headOnline.innerText = onlineLabel;
         if (sideUsers && typeof p.active_accounts === 'number') sideUsers.innerText = p.active_accounts;
         if (sidePending && typeof p.pending_sellers === 'number') sidePending.innerText = p.pending_sellers;
         if (sideFlags && typeof p.open_flags === 'number') sideFlags.innerText = p.open_flags;
+        if (sideDisputes && typeof p.open_disputes === 'number') sideDisputes.innerText = p.open_disputes;
+        if (sidePriceAlerts && typeof p.pending_price_alerts === 'number') sidePriceAlerts.innerText = p.pending_price_alerts;
         if (sideTickets && typeof p.open_tickets === 'number') sideTickets.innerText = p.open_tickets;
     } catch (e) {}
 }
@@ -79,6 +85,41 @@ function initAdminTheme() {
         }
     } catch (e) {}
 }
+
+// Collapsible Admin Options Side Panel
+function openAdminDrawer() {
+    const drawer = document.getElementById('admin-side-drawer');
+    const backdrop = document.getElementById('admin-side-backdrop');
+    const btn = document.getElementById('admin-menu-toggle-btn');
+    if (drawer) drawer.classList.remove('-translate-x-full');
+    if (backdrop) backdrop.classList.remove('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+}
+
+function closeAdminDrawer() {
+    const drawer = document.getElementById('admin-side-drawer');
+    const backdrop = document.getElementById('admin-side-backdrop');
+    const btn = document.getElementById('admin-menu-toggle-btn');
+    if (drawer) drawer.classList.add('-translate-x-full');
+    if (backdrop) backdrop.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleAdminDrawer() {
+    const drawer = document.getElementById('admin-side-drawer');
+    if (!drawer) return;
+    if (drawer.classList.contains('-translate-x-full')) {
+        openAdminDrawer();
+    } else {
+        closeAdminDrawer();
+    }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeAdminDrawer();
+    }
+});
 
 // Switch between sidebar navigation tabs
 function switchTab(tabId) {
@@ -102,6 +143,8 @@ function switchTab(tabId) {
         'verification': ['Seller Approvals & Badges', 'Review seller upgrade applications, inspect business certificates, approve selling access, and grant verified badges.'],
         'moderation': ['Moderation & Flags', 'Investigate all produce and marketplace flags alongside attached evidence documents.'],
         'reported-accounts': ['Reported Accounts', 'Review user and seller accounts reported for misconduct, inspect reasons & documents, and take action.'],
+        'disputes': ['Escrow Dispute Center', 'Resolve open Escrow disputes with full buyer refunds or verified seller escrow releases.'],
+        'price-alerts': ['Price Drops & Increments Review', 'Approve or reject buyer & seller price movement reports and optionally broadcast to regional Live Alerts tickers.'],
         'support': ['Support Desk', 'Review and resolve support tickets submitted by buyers and farmers.'],
         'announcements': ['Broadcast Alerts', 'Send instant platform ticker announcements nationwide or per region.']
     };
@@ -110,6 +153,8 @@ function switchTab(tabId) {
         document.getElementById('panel-title').innerText = titleMap[tabId][0];
         document.getElementById('panel-desc').innerText = titleMap[tabId][1];
     }
+
+    closeAdminDrawer();
 }
 
 // Securely fetch and preview a certificate or evidence document inside Admin modal
@@ -1391,4 +1436,189 @@ async function adminLogout() {
     localStorage.removeItem('kfarmer_access');
     localStorage.removeItem('kfarmer_refresh');
     window.location.href = '/login';
+}
+
+async function loadAdminDisputes() {
+    const token = localStorage.getItem('kfarmer_access');
+    const listEl = document.getElementById('admin-disputes-list');
+    if (!token || !listEl) return;
+    try {
+        const res = await fetch('/api/admin/disputes', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        const disputes = data.disputes || [];
+        if (disputes.length === 0) {
+            listEl.innerHTML = '<p class="text-sm text-slate-400 py-6 text-center">No escrow disputes on record.</p>';
+            return;
+        }
+        listEl.innerHTML = '';
+        disputes.forEach((d) => {
+            const card = document.createElement('div');
+            card.className = 'border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-2.5';
+            const badgeCls = d.status === 'open'
+                ? 'bg-amber-100 text-amber-800'
+                : (d.status === 'resolved_refund' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700');
+            const controlsHtml = d.status === 'open'
+                ? `
+                    <div class="pt-2 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                        <input type="text" id="dispute-note-${d.id}" placeholder="Optional Admin resolution note..." class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                        <button type="button" onclick="resolveAdminDispute(${d.id}, 'refund_buyer')" class="${TW_BTN_DANGER}">Refund Buyer</button>
+                        <button type="button" onclick="resolveAdminDispute(${d.id}, 'release_seller')" class="${TW_BTN_SUCCESS}">Release to Seller</button>
+                    </div>
+                `
+                : `<p class="text-xs text-slate-600"><strong>Resolution Note:</strong> ${escHtml(d.admin_note || 'Settled by Admin')}</p>`;
+
+            card.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="text-sm font-extrabold text-slate-900">${escHtml(d.order_code)} &bull; ${escHtml(d.product_name)}</span>
+                        <span class="ml-2 text-xs font-bold text-emerald-800">GH₵ ${Number(d.total_ghs || 0).toFixed(2)}</span>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${badgeCls}">${escHtml(d.status)}</span>
+                </div>
+                <div class="text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                    <div><strong>Buyer:</strong> ${escHtml(d.buyer_name)}</div>
+                    <div><strong>Seller:</strong> ${escHtml(d.seller_name)}</div>
+                    <div><strong>Opened By:</strong> ${escHtml(d.opened_by)}</div>
+                </div>
+                <div class="text-xs text-slate-800 bg-white border border-slate-200 rounded-lg p-2.5">
+                    <strong>Reason:</strong> ${escHtml(d.reason)}
+                    ${d.details ? `<p class="mt-1 text-slate-600">${escHtml(d.details)}</p>` : ''}
+                </div>
+                ${controlsHtml}
+            `;
+            listEl.appendChild(card);
+        });
+    } catch (e) {
+        listEl.innerHTML = '<p class="text-sm text-red-600 py-6 text-center">Failed to load escrow disputes.</p>';
+    }
+}
+
+async function resolveAdminDispute(disputeId, decision) {
+    const token = localStorage.getItem('kfarmer_access');
+    if (!token) return;
+    const label = decision === 'refund_buyer'
+        ? 'refund full escrow funds to the buyer wallet and cancel this order'
+        : 'release full escrow funds to the seller wallet and complete this order';
+    if (!confirm(`Confirm decision: ${label}?`)) return;
+    const noteEl = document.getElementById(`dispute-note-${disputeId}`);
+    const adminNote = noteEl ? noteEl.value.trim() : '';
+
+    try {
+        const res = await fetch(`/api/admin/disputes/${disputeId}/resolve`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ decision, admin_note: adminNote })
+        });
+        const data = await res.json();
+        alert(data.message || data.error);
+        if (res.ok) {
+            loadAdminDisputes();
+            loadAdminPulse();
+        }
+    } catch (e) {
+        alert('Network error resolving dispute.');
+    }
+}
+
+async function loadAdminPriceAlerts() {
+    const token = localStorage.getItem('kfarmer_access');
+    const listEl = document.getElementById('admin-price-alerts-list');
+    if (!token || !listEl) return;
+    try {
+        const res = await fetch('/api/admin/price-movements', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        const alerts = data.alerts || [];
+        if (alerts.length === 0) {
+            listEl.innerHTML = '<p class="text-sm text-slate-400 py-6 text-center">No buyer or seller price reports submitted yet.</p>';
+            return;
+        }
+        listEl.innerHTML = '';
+        alerts.forEach((a) => {
+            const card = document.createElement('div');
+            card.className = 'border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-2.5';
+            const badgeCls = a.status === 'pending'
+                ? 'bg-amber-100 text-amber-800'
+                : (a.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700');
+            const dirLabel = a.direction === 'drop' ? 'PRICE DROP ↓' : 'PRICE INCREMENT ↑';
+            const dirCls = a.direction === 'drop' ? 'text-emerald-700' : 'text-red-700';
+            const sign = a.percent_change > 0 ? '+' : '';
+            const controlsHtml = a.status === 'pending'
+                ? `
+                    <div class="pt-2 space-y-2">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="pa-broadcast-${a.id}" checked class="w-4 h-4 accent-emerald-700">
+                            <span>Also show on Live Alerts ticker for ${escHtml(a.region)} Region</span>
+                        </label>
+                        <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                            <input type="text" id="pa-note-${a.id}" placeholder="Optional Admin note..." class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <button type="button" onclick="reviewAdminPriceAlert(${a.id}, 'approve')" class="${TW_BTN_SUCCESS}">Approve &amp; Publish</button>
+                            <button type="button" onclick="reviewAdminPriceAlert(${a.id}, 'reject')" class="${TW_BTN_DANGER}">Reject</button>
+                        </div>
+                    </div>
+                `
+                : `<p class="text-xs text-slate-600"><strong>Status:</strong> ${escHtml(a.status)}${a.broadcast_announcement_id ? ' &bull; Broadcast on Live Ticker' : ''}${a.admin_note ? ` &bull; Note: ${escHtml(a.admin_note)}` : ''}</p>`;
+
+            card.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-extrabold text-slate-900">${escHtml(a.commodity)} (${escHtml(a.variety)})</span>
+                        <span class="text-xs font-extrabold ${dirCls}">${dirLabel} ${sign}${Number(a.percent_change).toFixed(1)}%</span>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${badgeCls}">${escHtml(a.status)}</span>
+                </div>
+                <div class="text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                    <div><strong>Region:</strong> ${escHtml(a.region)}</div>
+                    <div><strong>Unit:</strong> ${escHtml(a.unit_label)}</div>
+                    <div><strong>Reporter:</strong> ${escHtml(a.submitted_by)} (${escHtml(a.submitter_role)})</div>
+                </div>
+                <div class="text-xs text-slate-800 bg-white border border-slate-200 rounded-lg p-2.5">
+                    <strong>Reported Price Shift:</strong> GH₵ ${Number(a.previous_price_ghs).toFixed(2)} &rarr; GH₵ ${Number(a.new_price_ghs).toFixed(2)}
+                    ${a.market_note ? `<p class="mt-1 text-slate-600">${escHtml(a.market_note)}</p>` : ''}
+                </div>
+                ${controlsHtml}
+            `;
+            listEl.appendChild(card);
+        });
+    } catch (e) {
+        listEl.innerHTML = '<p class="text-sm text-red-600 py-6 text-center">Failed to load price reports.</p>';
+    }
+}
+
+async function reviewAdminPriceAlert(alertId, decision) {
+    const token = localStorage.getItem('kfarmer_access');
+    if (!token) return;
+    const noteEl = document.getElementById(`pa-note-${alertId}`);
+    const bcEl = document.getElementById(`pa-broadcast-${alertId}`);
+    const adminNote = noteEl ? noteEl.value.trim() : '';
+    const broadcastTicker = bcEl ? !!bcEl.checked : false;
+
+    try {
+        const res = await fetch(`/api/admin/price-movements/${alertId}/review`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                decision: decision,
+                admin_note: adminNote,
+                broadcast_ticker: broadcastTicker
+            })
+        });
+        const data = await res.json();
+        alert(data.message || data.error);
+        if (res.ok) {
+            loadAdminPriceAlerts();
+            loadAdminPulse();
+        }
+    } catch (e) {
+        alert('Network error reviewing price report.');
+    }
 }

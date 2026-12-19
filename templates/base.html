@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14532d">
     <title>KFarmer Agricultural Hub</title>
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/kfarmer-icon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -11,6 +14,29 @@
     {% block page_css %}{% endblock %}
     <script>
         (function() {
+            const origFetch = window.fetch;
+            function genKey() {
+                if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                    return window.crypto.randomUUID();
+                }
+                return 'kf-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+            }
+            window.fetch = function(input, init) {
+                const reqUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                if (reqUrl.indexOf('/api/') !== -1) {
+                    const opts = Object.assign({}, init || {});
+                    if (!opts.credentials) opts.credentials = 'same-origin';
+                    const hdrs = new Headers(opts.headers || (input instanceof Request ? input.headers : undefined));
+                    if (!hdrs.has('X-Requested-With')) hdrs.set('X-Requested-With', 'fetch');
+                    const method = String(opts.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+                    if ((method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') && !hdrs.has('Idempotency-Key')) {
+                        hdrs.set('Idempotency-Key', genKey());
+                    }
+                    opts.headers = hdrs;
+                    return origFetch.call(window, input, opts);
+                }
+                return origFetch.call(window, input, init);
+            };
             try {
                 if (localStorage.getItem('kfarmer_theme') === 'dark') {
                     document.documentElement.classList.add('dark-mode');
@@ -60,22 +86,9 @@
                     <input type="search" id="kf_global_search" placeholder="Search yams, grains, farms, warehouses..." aria-label="Search produce">
                     <select id="kf-region-filter" aria-label="Filter by region">
                         <option value="">All Regions</option>
-                        <option value="Greater Accra">Greater Accra</option>
-                        <option value="Ashanti">Ashanti</option>
-                        <option value="Eastern">Eastern</option>
-                        <option value="Central">Central</option>
-                        <option value="Western">Western</option>
-                        <option value="Volta">Volta</option>
-                        <option value="Northern">Northern</option>
-                        <option value="Bono">Bono</option>
-                        <option value="Ahafo">Ahafo</option>
-                        <option value="Savannah">Savannah</option>
-                        <option value="Upper East">Upper East</option>
-                        <option value="Upper West">Upper West</option>
-                        <option value="Oti">Oti</option>
-                        <option value="Western North">Western North</option>
-                        <option value="Bono East">Bono East</option>
-                        <option value="North East">North East</option>
+                        {% for reg in ghana_regions %}
+                        <option value="{{ reg }}">{{ reg }}</option>
+                        {% endfor %}
                     </select>
                     <button type="button" class="btn-primary kf-search-btn" onclick="executeSearch()">Search</button>
                 </div>
@@ -248,6 +261,17 @@
                     Transactions & Activity
                 </div>
                 <div class="kf-drawer-list">
+                    <a href="/wallet" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">KFarmer Credit Wallet</span>
+                            <span class="kf-drawer-item-desc">Top up, view Escrow &amp; withdraw to MoMo / Telecel</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
                     <a href="/orders" class="kf-drawer-item">
                         <div class="kf-drawer-item-icon">
                             <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -255,6 +279,28 @@
                         <div class="kf-drawer-item-content">
                             <span class="kf-drawer-item-title">Orders & Handshakes</span>
                             <span class="kf-drawer-item-desc">Track purchases, receipts & finalize sales</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <a href="/prices" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Prices</span>
+                            <span class="kf-drawer-item-desc">Regional commodity averages, price drops &amp; increments</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <a href="/market-hub" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">B2B Bulk Requests</span>
+                            <span class="kf-drawer-item-desc">Wholesale buyer requests &amp; seller quotes (all 16 regions)</span>
                         </div>
                         <span class="kf-drawer-chevron">→</span>
                     </a>
@@ -300,6 +346,28 @@
                         <span id="kf-drawer-theme-status" class="kf-drawer-theme-pill">Light</span>
                     </button>
 
+                    <button type="button" id="kf-pwa-push-btn" class="kf-drawer-item kf-drawer-btn">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Push Alerts</span>
+                            <span class="kf-drawer-item-desc">Instant order, escrow &amp; price-drop alerts</span>
+                        </div>
+                        <span id="kf-pwa-push-status" class="kf-drawer-theme-pill">Off</span>
+                    </button>
+
+                    <button type="button" id="kf-pwa-install-btn" class="kf-drawer-item kf-drawer-btn" hidden>
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">Install KFarmer App</span>
+                            <span class="kf-drawer-item-desc">Add to home screen for fast mobile access</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </button>
+
                     <a href="/settings?tab=danger" class="kf-drawer-item">
                         <div class="kf-drawer-item-icon">
                             <svg class="kf-svg-icon-sm stroke-ink" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -321,6 +389,28 @@
                         </div>
                         <span class="kf-drawer-chevron">→</span>
                     </a>
+
+                    <a href="/about" class="kf-drawer-item">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">About KFarmer</span>
+                            <span class="kf-drawer-item-desc">Our mission &amp; LionOfJudah Inc.</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </a>
+
+                    <button type="button" class="kf-drawer-item kf-drawer-btn" onclick="openGuideModal()">
+                        <div class="kf-drawer-item-icon">
+                            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        </div>
+                        <div class="kf-drawer-item-content">
+                            <span class="kf-drawer-item-title">How KFarmer Works</span>
+                            <span class="kf-drawer-item-desc">Watch 1-min video walkthrough</span>
+                        </div>
+                        <span class="kf-drawer-chevron">→</span>
+                    </button>
 
                     <button type="button" class="kf-drawer-item kf-drawer-btn" onclick="openSupportModal()">
                         <div class="kf-drawer-item-icon">
@@ -1057,6 +1147,155 @@
             _kfAdModalProduct = null;
         }
 
+        async function refreshAdModalEstimate() {
+            if (!_kfAdModalProduct) return;
+            const summaryEl = document.getElementById('kf-order-fee-summary');
+            const qty = Math.max(1, parseInt((document.getElementById('kf-order-qty') || {}).value || '1', 10) || 1);
+            const method = (document.getElementById('kf-order-method') || {}).value || 'pickup';
+            const buyerReg = (document.getElementById('kf-order-region') || {}).value || '';
+            const unitGhs = (_kfAdModalProduct.is_deal_active && _kfAdModalProduct.discount_price_ghs)
+                ? Number(_kfAdModalProduct.discount_price_ghs)
+                : Number(_kfAdModalProduct.price_ghs || 0);
+            const totalWeight = (_kfAdModalProduct.weight_grams || 0) * qty;
+            try {
+                const qs = new URLSearchParams({
+                    seller_region: _kfAdModalProduct.region || '',
+                    buyer_region: buyerReg,
+                    weight_grams: String(totalWeight),
+                    delivery_method: method,
+                });
+                const res = await fetch(`/api/logistics/estimate?${qs.toString()}`);
+                const est = await res.json();
+                const feeGhs = Number(est.fee_ghs || 0);
+                const grandTotal = (unitGhs * qty) + feeGhs;
+                if (summaryEl) {
+                    summaryEl.innerText = `Items: GH₵ ${(unitGhs * qty).toFixed(2)} + Delivery: GH₵ ${feeGhs.toFixed(2)} = Total: GH₵ ${grandTotal.toFixed(2)} (${est.summary || ''})`;
+                }
+            } catch (e) {
+                if (summaryEl) summaryEl.innerText = `Estimated Subtotal: GH₵ ${(unitGhs * qty).toFixed(2)}`;
+            }
+        }
+
+        let _kfPendingOrderRef = null;
+
+        function toggleAdModalPaymentPhone() {
+            const pmEl = document.getElementById('kf-order-payment-method');
+            const wrapEl = document.getElementById('kf-order-phone-wrap');
+            if (!pmEl || !wrapEl) return;
+            const val = pmEl.value;
+            wrapEl.classList.toggle('hidden', val !== 'mtn_momo' && val !== 'telecel_cash');
+        }
+
+        async function approveAdModalSandboxOrder() {
+            if (!_kfPendingOrderRef) return;
+            const token = localStorage.getItem('kfarmer_access');
+            const statusEl = document.getElementById('kf-ad-order-status');
+            const approveBtn = document.getElementById('kf-ad-sandbox-approve-btn');
+            if (approveBtn) approveBtn.disabled = true;
+            try {
+                const res = await fetch('/api/payments/sandbox/approve', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                        'Idempotency-Key': 'sbx-ord-' + Date.now()
+                    },
+                    body: JSON.stringify({ reference: _kfPendingOrderRef })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    _kfPendingOrderRef = null;
+                    if (approveBtn) approveBtn.classList.add('hidden');
+                    if (statusEl) {
+                        statusEl.innerText = `Payment confirmed & held in Escrow! Delivery Code: ${data.delivery_code || ''} (${data.order_code || ''})`;
+                        statusEl.className = 'kf-ad-order-status is-success';
+                    }
+                } else if (statusEl) {
+                    statusEl.innerText = data.error || 'Could not approve sandbox payment.';
+                    statusEl.className = 'kf-ad-order-status is-error';
+                }
+            } catch (e) {
+                if (statusEl) {
+                    statusEl.innerText = 'Network error approving payment.';
+                    statusEl.className = 'kf-ad-order-status is-error';
+                }
+            } finally {
+                if (approveBtn) approveBtn.disabled = false;
+            }
+        }
+
+        async function submitAdModalOrder() {
+            if (!_kfAdModalProduct) return;
+            const token = localStorage.getItem('kfarmer_access');
+            if (!token) {
+                alert('Please sign in to place an order.');
+                window.location.href = '/login';
+                return;
+            }
+            const statusEl = document.getElementById('kf-ad-order-status');
+            const submitBtn = document.getElementById('kf-ad-order-submit');
+            const approveBtn = document.getElementById('kf-ad-sandbox-approve-btn');
+            const qty = Math.max(1, parseInt((document.getElementById('kf-order-qty') || {}).value || '1', 10) || 1);
+            const method = (document.getElementById('kf-order-method') || {}).value || 'pickup';
+            const buyerReg = (document.getElementById('kf-order-region') || {}).value || '';
+            const addr = ((document.getElementById('kf-order-address') || {}).value || '').trim();
+            const payMethod = (document.getElementById('kf-order-payment-method') || {}).value || 'cod';
+            const payPhone = ((document.getElementById('kf-order-phone') || {}).value || '').trim();
+            if (submitBtn) submitBtn.disabled = true;
+            if (approveBtn) approveBtn.classList.add('hidden');
+            _kfPendingOrderRef = null;
+            if (statusEl) { statusEl.innerText = 'Placing order...'; statusEl.className = 'kf-ad-order-status'; }
+            try {
+                const res = await fetch('/api/orders', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                        'Idempotency-Key': 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+                    },
+                    body: JSON.stringify({
+                        product_id: _kfAdModalProduct.id,
+                        quantity: qty,
+                        delivery_method: method,
+                        buyer_region: buyerReg,
+                        delivery_address: addr,
+                        payment_method: payMethod,
+                        payment_phone: payPhone
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    if (data.payment_status === 'pending_payment' && data.authorization_url) {
+                        window.open(data.authorization_url, '_blank', 'noopener');
+                    } else if (data.payment_status === 'pending_payment' && data.payment_mode === 'sandbox' && data.payment_reference) {
+                        _kfPendingOrderRef = data.payment_reference;
+                        if (approveBtn) approveBtn.classList.remove('hidden');
+                    }
+                    if (statusEl) {
+                        const codeSuffix = data.delivery_code ? ` Delivery Code: ${data.delivery_code}.` : '';
+                        statusEl.innerText = `${data.order_code} placed! Total GH₵ ${Number(data.total_ghs || 0).toFixed(2)}.${codeSuffix}`;
+                        statusEl.className = 'kf-ad-order-status is-success';
+                    }
+                    const stockEl = document.getElementById('kf-ad-modal-stock');
+                    if (stockEl && typeof data.remaining_stock === 'number') {
+                        stockEl.innerText = data.remaining_stock > 0 ? `${data.remaining_stock} ${_kfAdModalProduct.unit_label || 'units'}` : 'Sold Out';
+                    }
+                    if (typeof fetchProducts === 'function') fetchProducts();
+                    else if (typeof loadStore === 'function') loadStore();
+                } else if (statusEl) {
+                    statusEl.innerText = data.error || 'Could not place order.';
+                    statusEl.className = 'kf-ad-order-status is-error';
+                }
+            } catch (e) {
+                if (statusEl) {
+                    statusEl.innerText = 'Network error placing order.';
+                    statusEl.className = 'kf-ad-order-status is-error';
+                }
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }
+
         async function openAdModal(productId) {
             const modal = document.getElementById('kf-ad-modal');
             const loadingEl = document.getElementById('kf-ad-modal-loading');
@@ -1112,22 +1351,64 @@
                 if (logEl) logEl.innerText = (p.logistics || 'Pickup').toUpperCase();
 
                 if (mediaEl && imgEl) {
-                    const imgSrc = p.image_url || (p.image_filename ? `/api/media/${p.image_filename}` : '');
-                    if (imgSrc) {
-                        imgEl.src = imgSrc;
-                        imgEl.alt = p.name || 'Produce photo';
+                    const gallery = (Array.isArray(p.gallery_urls) && p.gallery_urls.length)
+                        ? p.gallery_urls
+                        : (p.image_url ? [p.image_url] : (p.image_filename ? [`/api/media/${p.image_filename}`] : []));
+                    const navEl = document.getElementById('kf-ad-gallery-nav');
+                    const countEl = document.getElementById('kf-ad-gallery-count');
+                    const thumbsEl = document.getElementById('kf-ad-gallery-thumbs');
+                    let gIdx = 0;
+
+                    const showSlide = (idx) => {
+                        if (!gallery.length) return;
+                        gIdx = (idx + gallery.length) % gallery.length;
+                        const activeUrl = gallery[gIdx];
+                        imgEl.src = activeUrl;
+                        imgEl.alt = `${p.name || 'Produce photo'} (${gIdx + 1}/${gallery.length})`;
                         imgEl.classList.add('clickable');
                         imgEl.title = 'Tap to zoom photo (up to 3x)';
                         imgEl.onclick = () => {
                             if (typeof openMediaLightbox === 'function') {
-                                openMediaLightbox(imgSrc, p.name || 'Produce Photo');
+                                openMediaLightbox(activeUrl, p.name || 'Produce Photo');
                             }
                         };
+                        if (countEl) countEl.innerText = `${gIdx + 1} / ${gallery.length}`;
+                        if (thumbsEl) {
+                            thumbsEl.querySelectorAll('.kf-gallery-thumb').forEach((t, ti) => {
+                                t.classList.toggle('active', ti === gIdx);
+                            });
+                        }
+                    };
+
+                    if (gallery.length) {
+                        if (thumbsEl) {
+                            thumbsEl.innerHTML = '';
+                            gallery.forEach((u, ui) => {
+                                const tb = document.createElement('button');
+                                tb.type = 'button';
+                                tb.className = 'kf-gallery-thumb' + (ui === 0 ? ' active' : '');
+                                const ti = document.createElement('img');
+                                ti.src = u;
+                                ti.alt = `Photo ${ui + 1}`;
+                                tb.appendChild(ti);
+                                tb.onclick = (ev) => { ev.stopPropagation(); showSlide(ui); };
+                                thumbsEl.appendChild(tb);
+                            });
+                            thumbsEl.classList.toggle('hidden', gallery.length <= 1);
+                        }
+                        if (navEl) navEl.classList.toggle('hidden', gallery.length <= 1);
+                        const prevBtn = document.getElementById('kf-ad-gallery-prev');
+                        const nextBtn = document.getElementById('kf-ad-gallery-next');
+                        if (prevBtn) prevBtn.onclick = (ev) => { ev.stopPropagation(); showSlide(gIdx - 1); };
+                        if (nextBtn) nextBtn.onclick = (ev) => { ev.stopPropagation(); showSlide(gIdx + 1); };
+                        showSlide(0);
                         mediaEl.classList.remove('hidden');
                     } else {
                         imgEl.removeAttribute('src');
                         imgEl.classList.remove('clickable');
                         imgEl.onclick = null;
+                        if (navEl) navEl.classList.add('hidden');
+                        if (thumbsEl) thumbsEl.classList.add('hidden');
                         mediaEl.classList.add('hidden');
                     }
                 }
@@ -1170,6 +1451,42 @@
 
                 if (weightEl) {
                     weightEl.innerText = p.weight_kg ? `${p.weight_kg} kg` : (p.weight_grams ? `${p.weight_grams} g` : 'Standard Unit');
+                }
+                const stockEl = document.getElementById('kf-ad-modal-stock');
+                const stockQty = typeof p.stock_quantity === 'number' ? p.stock_quantity : 1;
+                if (stockEl) {
+                    stockEl.innerText = stockQty > 0 ? `${stockQty} ${p.unit_label || 'units'}` : 'Sold Out';
+                }
+                const orderBoxEl = document.getElementById('kf-ad-order-box');
+                const qtyEl = document.getElementById('kf-order-qty');
+                const methodEl = document.getElementById('kf-order-method');
+                const regionOrderEl = document.getElementById('kf-order-region');
+                const payMethodEl = document.getElementById('kf-order-payment-method');
+                const codOptionEl = document.getElementById('kf-order-cod-opt');
+                const sbxBtnEl = document.getElementById('kf-ad-sandbox-approve-btn');
+                const orderStatusEl = document.getElementById('kf-ad-order-status');
+                _kfPendingOrderRef = null;
+                if (sbxBtnEl) sbxBtnEl.classList.add('hidden');
+                if (orderStatusEl) { orderStatusEl.innerText = ''; orderStatusEl.className = 'kf-ad-order-status'; }
+                if (orderBoxEl) {
+                    if (p.is_owner || stockQty < 1 || p.is_active === false) {
+                        orderBoxEl.classList.add('hidden');
+                    } else {
+                        orderBoxEl.classList.remove('hidden');
+                        if (qtyEl) { qtyEl.max = String(stockQty); qtyEl.value = '1'; }
+                        if (methodEl) methodEl.value = p.logistics === 'seller_delivery' ? 'seller_delivery' : 'pickup';
+                        if (regionOrderEl && !regionOrderEl.value && p.region) regionOrderEl.value = p.region;
+                        if (codOptionEl) {
+                            const codOk = p.allow_cod !== false;
+                            codOptionEl.disabled = !codOk;
+                            codOptionEl.innerText = codOk ? 'Cash on Delivery (COD)' : 'Cash on Delivery (Disabled by Seller)';
+                            if (!codOk && payMethodEl && payMethodEl.value === 'cod') {
+                                payMethodEl.value = 'kfarmer_credit';
+                            }
+                        }
+                        toggleAdModalPaymentPhone();
+                        refreshAdModalEstimate();
+                    }
                 }
                 if (regionEl) regionEl.innerText = p.region || 'Ghana';
                 if (sellerEl) sellerEl.innerText = (p.seller_name || 'Market Seller') + (p.is_verified ? ' ✓' : '');
@@ -1526,6 +1843,10 @@
                 if (profModal && !profModal.classList.contains('hidden')) {
                     closeUserProfileModal();
                 }
+                const guideModal = document.getElementById('kf-guide-modal');
+                if (guideModal && !guideModal.classList.contains('hidden')) {
+                    closeGuideModal();
+                }
             }
         });
     </script>
@@ -1684,6 +2005,12 @@
             <div id="kf-ad-modal-body" class="kf-ad-modal-body hidden">
                 <div class="kf-ad-modal-media hidden" id="kf-ad-modal-media">
                     <img id="kf-ad-modal-img" src="" alt="Produce photo" class="kf-ad-modal-img" onerror="if(window.kfHandleProduceImgError) kfHandleProduceImgError(this)">
+                    <div class="kf-gallery-nav hidden" id="kf-ad-gallery-nav">
+                        <button type="button" id="kf-ad-gallery-prev" class="kf-gallery-btn" aria-label="Previous photo">&lsaquo;</button>
+                        <span id="kf-ad-gallery-count" class="kf-gallery-count">1 / 1</span>
+                        <button type="button" id="kf-ad-gallery-next" class="kf-gallery-btn" aria-label="Next photo">&rsaquo;</button>
+                    </div>
+                    <div id="kf-ad-gallery-thumbs" class="kf-gallery-thumbs hidden"></div>
                 </div>
 
                 <h3 id="kf-ad-modal-title" class="kf-ad-modal-title">Produce Title</h3>
@@ -1697,9 +2024,70 @@
 
                 <div class="kf-ad-modal-specs">
                     <div class="kf-ad-modal-spec"><span>Weight / Qty</span><strong id="kf-ad-modal-weight">Standard Unit</strong></div>
+                    <div class="kf-ad-modal-spec"><span>Stock Left</span><strong id="kf-ad-modal-stock">Available</strong></div>
                     <div class="kf-ad-modal-spec"><span>Location</span><strong id="kf-ad-modal-region">Ghana</strong></div>
                     <div class="kf-ad-modal-spec"><span>Seller</span><strong id="kf-ad-modal-seller">Market Seller</strong></div>
                     <div class="kf-ad-modal-spec"><span>Listed</span><strong id="kf-ad-modal-date">-</strong></div>
+                </div>
+
+                <div id="kf-ad-order-box" class="kf-ad-order-box hidden">
+                    <div class="kf-ad-order-title">Order &amp; Logistics Estimator</div>
+                    <div class="kf-ad-order-grid">
+                        <div>
+                            <label for="kf-order-qty">Quantity</label>
+                            <input type="number" id="kf-order-qty" min="1" value="1" oninput="refreshAdModalEstimate()">
+                        </div>
+                        <div>
+                            <label for="kf-order-method">Logistics</label>
+                            <select id="kf-order-method" onchange="refreshAdModalEstimate()">
+                                <option value="pickup">Buyer Pickup (GH₵ 0)</option>
+                                <option value="seller_delivery">Seller Delivery</option>
+                                <option value="regional_transport">Regional Transport Partner</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="kf-order-region">Delivery Region</label>
+                            <select id="kf-order-region" onchange="refreshAdModalEstimate()">
+                                <option value="Greater Accra">Greater Accra</option>
+                                <option value="Ashanti">Ashanti</option>
+                                <option value="Eastern">Eastern</option>
+                                <option value="Central">Central</option>
+                                <option value="Western">Western</option>
+                                <option value="Volta">Volta</option>
+                                <option value="Northern">Northern</option>
+                                <option value="Bono">Bono</option>
+                                <option value="Ahafo">Ahafo</option>
+                                <option value="Savannah">Savannah</option>
+                                <option value="Upper East">Upper East</option>
+                                <option value="Upper West">Upper West</option>
+                                <option value="Oti">Oti</option>
+                                <option value="Western North">Western North</option>
+                                <option value="Bono East">Bono East</option>
+                                <option value="North East">North East</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="kf-order-address">Drop-off / Pickup Point</label>
+                            <input type="text" id="kf-order-address" placeholder="e.g. Kejetia Station / Farm gate">
+                        </div>
+                        <div>
+                            <label for="kf-order-payment-method">Payment Method</label>
+                            <select id="kf-order-payment-method" onchange="toggleAdModalPaymentPhone()">
+                                <option value="kfarmer_credit">KFarmer Credit Wallet (Escrow)</option>
+                                <option value="mtn_momo">MTN MoMo (Escrow)</option>
+                                <option value="telecel_cash">Telecel Cash (Escrow)</option>
+                                <option value="cod" id="kf-order-cod-opt" selected>Cash on Delivery (COD)</option>
+                            </select>
+                        </div>
+                        <div id="kf-order-phone-wrap" class="hidden">
+                            <label for="kf-order-phone">MoMo / Telecel Number (+233...)</label>
+                            <input type="tel" id="kf-order-phone" placeholder="0244100201 or +233...">
+                        </div>
+                    </div>
+                    <p id="kf-order-fee-summary" class="kf-order-fee-summary"></p>
+                    <button type="button" id="kf-ad-order-submit" class="btn-primary kf-order-submit-btn" onclick="submitAdModalOrder()">Place Order</button>
+                    <button type="button" id="kf-ad-sandbox-approve-btn" class="btn-secondary kf-order-submit-btn hidden" onclick="approveAdModalSandboxOrder()">Approve Sandbox Payment Now</button>
+                    <p id="kf-ad-order-status" class="kf-ad-order-status"></p>
                 </div>
 
                 <div class="kf-ad-modal-desc-wrap">
@@ -1750,6 +2138,46 @@
         </div>
     </div>
 
+    <!-- HOW KFARMER WORKS VIDEO & WALKTHROUGH MODAL -->
+    <div id="kf-guide-modal" class="kf-avatar-modal-backdrop hidden" onclick="closeGuideModal(event)" role="dialog" aria-modal="true" aria-labelledby="kf-guide-modal-heading">
+        <div class="kf-guide-modal-card" onclick="event.stopPropagation()">
+            <div class="kf-avatar-modal-top">
+                <div>
+                    <h3 id="kf-guide-modal-heading" class="kf-avatar-modal-name">How KFarmer Works</h3>
+                    <span class="kf-guide-modal-sub">1-Minute Marketplace Walkthrough &bull; KFarmer v2.0</span>
+                </div>
+                <button type="button" class="kf-ad-modal-close" onclick="closeGuideModal()" aria-label="Close guide">&times;</button>
+            </div>
+            <div class="kf-guide-modal-body">
+                <div id="kf-guide-player-wrap" class="kf-guide-player-wrap" data-video-url="{{ guide_video_url }}"></div>
+
+                <div class="kf-guide-tabs" role="tablist" aria-label="Walkthrough role">
+                    <button type="button" id="kf-guide-tab-buyer" class="kf-guide-tab active" onclick="switchGuideRole('buyer')">For Buyers</button>
+                    <button type="button" id="kf-guide-tab-seller" class="kf-guide-tab" onclick="switchGuideRole('seller')">For Sellers &amp; Farms</button>
+                </div>
+
+                <ol id="kf-guide-buyer-steps" class="kf-guide-step-list">
+                    <li><strong>1. Browse &amp; Filter by Region:</strong> Search yams, grains, livestock, or fertilizers across all 16 regions, or check daily Flash Deals.</li>
+                    <li><strong>2. Tap to Inspect &amp; Zoom:</strong> Open any listing to view seller details, warehouse accreditation, and zoomable produce photos.</li>
+                    <li><strong>3. Chat Directly in One Thread:</strong> Message a farmer or warehouse directly—all inquiries to the same seller stay in one clean chat.</li>
+                    <li><strong>4. Review After Purchase:</strong> Once a seller marks your order sold, unlock your 5-star verified review &amp; public comment thread.</li>
+                </ol>
+
+                <ol id="kf-guide-seller-steps" class="kf-guide-step-list hidden">
+                    <li><strong>1. Upgrade to a Shop:</strong> Open <em>More &rarr; Shop Settings</em>, set your business name and region, and upload your certificate for verification.</li>
+                    <li><strong>2. Post Produce &amp; Flash Deals:</strong> Tap <strong>Post Ad</strong> on the bottom dock to upload clear harvest photos, weight, pricing, and delivery options.</li>
+                    <li><strong>3. Negotiate &amp; Mark as Sold:</strong> Chat live with buyers in Messages and use <strong>Mark as Sold</strong> on your listing to record the buyer cleanly.</li>
+                    <li><strong>4. Build Storefront Reputation:</strong> Reply publicly to verified buyer reviews on your Store page to boost trust across Ghana.</li>
+                </ol>
+
+                <div class="kf-guide-modal-footer">
+                    <a href="/about" class="btn-secondary">About KFarmer</a>
+                    <button type="button" class="btn-primary" onclick="closeGuideModal()">Start Exploring</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- GLOBAL MARK AS SOLD MODAL -->
     <div id="sold-modal-backdrop" class="kf-sold-modal-backdrop hidden" onclick="closeMarkSoldModal()"></div>
     <div id="sold-modal" class="kf-sold-modal hidden" role="dialog" aria-modal="true" aria-labelledby="sold-modal-heading">
@@ -1772,5 +2200,7 @@
             <button type="button" onclick="closeMarkSoldModal()" class="btn-secondary">Cancel</button>
         </div>
     </div>
+    <script src="{{ url_for('static', filename='js/guide-player.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
 </body>
 </html>

@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/prices.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="kf-prices-shell">
+    <section class="kf-prices-hero">
+        <p class="kf-prices-eyebrow">Regional Market Intelligence &bull; All 16 Regions</p>
+        <h1>Regional Commodity Prices, Drops &amp; Increments</h1>
+        <p>Compare exact variety-specific average prices calculated strictly from verified active listings across all 16 regions, and review Admin-approved market price drops and increments.</p>
+    </section>
+
+    <div class="kf-prices-tabs" role="tablist">
+        <button type="button" class="kf-prices-tab active" onclick="switchPricesTab('index', this)">Regional &amp; Average Prices</button>
+        <button type="button" class="kf-prices-tab" onclick="switchPricesTab('movements', this)">Price Drops &amp; Increments</button>
+    </div>
+
+    <!-- TAB 1: REGIONAL & AVERAGE COMMODITY PRICES -->
+    <section id="prices-panel-index" class="kf-prices-panel active">
+        <div class="kf-prices-toolbar">
+            <div class="kf-prices-filters">
+                <select id="idx-filter-region" onchange="loadRegionalPriceIndex()">
+                    <option value="">All 16 Regions</option>
+                    {% for reg in ghana_regions %}
+                    <option value="{{ reg }}">{{ reg }}</option>
+                    {% endfor %}
+                </select>
+                <select id="idx-filter-cat" onchange="populateIndexCommodities(); loadRegionalPriceIndex();">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}" data-cat-name="{{ cat.name }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+                <select id="idx-filter-commodity" onchange="populateIndexVarieties(); loadRegionalPriceIndex();">
+                    <option value="">All Commodities</option>
+                </select>
+                <select id="idx-filter-variety" onchange="loadRegionalPriceIndex()">
+                    <option value="">All Varieties</option>
+                </select>
+                <button type="button" class="btn-primary" onclick="loadRegionalPriceIndex()">Refresh Prices</button>
+            </div>
+        </div>
+
+        <div class="kf-prices-kpi-row">
+            <div class="kf-prices-kpi">
+                <div class="kf-prices-kpi-label">Active Listings Tracked</div>
+                <div class="kf-prices-kpi-val" id="kpi-idx-listings">-</div>
+            </div>
+            <div class="kf-prices-kpi">
+                <div class="kf-prices-kpi-label">Varieties / Grades</div>
+                <div class="kf-prices-kpi-val" id="kpi-idx-comms">-</div>
+            </div>
+            <div class="kf-prices-kpi">
+                <div class="kf-prices-kpi-label">Regions Covered</div>
+                <div class="kf-prices-kpi-val" id="kpi-idx-regions">-</div>
+            </div>
+        </div>
+
+        <div class="kf-prices-card">
+            <div class="kf-prices-table-wrap">
+                <table class="kf-prices-table">
+                    <thead>
+                        <tr>
+                            <th>Commodity</th>
+                            <th>Variety</th>
+                            <th>Standard Unit</th>
+                            <th>Region</th>
+                            <th>Sample</th>
+                            <th>Min</th>
+                            <th>Average (Regular)</th>
+                            <th>Max</th>
+                            <th>Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody id="idx-table-body">
+                        <tr><td colspan="9">Loading live commodity prices...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="kf-prices-note">Anti-manipulation rules active: only regular selling prices from approved in-stock listings (last 30 days) are averaged per exact Commodity, Variety, Unit, and Region with 1-Seller-1-Vote weighting.</p>
+        </div>
+
+        <div id="idx-national-card" class="kf-prices-card hidden">
+            <h3>All-Ghana National Benchmark (Matching Filter)</h3>
+            <div class="kf-prices-table-wrap">
+                <table class="kf-prices-table">
+                    <thead>
+                        <tr>
+                            <th>Commodity</th>
+                            <th>Variety</th>
+                            <th>Standard Unit</th>
+                            <th>Nationwide Sample</th>
+                            <th>Min</th>
+                            <th>National Average</th>
+                            <th>Max</th>
+                        </tr>
+                    </thead>
+                    <tbody id="idx-national-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 2: ADMIN-APPROVED PRICE DROPS & INCREMENTS -->
+    <section id="prices-panel-movements" class="kf-prices-panel">
+        <div class="kf-prices-toolbar">
+            <div class="kf-prices-filters">
+                <select id="pm-filter-region" onchange="loadPriceMovements()">
+                    <option value="">All 16 Regions</option>
+                    {% for reg in ghana_regions %}
+                    <option value="{{ reg }}">{{ reg }}</option>
+                    {% endfor %}
+                </select>
+                <select id="pm-filter-direction" onchange="loadPriceMovements()">
+                    <option value="">Drops &amp; Increments</option>
+                    <option value="drop">Price Drops (&darr;)</option>
+                    <option value="increment">Price Increments (&uarr;)</option>
+                </select>
+                <button type="button" class="btn-secondary" onclick="loadPriceMovements()">Filter</button>
+            </div>
+            <button type="button" id="btn-toggle-pm-form" class="btn-primary" onclick="toggleMovementSubmitForm()">+ Report Price Drop / Increment</button>
+        </div>
+
+        <div id="pm-submit-box" class="kf-prices-card hidden">
+            <h3>Submit a Price Drop or Increment Alert</h3>
+            <p class="kf-prices-note">Open to both Buyers and Sellers. All submissions require <strong>Admin Approval</strong> before appearing publicly.</p>
+            <div class="kf-prices-form-grid">
+                <div class="kf-prices-field">
+                    <label for="pm-region">Region (All 16 Ghana Regions) *</label>
+                    <select id="pm-region">
+                        {% for reg in ghana_regions %}
+                        <option value="{{ reg }}">{{ reg }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-category">Category *</label>
+                    <select id="pm-category" onchange="populateAlertCommodities()">
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" data-cat-name="{{ cat.name }}">{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-commodity">Commodity *</label>
+                    <select id="pm-commodity" onchange="populateAlertVarietiesAndUnits()"></select>
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-variety">Variety *</label>
+                    <select id="pm-variety"></select>
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-unit">Standard Unit *</label>
+                    <select id="pm-unit"></select>
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-direction">Movement Direction *</label>
+                    <select id="pm-direction" onchange="updatePercentPreview()">
+                        <option value="drop">Price Drop (&darr; Cheaper)</option>
+                        <option value="increment">Price Increment (&uarr; Higher)</option>
+                    </select>
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-prev-price">Previous Price (GH₵) *</label>
+                    <input type="number" id="pm-prev-price" step="0.5" min="0.5" placeholder="e.g. 95.00" oninput="updatePercentPreview()">
+                </div>
+                <div class="kf-prices-field">
+                    <label for="pm-new-price">New Observed Price (GH₵) *</label>
+                    <input type="number" id="pm-new-price" step="0.5" min="0.5" placeholder="e.g. 80.00" oninput="updatePercentPreview()">
+                </div>
+                <div class="kf-prices-field span-full">
+                    <label for="pm-note">Market / Town Evidence Note</label>
+                    <input type="text" id="pm-note" maxlength="255" placeholder="e.g. Dambai Tuesday market harvest peak">
+                </div>
+            </div>
+            <p id="pm-pct-preview" class="kf-prices-note"></p>
+            <button type="button" class="btn-primary" onclick="submitPriceMovement()">Submit for Admin Approval</button>
+            <p id="pm-submit-status" class="kf-prices-status-msg"></p>
+        </div>
+
+        <div id="pm-approved-grid" class="kf-move-grid">Loading approved price updates...</div>
+
+        <div id="pm-my-submissions-card" class="kf-prices-card hidden">
+            <h3>My Submitted Price Reports</h3>
+            <div id="pm-my-submissions-list" class="kf-my-sub-list"></div>
+        </div>
+    </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/prices.js') }}"></script>
+{% endblock %}

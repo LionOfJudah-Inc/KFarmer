@@ -1,202 +1,315 @@
-import gzip
+from datetime import datetime, timezone
 import os
-import time
+import sys
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+from flask import Flask, jsonify, request
+from sqlalchemy import inspect, text
+from werkzeug.security import generate_password_hash
 
-from flask import Flask, request
-from flask_socketio import SocketIO
-from sqlalchemy import text
-from werkzeug.middleware.proxy_fix import ProxyFix
-from models import db
-from routes import main_bp
-from sockets import init_sockets
-from utils import logger
+_BACKEND_DIR = os.path.abspath(os.path.dirname(__file__))
+_ROOT_DIR = os.path.abspath(os.path.join(_BACKEND_DIR, ".."))
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
 
-# 1. Initialize Flask
-base_dir = os.path.abspath(os.path.dirname(__file__))
-app = Flask(
-    __name__,
-    template_folder=os.path.join(base_dir, "../templates"),
-    static_folder=os.path.join(base_dir, "../static"),
-)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+from config import is_production, load_runtime_config
+from crypto import blind_index, encrypt_text
+from models import Category, User, UserRole, db
+from observability import init_observability, logger
+from outbox_worker import start_outbox_worker
+from rls import apply_postgres_security_policies
+from routes import register_blueprints
+from taxonomy import COMMODITY_TAXONOMY, GHANA_REGIONS
 
-ASSET_VERSION = (os.environ.get("RENDER_GIT_COMMIT") or str(int(time.time())))[:12]
-
-
-@app.url_defaults
-def add_static_version(endpoint, values):
-    if endpoint == "static" and "v" not in values:
-        values["v"] = ASSET_VERSION
-
-# 2. Database Config (PostgreSQL / DATABASE_URL in production, local SQL Server fallback)
-SERVER_NAME = r"LIONOFJUDAH"
-DATABASE_NAME = "kfarmer_db"
-local_mssql_uri = (
-    f"mssql+pyodbc://@{SERVER_NAME}/{DATABASE_NAME}"
-    "?driver=ODBC+Driver+17+for+SQL+Server&Trusted_Connection=yes"
-)
-db_uri = os.environ.get("DATABASE_URL") or local_mssql_uri
-if db_uri.startswith("postgres://"):
-    db_uri = db_uri.replace("postgres://", "postgresql+psycopg://", 1)
-elif db_uri.startswith("postgresql://"):
-    db_uri = db_uri.replace("postgresql://", "postgresql+psycopg://", 1)
-
-app.config["SQLALCHEMY_DATABASE_URI"] = db_uri
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600
-# Invariant 5: Resource discipline & connection pool throttling for low-spec VPS
-app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
-    "pool_size": 5,
-    "max_overflow": 10,
-    "pool_timeout": 30,
-    "pool_recycle": 1800,
-    "pool_pre_ping": True,
-}
-
-# 3. Connect DB, Blueprints, & Sockets
-db.init_app(app)
-app.register_blueprint(main_bp)
+DEFAULT_CATEGORIES = [
+    "Tubers",
+    "Grains",
+    "Vegetables",
+    "Fruits",
+    "Livestock",
+    "Poultry",
+    "Fertilizers",
+]
 
 
-@app.after_request
-def set_security_headers(response):
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(self), camera=()")
-
-    if (response.mimetype or "") == "text/html":
-        response.headers["Cache-Control"] = "no-cache, must-revalidate"
-
-    if (
-        not response.direct_passthrough
-        and response.status_code == 200
-        and "Content-Encoding" not in response.headers
-        and "gzip" in request.headers.get("Accept-Encoding", "").lower()
-    ):
-        mimetype = response.mimetype or ""
-        if mimetype.startswith("text/") or mimetype in ("application/json", "application/javascript"):
-            raw_data = response.get_data()
-            if len(raw_data) > 1024:
-                compressed = gzip.compress(raw_data, compresslevel=5)
-                response.set_data(compressed)
-                response.headers["Content-Encoding"] = "gzip"
-                response.headers["Content-Length"] = str(len(compressed))
-                response.vary.add("Accept-Encoding")
-    return response
+def _seed_default_categories():
+    """Ensure the seven canonical agricultural product categories exist."""
+    existing = {c.name for c in Category.query.all()}
+    added = 0
+    for cat_name in DEFAULT_CATEGORIES:
+        if cat_name not in existing:
+            db.session.add(Category(name=cat_name))
+            added += 1
+    if added:
+        db.session.commit()
+        logger.info(f"Seeded {added} default categories.")
 
 
-cors_origins = os.environ.get("CORS_ORIGINS", "*")
-socketio = SocketIO(app, cors_allowed_origins=cors_origins)
-init_sockets(socketio)
+def _sync_schema_columns(engine):
+    """Idempotently add any missing hardened columns across existing SQL tables."""
+    dialect = (engine.dialect.name or "").lower()
+    is_mssql = dialect.startswith("mssql")
+    is_pg = dialect.startswith("postgres")
 
-# 4. Build Tables & Run Migrations
-with app.app_context():
-    db.create_all()
-    if db_uri.startswith("mssql"):
-        try:
-            from migrate_v5 import run_migration
-            run_migration(app)
-        except Exception as e:
-            logger.warning(f"Migration notice: {e}")
-    elif db_uri.startswith("postgresql"):
-        try:
-            db.session.execute(
-                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT TRUE;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS image_filename VARCHAR(255) NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE products ADD COLUMN IF NOT EXISTS image_filename VARCHAR(255) NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachment_type VARCHAR(20) NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255) NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_picture VARCHAR(255) NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS seller_reply TEXT NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS seller_replied_at TIMESTAMP NULL;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_for_everyone BOOLEAN NOT NULL DEFAULT FALSE;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN NOT NULL DEFAULT FALSE;")
-            )
-            db.session.execute(
-                text("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN NOT NULL DEFAULT FALSE;")
-            )
-            db.session.commit()
-        except Exception as e:
-            db.session.rollback()
-            logger.warning(f"PostgreSQL column notice: {e}")
+    text_type = "NVARCHAR(MAX)" if is_mssql else "TEXT"
+    str3_type = "NVARCHAR(3)" if is_mssql else "VARCHAR(3)"
+    str10_type = "NVARCHAR(10)" if is_mssql else "VARCHAR(10)"
+    str20_type = "NVARCHAR(20)" if is_mssql else "VARCHAR(20)"
+    str30_type = "NVARCHAR(30)" if is_mssql else "VARCHAR(30)"
+    str40_type = "NVARCHAR(40)" if is_mssql else "VARCHAR(40)"
+    str64_type = "NVARCHAR(64)" if is_mssql else "VARCHAR(64)"
+    str80_type = "NVARCHAR(80)" if is_mssql else "VARCHAR(80)"
+    str120_type = "NVARCHAR(120)" if is_mssql else "VARCHAR(120)"
+    str255_type = "NVARCHAR(255)" if is_mssql else "VARCHAR(255)"
+    dt_type = "DATETIME" if is_mssql else "TIMESTAMP"
+    int_type = "INT" if is_mssql else "INTEGER"
+    bool_false = "BIT NOT NULL DEFAULT 0" if is_mssql else "BOOLEAN NOT NULL DEFAULT FALSE"
+    bool_true = "BIT NOT NULL DEFAULT 1" if is_mssql else "BOOLEAN NOT NULL DEFAULT TRUE"
 
-    try:
-        from models import Category
-        if Category.query.count() == 0:
-            for cat_name in ["Tubers", "Grains", "Vegetables", "Fruits", "Livestock", "Poultry", "Fertilizers"]:
-                db.session.add(Category(name=cat_name))
-            db.session.commit()
-    except Exception as e:
-        logger.warning(f"Category seed notice: {e}")
+    column_specs = {
+        "users": [
+            ("dob_enc", f"{text_type} NULL"),
+            ("phone_enc", f"{text_type} NULL"),
+            ("phone_hash", f"{str64_type} NULL"),
+            ("token_version", f"{int_type} NOT NULL DEFAULT 1"),
+        ],
+        "products": [
+            ("stock_quantity", f"{int_type} NOT NULL DEFAULT 1"),
+            ("unit_label", f"{str30_type} NOT NULL DEFAULT 'units'"),
+            ("commodity", f"{str80_type} NULL"),
+            ("variety", f"{str80_type} NULL"),
+            ("allow_cod", bool_true),
+            ("view_count", f"{int_type} NOT NULL DEFAULT 0"),
+            ("featured_until", f"{dt_type} NULL"),
+        ],
+        "orders": [
+            ("quantity", f"{int_type} NOT NULL DEFAULT 1"),
+            ("unit_price_pesewas", "BIGINT NULL"),
+            ("delivery_fee_pesewas", "BIGINT NOT NULL DEFAULT 0"),
+            ("total_pesewas", "BIGINT NULL"),
+            ("currency", f"{str3_type} NOT NULL DEFAULT 'GHS'"),
+            ("delivery_method", f"{str40_type} NULL"),
+            ("delivery_address_enc", f"{text_type} NULL"),
+            ("transport_note", f"{str255_type} NULL"),
+            ("packed_at", f"{dt_type} NULL"),
+            ("dispatched_at", f"{dt_type} NULL"),
+            ("delivered_at", f"{dt_type} NULL"),
+            ("completed_at", f"{dt_type} NULL"),
+            ("payment_method", f"{str30_type} NOT NULL DEFAULT 'cod'"),
+            ("payment_status", f"{str30_type} NOT NULL DEFAULT 'cod_pending'"),
+            ("payment_reference", f"{str120_type} NULL"),
+            ("payment_phone_enc", f"{text_type} NULL"),
+            ("delivery_code", f"{str10_type} NULL"),
+            ("delivery_code_attempts", f"{int_type} NOT NULL DEFAULT 0"),
+            ("platform_fee_pesewas", "BIGINT NOT NULL DEFAULT 0"),
+            ("escrow_released_at", f"{dt_type} NULL"),
+        ],
+        "buyer_requests": [
+            ("commodity", f"{str80_type} NULL"),
+            ("variety", f"{str80_type} NULL"),
+        ],
+        "wallet_transactions": [
+            ("phone_enc", f"{text_type} NULL"),
+        ],
+        "token_blocklist": [
+            ("expires_at", f"{dt_type} NULL"),
+        ],
+        "transactional_outbox": [
+            ("attempts", f"{int_type} NOT NULL DEFAULT 0"),
+            ("last_error", f"{str255_type} NULL"),
+            ("next_retry_at", f"{dt_type} NULL"),
+            ("dispatched_at", f"{dt_type} NULL"),
+        ],
+        "uploaded_documents": [
+            ("owner_user_id", f"{int_type} NULL"),
+            ("scope", f"{str30_type} NOT NULL DEFAULT 'public_product'"),
+            ("thread_id", f"{int_type} NULL"),
+            ("is_encrypted", bool_false),
+        ],
+        "market_price_alerts": [
+            ("percent_change_bps", f"{int_type} NOT NULL DEFAULT 0"),
+        ],
+        "idempotency_records": [
+            ("user_scope", f"{str80_type} NOT NULL DEFAULT 'anon'"),
+            ("method", f"{str10_type} NOT NULL DEFAULT 'POST'"),
+            ("request_hash", f"{str64_type} NOT NULL DEFAULT ''"),
+            ("state", f"{str20_type} NOT NULL DEFAULT 'completed'"),
+        ],
+    }
 
-    admin_email_env = os.environ.get("ADMIN_EMAIL", "").strip().lower()
-    admin_password_env = os.environ.get("ADMIN_PASSWORD", "").strip()
-    if admin_email_env and admin_password_env:
-        try:
-            from models import User, UserRole
-            from utils import normalize_unicode
-            from werkzeug.security import generate_password_hash
+    insp = inspect(engine)
+    existing_tables = set(insp.get_table_names())
+    needed = []
+    for tbl, cols in column_specs.items():
+        if tbl not in existing_tables:
+            continue
+        existing_cols = {c["name"] for c in insp.get_columns(tbl)}
+        for col_name, col_def in cols:
+            if col_name not in existing_cols:
+                needed.append((tbl, col_name, col_def))
 
-            normalized_email = normalize_unicode(admin_email_env).lower()
-            existing_admin = User.query.filter(db.func.lower(User.email) == normalized_email).first()
-            pwd_hash = generate_password_hash(
-                admin_password_env, method="pbkdf2:sha256", salt_length=16
-            )
-            if not existing_admin:
-                admin_user = User(
-                    email=normalized_email,
-                    password_hash=pwd_hash,
-                    full_name="Platform Administrator",
-                    role=UserRole.ADMIN,
-                    is_active=True,
-                    is_deleted=False,
-                    email_verified=True,
-                    terms_agreed=True,
-                )
-                db.session.add(admin_user)
-                db.session.commit()
-                logger.info(f"Master Admin initialized for {normalized_email}")
-            else:
-                existing_admin.email = normalized_email
-                existing_admin.password_hash = pwd_hash
-                existing_admin.role = UserRole.ADMIN
-                existing_admin.is_active = True
-                existing_admin.is_deleted = False
-                existing_admin.email_verified = True
-                db.session.commit()
-                logger.info(f"Master Admin credentials synced for {normalized_email}")
-        except Exception as e:
-            logger.warning(f"Admin bootstrap notice: {e}")
+    if not needed and "market_price_alerts" not in existing_tables:
+        return
+
+    with engine.begin() as conn:
+        for tbl, col_name, col_def in needed:
+            try:
+                if is_pg:
+                    conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col_name} {col_def}"))
+                else:
+                    conn.execute(text(f"ALTER TABLE {tbl} ADD {col_name} {col_def}"))
+            except Exception as exc:
+                logger.warning(f"Schema sync notice on {tbl}.{col_name}: {exc}")
+
+        if "market_price_alerts" in existing_tables:
+            mpa_cols = {c["name"]: c for c in insp.get_columns("market_price_alerts")}
+            legacy_pc = mpa_cols.get("percent_change")
+            if legacy_pc and legacy_pc.get("nullable") is False:
+                try:
+                    if is_mssql:
+                        conn.execute(text("ALTER TABLE market_price_alerts ALTER COLUMN percent_change FLOAT NULL"))
+                    elif is_pg:
+                        conn.execute(text("ALTER TABLE market_price_alerts ALTER COLUMN percent_change DROP NOT NULL"))
+                except Exception as exc:
+                    logger.warning(f"Legacy column nullability notice on market_price_alerts.percent_change: {exc}")
+
+
+def _sync_master_admin(app):
+    """Ensure the configured master admin account exists and matches credentials."""
+    admin_email = (os.environ.get("ADMIN_EMAIL") or "").strip().lower()
+    admin_password = os.environ.get("ADMIN_PASSWORD") or ""
+    if not admin_email or not admin_password:
+        return
+    user = User.query.filter_by(email=admin_email).first()
+    if not user:
+        user = User(
+            full_name="System Administrator",
+            email=admin_email,
+            password_hash=generate_password_hash(admin_password),
+            dob_enc=encrypt_text("1990-01-01", aad=f"user_dob:{admin_email}"),
+            gender="Prefer not to say",
+            region="Greater Accra",
+            phone_enc=encrypt_text("+233200000000", aad=f"user_phone:{admin_email}"),
+            phone_hash=blind_index("+233200000000", purpose="phone"),
+            terms_agreed=True,
+            terms_agreed_at=datetime.now(timezone.utc),
+            role=UserRole.ADMIN,
+            is_active=True,
+            is_deleted=False,
+            email_verified=True,
+        )
+        db.session.add(user)
+        db.session.commit()
+        logger.info("Provisioned Master Admin account from environment.")
+        return
+
+    changed = False
+    if user.role != UserRole.ADMIN:
+        user.role = UserRole.ADMIN
+        changed = True
+    if not user.is_active or user.is_deleted or not user.email_verified:
+        user.is_active = True
+        user.is_deleted = False
+        user.email_verified = True
+        changed = True
+    user.password_hash = generate_password_hash(admin_password)
+    changed = True
+    if changed:
+        db.session.commit()
+
+
+def create_app(test_config=None):
+    """Build and configure the hardened KFarmer Flask application."""
+    runtime_cfg = load_runtime_config(test_config)
+    app = Flask(
+        __name__,
+        template_folder=os.path.join(_ROOT_DIR, "templates"),
+        static_folder=os.path.join(_ROOT_DIR, "static"),
+    )
+    app.config.update(runtime_cfg)
+
+    db.init_app(app)
+    init_observability(app)
+    register_blueprints(app)
+
+    @app.context_processor
+    def inject_platform_globals():
+        return {
+            "ghana_regions": GHANA_REGIONS,
+            "commodity_taxonomy": COMMODITY_TAXONOMY,
+            "app_version": "2.0.0",
+            "guide_video_url": (os.environ.get("GUIDE_VIDEO_URL") or "").strip(),
+        }
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(self), camera=()"
+        is_admin_page = request.path == "/admin" or request.path.startswith("/admin/")
+        script_src = (
+            "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
+            if is_admin_page
+            else "script-src 'self' 'unsafe-inline'; "
+        )
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            + script_src
+            + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com data:; "
+            "img-src 'self' https://res.cloudinary.com data: blob:; "
+            "media-src 'self' blob:; "
+            "connect-src 'self'; "
+            "frame-ancestors 'self'; "
+            "base-uri 'self'; "
+            "form-action 'self'; "
+            "object-src 'none'"
+        )
+        if app.config.get("IS_PRODUCTION"):
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        else:
+            if request.path.startswith("/static/") or "text/html" in (response.content_type or ""):
+                response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        if request.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    @app.errorhandler(404)
+    def handle_not_found(err):
+        if request.path.startswith("/api/"):
+            return jsonify({"message": "Resource not found"}), 404
+        return jsonify({"message": "Page not found"}), 404
+
+    @app.errorhandler(413)
+    def handle_payload_too_large(err):
+        return jsonify({"message": "Uploaded file exceeds 10MB limit"}), 413
+
+    @app.errorhandler(500)
+    def handle_server_error(err):
+        logger.error(f"Unhandled application error: {err}", exc_info=True)
+        return jsonify({"message": "Internal server error"}), 500
+
+    with app.app_context():
+        db.create_all()
+        _sync_schema_columns(db.engine)
+        apply_postgres_security_policies(db.session)
+        _seed_default_categories()
+        if not app.config.get("TESTING"):
+            _sync_master_admin(app)
+
+    if app.config.get("ENABLE_OUTBOX_WORKER"):
+        start_outbox_worker(app)
+
+    return app
+
+
+app = None if os.environ.get("KFARMER_NO_AUTO_APP") == "1" else create_app()
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
-    socketio.run(app, host="0.0.0.0", debug=debug, port=port, allow_unsafe_werkzeug=True)
+    if app is None:
+        app = create_app()
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "5000"))
+    debug_flag = (not is_production()) and (os.environ.get("FLASK_DEBUG", "1") == "1")
+    logger.info(f"Starting KFarmer server on http://{host}:{port}")
+    app.run(host=host, port=port, debug=debug_flag)

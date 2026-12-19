@@ -1,0 +1,315 @@
+/* ==========================================================================
+   wallet.css  -  KFarmer Credit Wallet & Transaction Ledger
+   ========================================================================== */
+
+.kf-wallet-page {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.kf-wallet-hero {
+    background: linear-gradient(135deg, #14532d 0%, #0f172a 100%);
+    color: #ffffff;
+    border-radius: var(--radius-lg);
+    padding: 26px 24px;
+    box-shadow: var(--shadow-float);
+}
+
+.kf-wallet-hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.kf-wallet-eyebrow {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #86efac;
+}
+
+.kf-wallet-hero h1 {
+    margin: 4px 0 0;
+    font-size: clamp(22px, 3.5vw, 30px);
+    color: #ffffff;
+}
+
+.kf-wallet-mode-pill {
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.kf-wallet-balances {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.kf-wallet-stat-card {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.kf-wallet-stat-card.is-primary {
+    border-color: rgba(74, 222, 128, 0.45);
+    background: rgba(22, 163, 74, 0.22);
+}
+
+.kf-wallet-stat-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+.kf-wallet-stat-value {
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.kf-wallet-stat-card small {
+    font-size: 11.5px;
+    color: #cbd5e1;
+}
+
+.kf-wallet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.kf-wallet-card {
+    background: var(--clr-surface);
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-lg);
+    padding: 22px 20px;
+    box-shadow: var(--shadow-soft);
+}
+
+.kf-wallet-card h2 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    color: var(--ink-900);
+}
+
+.kf-wallet-card-sub {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--clr-text-muted);
+}
+
+.kf-wallet-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.kf-wallet-field label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-700);
+}
+
+.kf-wallet-field input,
+.kf-wallet-field select {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: #ffffff;
+    color: var(--ink-900);
+    font-size: 13.5px;
+}
+
+.kf-wallet-btn {
+    width: 100%;
+}
+
+.kf-wallet-pending {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--gold-100);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    font-size: 12.5px;
+    color: #92400e;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kf-wallet-pending p {
+    margin: 0;
+    font-weight: 600;
+}
+
+.kf-wallet-status {
+    margin: 10px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 18px;
+}
+
+.kf-wallet-status.is-success {
+    color: var(--green-700);
+}
+
+.kf-wallet-status.is-error {
+    color: var(--red-600);
+}
+
+.kf-wallet-ledger-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.kf-wallet-tx-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.kf-wallet-tx-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background: #f8fafc;
+}
+
+.kf-wallet-tx-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.kf-wallet-tx-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.kf-tx-type-pill {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    background: var(--green-100);
+    color: var(--green-800);
+}
+
+.kf-tx-order-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--blue-600);
+}
+
+.kf-wallet-tx-note {
+    font-size: 12.5px;
+    color: var(--ink-700);
+}
+
+.kf-wallet-tx-meta {
+    font-size: 11px;
+    color: var(--ink-500);
+    word-break: break-word;
+}
+
+.kf-wallet-tx-right {
+    text-align: right;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.kf-tx-amount {
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.kf-tx-amount.is-credit {
+    color: var(--green-700);
+}
+
+.kf-tx-amount.is-debit {
+    color: var(--red-600);
+}
+
+.kf-wallet-tx-right small {
+    font-size: 11px;
+    color: var(--ink-500);
+}
+
+body.dark-mode .kf-wallet-card {
+    background: #1b2e22 !important;
+    border-color: #335941 !important;
+}
+
+body.dark-mode .kf-wallet-card-sub,
+body.dark-mode .kf-wallet-tx-meta,
+body.dark-mode .kf-wallet-tx-right small {
+    color: #cbd5e1 !important;
+}
+
+body.dark-mode .kf-wallet-field label {
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .kf-wallet-field input,
+body.dark-mode .kf-wallet-field select,
+body.dark-mode .kf-wallet-tx-row {
+    background: #121f17 !important;
+    border-color: #335941 !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .kf-wallet-tx-note {
+    color: #e2e8f0 !important;
+}
+
+@media (max-width: 720px) {
+    .kf-wallet-balances,
+    .kf-wallet-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .kf-wallet-tx-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .kf-wallet-tx-right {
+        text-align: left;
+    }
+}

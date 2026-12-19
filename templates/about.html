@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="kf-about-page" aria-labelledby="kf-about-heading">
+    <!-- HERO BANNER -->
+    <header class="kf-about-hero">
+        <span class="kf-about-badge">KFarmer v2.0 &bull; Official Platform</span>
+        <h1 id="kf-about-heading">About KFarmer</h1>
+        <p class="kf-about-lead">
+            Connecting farmers, warehouses, agro-shops, and buyers across all 16 regions of Ghana through transparent, direct agricultural trade.
+        </p>
+        <div class="kf-about-owner-pill">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Owned &amp; Operated by <strong>LionOfJudah Inc.</strong></span>
+        </div>
+    </header>
+
+    <!-- COMPANY OWNERSHIP SPOTLIGHT -->
+    <article class="kf-about-owner-card">
+        <div class="kf-about-owner-header">
+            <div class="kf-about-owner-icon" aria-hidden="true">
+                <svg class="kf-svg-icon-lg" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+            </div>
+            <div>
+                <h2>Built &amp; Owned by LionOfJudah Inc.</h2>
+                <p class="kf-about-owner-subtitle">Digital Infrastructure for Modern Ghanaian Agribusiness</p>
+            </div>
+        </div>
+
+        <p class="kf-about-copy">
+            <strong>LionOfJudah Inc.</strong> is the technology company behind the KFarmer Agricultural Hub. Our focus is building practical, dependable software that helps rural farmers, regional produce warehouses, and everyday buyers discover fair market prices, communicate directly, and trade with confidence.
+        </p>
+
+        <dl class="kf-about-meta-grid">
+            <div class="kf-about-meta-item">
+                <dt>Owner / Operator</dt>
+                <dd>LionOfJudah Inc.</dd>
+            </div>
+            <div class="kf-about-meta-item">
+                <dt>Platform</dt>
+                <dd>KFarmer Agricultural Hub</dd>
+            </div>
+            <div class="kf-about-meta-item">
+                <dt>Version</dt>
+                <dd>KFarmer v2.0.0</dd>
+            </div>
+            <div class="kf-about-meta-item">
+                <dt>Coverage</dt>
+                <dd>All 16 Regions of Ghana</dd>
+            </div>
+        </dl>
+    </article>
+
+    <!-- VIDEO GUIDE SPOTLIGHT -->
+    <article class="kf-about-guide-card">
+        <div class="kf-about-guide-info">
+            <span class="kf-about-guide-tag">Interactive Walkthrough</span>
+            <h2>See How KFarmer Works in 1 Minute</h2>
+            <p>
+                New to KFarmer? Watch a quick video walkthrough covering how buyers discover produce, negotiate in unified chat, and review completed orders—plus how farmers list produce and mark items sold.
+            </p>
+        </div>
+        <button type="button" class="btn-primary kf-about-guide-btn" onclick="openGuideModal()">
+            <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Watch 1-Min Video Guide</span>
+        </button>
+    </article>
+
+    <!-- MISSION & CORE PILLARS -->
+    <section class="kf-about-pillars-section" aria-labelledby="kf-about-pillars-heading">
+        <h2 id="kf-about-pillars-heading" class="kf-about-section-title">How KFarmer Works for You</h2>
+        <div class="kf-about-pillars-grid">
+            <article class="kf-about-pillar-card">
+                <div class="kf-about-pillar-icon" aria-hidden="true">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                </div>
+                <h3>Direct Farm-to-Market Trade</h3>
+                <p>Farmers, cooperatives, and verified warehouses list fresh harvest directly and negotiate transparent prices with buyers without unnecessary middlemen.</p>
+            </article>
+
+            <article class="kf-about-pillar-card">
+                <div class="kf-about-pillar-icon" aria-hidden="true">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                </div>
+                <h3>Trust, Safety &amp; Verification</h3>
+                <p>Every transaction is backed by seller accreditation, verified buyer reviews with public comment threads, order tracking, and active platform moderation.</p>
+            </article>
+
+            <article class="kf-about-pillar-card">
+                <div class="kf-about-pillar-icon" aria-hidden="true">
+                    <svg class="kf-svg-icon" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                </div>
+                <h3>Built for Mobile Commerce</h3>
+                <p>Fast catalog browsing, live buyer–seller chat, timed flash deals, and regional discovery designed to work smoothly on everyday phones.</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- CONTACT & LEGAL CARD -->
+    <article class="kf-about-contact-card">
+        <div class="kf-about-contact-head">
+            <h2>Connect with KFarmer &amp; LionOfJudah Inc.</h2>
+            <p>Have partnership ideas, verification questions, or customer support requests? Reach our team directly or explore the marketplace.</p>
+        </div>
+
+        <div class="kf-about-contact-links">
+            <a href="https://wa.me/233559477213" target="_blank" rel="noopener" class="kf-about-contact-chip">
+                <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>WhatsApp Support &bull; 0559477213</span>
+            </a>
+            <a href="tel:+233559477213" class="kf-about-contact-chip">
+                <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                <span>Hotline &bull; 0559477213</span>
+            </a>
+            <a href="mailto:supportkfarmer@gmail.com" class="kf-about-contact-chip">
+                <svg class="kf-svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                <span>supportkfarmer@gmail.com</span>
+            </a>
+        </div>
+
+        <div class="kf-about-actions">
+            <a href="/" class="btn-primary">Explore Marketplace</a>
+            <a href="/terms" class="btn-secondary">Terms &amp; Fair Trade</a>
+        </div>
+    </article>
+</section>
+{% endblock %}

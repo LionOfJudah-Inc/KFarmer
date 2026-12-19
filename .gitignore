@@ -6,5 +6,7 @@ __pycache__/
 *.sqlite3
 static/uploads/*
 !static/uploads/.gitkeep
+private_uploads/
+.pytest_cache/
 .agent/
 GEMINI.md

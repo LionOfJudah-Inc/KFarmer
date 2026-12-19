@@ -8,6 +8,7 @@
 <div class="tabs">
     <div class="tab active" onclick="switchTab('post-tab', this)">Post a New Product</div>
     <div class="tab" onclick="switchTab('active-tab', this); fetchMyProducts();">My Active Products</div>
+    <div class="tab" onclick="switchTab('analytics-tab', this); fetchSellerAnalytics();">Analytics &amp; Boost</div>
 </div>
 
 <div id="post-tab" class="tab-content active">
@@ -33,11 +34,21 @@
 
                 <div class="field span-2">
                     <label for="prod-cat">Category <span class="req">*</span></label>
-                    <select id="prod-cat" required>
+                    <select id="prod-cat" onchange="populatePostCommodities()" required>
                         {% for cat in categories %}
-                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                        <option value="{{ cat.id }}" data-cat-name="{{ cat.name }}">{{ cat.name }}</option>
                         {% endfor %}
                     </select>
+                </div>
+
+                <div class="field">
+                    <label for="prod-commodity">Standard Commodity <span class="req">*</span></label>
+                    <select id="prod-commodity" onchange="populatePostVarietiesAndUnits()" required></select>
+                </div>
+
+                <div class="field">
+                    <label for="prod-variety">Variety / Grade <span class="req">*</span></label>
+                    <select id="prod-variety" required></select>
                 </div>
 
                 <div class="field span-2">
@@ -46,10 +57,10 @@
                 </div>
 
                 <div class="field span-2">
-                    <label for="prod-photo">Produce Photo <span class="optional">- Optional (PNG/JPG/WEBP, auto-compressed)</span></label>
-                    <input type="file" id="prod-photo" accept="image/png,image/jpeg,image/webp">
-                    <img id="prod-photo-preview" src="" alt="Produce photo preview" class="prod-photo-preview hidden">
-                    <p class="hint">Adding a real harvest photo builds trust and increases buyer inquiries.</p>
+                    <label for="prod-photo">Produce Photos <span class="optional">- Up to 5 photos (PNG/JPG/WEBP, auto-compressed)</span></label>
+                    <input type="file" id="prod-photo" accept="image/png,image/jpeg,image/webp" multiple>
+                    <div id="prod-photos-preview" class="prod-photos-preview hidden"></div>
+                    <p class="hint">Upload up to 5 clear harvest angles to build buyer trust.</p>
                 </div>
             </div>
         </div>
@@ -68,6 +79,18 @@
                     <label for="prod-weight">Weight (in kg) <span class="optional">- Optional</span></label>
                     <input type="number" id="prod-weight" placeholder="e.g. 25" step="0.1" min="0">
                     <p class="hint">Weight in kilograms (e.g. 25 kg bag)</p>
+                </div>
+
+                <div class="field">
+                    <label for="prod-stock">Available Stock <span class="req">*</span></label>
+                    <input type="number" id="prod-stock" value="1" min="1" step="1" required>
+                    <p class="hint">Auto-marks sold when stock hits 0</p>
+                </div>
+
+                <div class="field">
+                    <label for="prod-unit">Standard Unit <span class="req">*</span></label>
+                    <select id="prod-unit"></select>
+                    <p class="hint">Locked to your chosen commodity</p>
                 </div>
 
                 <div class="field">
@@ -99,6 +122,13 @@
                         <option value="negotiate">Negotiate (We will decide)</option>
                     </select>
                 </div>
+
+                <div class="field span-2">
+                    <label class="kf-cod-toggle-row" for="prod-allow-cod">
+                        <input type="checkbox" id="prod-allow-cod" checked>
+                        <span>Accept Cash on Delivery (COD) in addition to KFarmer Credit, MTN MoMo &amp; Telecel Cash</span>
+                    </label>
+                </div>
             </div>
         </div>
 
@@ -119,22 +149,103 @@
     </section>
 </div>
 
+<div id="analytics-tab" class="tab-content">
+    <section class="kf-dashboard form-card">
+        <p class="eyebrow">Seller Growth &amp; Monetization</p>
+        <h2 class="page-title">Analytics &amp; Featured Ad Boosts</h2>
+        <p class="page-sub">Track listing views, buyer saves, conversion rate, and boost your harvest to top search placement using your KFarmer Credit Wallet.</p>
+
+        <div class="kf-analytics-kpis" id="seller-analytics-kpis">
+            <div class="kf-kpi-box">
+                <span class="kf-kpi-label">Total Ad Views</span>
+                <strong class="kf-kpi-val" id="an-total-views">-</strong>
+            </div>
+            <div class="kf-kpi-box">
+                <span class="kf-kpi-label">Buyer Saves</span>
+                <strong class="kf-kpi-val" id="an-total-saves">-</strong>
+            </div>
+            <div class="kf-kpi-box">
+                <span class="kf-kpi-label">Orders Placed</span>
+                <strong class="kf-kpi-val" id="an-total-orders">-</strong>
+            </div>
+            <div class="kf-kpi-box">
+                <span class="kf-kpi-label">Conversion Rate</span>
+                <strong class="kf-kpi-val" id="an-conv-rate">-</strong>
+            </div>
+            <div class="kf-kpi-box">
+                <span class="kf-kpi-label">Completed Revenue</span>
+                <strong class="kf-kpi-val" id="an-gross-rev">-</strong>
+            </div>
+            <div class="kf-kpi-box">
+                <span class="kf-kpi-label">Wallet Credit</span>
+                <strong class="kf-kpi-val" id="an-wallet-bal">-</strong>
+            </div>
+        </div>
+
+        <div class="kf-analytics-regions-box">
+            <h3>Top Buyer Regions</h3>
+            <div id="an-regions-list" class="kf-regions-pills">Loading...</div>
+        </div>
+
+        <div class="kf-analytics-table-wrap">
+            <h3>Listing Performance &amp; Boost Control</h3>
+            <table class="kf-analytics-table">
+                <thead>
+                    <tr>
+                        <th>Produce</th>
+                        <th>Stock</th>
+                        <th>Views</th>
+                        <th>Saves</th>
+                        <th>Orders</th>
+                        <th>Placement</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="an-listings-body">
+                    <tr><td colspan="7">Select this tab to load seller analytics.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
 <!-- EDIT MODAL -->
 <div id="edit-modal-backdrop" class="dashboard-modal-backdrop hidden" onclick="closeEditModal()"></div>
 <div id="edit-modal" class="kf-modal dashboard-modal hidden">
-    <h3>Edit Product & Flash Deal</h3>
+    <h3>Edit Product &amp; Flash Deal</h3>
     <input type="hidden" id="edit-id">
+    <input type="hidden" id="edit-category-id">
     <div class="field edit-modal-field">
         <label for="edit-name">Name</label>
         <input type="text" id="edit-name" class="edit-modal-input">
+    </div>
+    <div class="field edit-modal-field edit-stock-grid">
+        <div>
+            <label for="edit-commodity">Standard Commodity</label>
+            <select id="edit-commodity" onchange="populateEditVarietiesAndUnits()" class="edit-modal-input"></select>
+        </div>
+        <div>
+            <label for="edit-variety">Variety / Grade</label>
+            <select id="edit-variety" class="edit-modal-input"></select>
+        </div>
     </div>
     <div class="field edit-modal-field">
         <label for="edit-desc">Description</label>
         <textarea id="edit-desc" class="edit-modal-input"></textarea>
     </div>
     <div class="field edit-modal-field">
-        <label for="edit-photo">Update Produce Photo (Optional)</label>
-        <input type="file" id="edit-photo" accept="image/png,image/jpeg,image/webp" class="edit-modal-input">
+        <label for="edit-photo">Replace Produce Photos (Up to 5)</label>
+        <input type="file" id="edit-photo" accept="image/png,image/jpeg,image/webp" multiple class="edit-modal-input">
+    </div>
+    <div class="field edit-modal-field edit-stock-grid">
+        <div>
+            <label for="edit-stock">Available Stock</label>
+            <input type="number" id="edit-stock" min="0" step="1" class="edit-modal-input">
+        </div>
+        <div>
+            <label for="edit-unit">Standard Unit</label>
+            <select id="edit-unit" class="edit-modal-input"></select>
+        </div>
     </div>
     <div class="field edit-modal-field">
         <label for="edit-price">Selling Price (GH₵) *</label>
@@ -158,10 +269,42 @@
         </select>
         <p class="edit-modal-help">Creates an active countdown timer on your marketplace listing.</p>
     </div>
+    <div class="field edit-modal-field">
+        <label class="kf-cod-toggle-row" for="edit-allow-cod">
+            <input type="checkbox" id="edit-allow-cod" checked>
+            <span>Accept Cash on Delivery (COD)</span>
+        </label>
+    </div>
     <div class="form-actions edit-modal-actions">
         <button onclick="submitEdit()" class="btn-primary edit-save-btn">Save Changes</button>
         <button onclick="deleteProductFromModal()" class="btn-danger card-btn-danger">Delete Product</button>
         <button onclick="closeEditModal()" class="btn-secondary">Cancel</button>
+    </div>
+</div>
+
+<div id="kf-boost-modal-backdrop" class="dashboard-modal-backdrop hidden" onclick="closeBoostModal()"></div>
+<div id="kf-boost-modal" class="kf-modal dashboard-modal hidden">
+    <h3>Boost Produce Listing</h3>
+    <p id="boost-modal-product-name" class="edit-modal-help"></p>
+    <input type="hidden" id="boost-product-id">
+    <div class="kf-boost-tier-list">
+        <label class="kf-boost-tier-option">
+            <input type="radio" name="boost-tier" value="24h" checked>
+            <span><strong>24 Hours Featured</strong> &mdash; GH₵ 15.00</span>
+        </label>
+        <label class="kf-boost-tier-option">
+            <input type="radio" name="boost-tier" value="72h">
+            <span><strong>72 Hours Featured</strong> &mdash; GH₵ 35.00</span>
+        </label>
+        <label class="kf-boost-tier-option">
+            <input type="radio" name="boost-tier" value="7d">
+            <span><strong>7 Days Featured</strong> &mdash; GH₵ 70.00</span>
+        </label>
+    </div>
+    <p id="boost-modal-status" class="form-status"></p>
+    <div class="form-actions edit-modal-actions">
+        <button type="button" onclick="submitProductBoost()" class="btn-primary edit-save-btn">Pay from Wallet &amp; Boost</button>
+        <button type="button" onclick="closeBoostModal()" class="btn-secondary">Cancel</button>
     </div>
 </div>
 

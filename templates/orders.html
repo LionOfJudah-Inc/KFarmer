@@ -28,9 +28,47 @@
     <h3>Cancel Order</h3>
     <p>Why are you cancelling this deal?</p>
     <textarea id="kf-cancel-reason" rows="4" placeholder="e.g., Buyer didn't show up..."></textarea>
-    <br>
-    <button onclick="submitCancel()" class="kf-btn-danger">Confirm Cancellation</button>
-    <button onclick="closeCancelModal()" class="kf-btn-cancel">Keep Order</button>
+    <div class="kf-modal-btn-row">
+        <button onclick="submitCancel()" class="kf-btn-danger">Confirm Cancellation</button>
+        <button onclick="closeCancelModal()" class="kf-btn-cancel">Keep Order</button>
+    </div>
+</div>
+
+<div id="kf-dispatch-modal" class="kf-modal kf-modal-dispatch hidden">
+    <h3>Dispatch Produce Order</h3>
+    <p>Enter driver contact, vehicle number, or lorry park details so the buyer can track delivery.</p>
+    <textarea id="kf-dispatch-note" rows="3" placeholder="e.g., VIP Cargo Bus from Techiman Park, Driver Kojo 024..."></textarea>
+    <div class="kf-modal-btn-row">
+        <button onclick="submitDispatch()" class="kf-btn-success">Confirm Dispatched</button>
+        <button onclick="closeDispatchModal()" class="kf-btn-cancel">Cancel</button>
+    </div>
+</div>
+
+<div id="kf-handover-modal" class="kf-modal kf-modal-dispatch hidden">
+    <h3>Verify 6-Digit Handover Code</h3>
+    <p>Ask the buyer for their 6-digit Delivery Code on delivery to complete this order and release Escrow into your KFarmer Credit Wallet.</p>
+    <input type="text" id="kf-handover-code-input" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code (e.g. 482910)" class="kf-handover-input">
+    <div class="kf-modal-btn-row">
+        <button onclick="submitHandover()" class="kf-btn-success">Confirm Handover &amp; Release</button>
+        <button onclick="closeHandoverModal()" class="kf-btn-cancel">Cancel</button>
+    </div>
+</div>
+
+<div id="kf-dispute-modal" class="kf-modal kf-modal-danger hidden">
+    <h3>Open Escrow Dispute</h3>
+    <p>Escrow funds remain safely frozen while Administration mediates this order.</p>
+    <select id="kf-dispute-reason" class="kf-dispute-select">
+        <option value="Produce Not Delivered">Produce Not Delivered</option>
+        <option value="Spoiled or Damaged Goods">Spoiled or Damaged Goods</option>
+        <option value="Wrong Quantity or Grade">Wrong Quantity or Grade</option>
+        <option value="Buyer Unreachable / Refused Handover">Buyer Unreachable / Refused Handover</option>
+        <option value="Other Escrow Issue">Other Escrow Issue</option>
+    </select>
+    <textarea id="kf-dispute-details" rows="3" placeholder="Provide clear details for Admin moderation..."></textarea>
+    <div class="kf-modal-btn-row">
+        <button type="button" onclick="submitDispute()" class="kf-btn-danger">Submit Dispute</button>
+        <button type="button" onclick="closeDisputeModal()" class="kf-btn-cancel">Cancel</button>
+    </div>
 </div>
 
 <script src="{{ url_for('static', filename='js/orders.js') }}"></script>
