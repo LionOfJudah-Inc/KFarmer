@@ -163,9 +163,21 @@ def _approve_pending_payment_reference(
     }
 
 
+def _payments_enabled():
+    return bool(current_app.config.get("ENABLE_PAYMENTS", False))
+
+
+def _payments_disabled_resp(status_code=503):
+    return jsonify({
+        "error": "Online payments and Escrow are currently disabled. Please use Cash on Delivery."
+    }), status_code
+
+
 @orders_bp.route("/api/wallet", methods=["GET"])
 @token_required
 def get_my_wallet(current_user):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     wallet = get_or_create_wallet(current_user.id, lock=False)
     db.session.commit()
     page = paginate_keyset(
@@ -210,6 +222,8 @@ def get_my_wallet(current_user):
 @token_required
 @require_idempotency
 def wallet_topup(current_user):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     data = request.get_json(silent=True) or {}
     try:
         amount_pesewas = parse_money_pesewas(
@@ -282,6 +296,8 @@ def wallet_topup(current_user):
 @token_required
 @require_idempotency
 def wallet_withdraw(current_user):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     data = request.get_json(silent=True) or {}
     try:
         amount_pesewas = parse_money_pesewas(
@@ -338,6 +354,8 @@ def wallet_withdraw(current_user):
 @token_required
 @require_idempotency
 def approve_sandbox_payment(current_user):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     if not is_sandbox_allowed():
         return jsonify({"error": "Sandbox payment approval is disabled in this environment."}), 403
     data = request.get_json(silent=True) or {}
@@ -360,6 +378,8 @@ def approve_sandbox_payment(current_user):
 @token_required
 @require_idempotency
 def verify_payment_ref(current_user, reference):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     ref = normalize_unicode(reference or "")
     if not is_valid_payment_reference(ref):
         return jsonify({"error": "Invalid payment reference format."}), 400
@@ -394,6 +414,8 @@ def verify_payment_ref(current_user, reference):
 
 @orders_bp.route("/api/payments/webhook/paystack", methods=["POST"])
 def paystack_webhook():
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     raw_body = request.get_data()
     sig = request.headers.get("X-Paystack-Signature", "")
     if not verify_paystack_webhook_signature(raw_body, sig):
@@ -438,6 +460,8 @@ def place_order(current_user):
     payment_method = normalize_unicode(data.get("payment_method") or "cod").lower()
     if payment_method not in {"kfarmer_credit", "mtn_momo", "telecel_cash", "cod"}:
         return jsonify({"error": "Invalid payment method selected."}), 400
+    if not _payments_enabled() and payment_method != "cod":
+        return _payments_disabled_resp(400)
 
     delivery_address = normalize_unicode(data.get("delivery_address") or "")[:255] or None
     buyer_region = normalize_unicode(data.get("buyer_region") or current_user.region or "")
@@ -445,7 +469,7 @@ def place_order(current_user):
     product = Product.query.filter_by(id=product_id).with_for_update().first()
     if not product or not product.is_active:
         return jsonify({"error": "This listing is no longer active."}), 409
-    if payment_method == "cod" and not bool(product.allow_cod):
+    if _payments_enabled() and payment_method == "cod" and not bool(product.allow_cod):
         return jsonify({"error": "Cash on Delivery is not enabled for this listing."}), 400
 
     available_stock = int(product.stock_quantity or 0)
@@ -867,6 +891,8 @@ def update_order_status(current_user, order_id):
 @token_required
 @require_idempotency
 def confirm_order_handover(current_user, order_id):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     if not current_user.seller_profile:
         return jsonify({"error": "Only sellers can submit a handover delivery code."}), 403
     data = request.get_json(silent=True) or {}
@@ -985,6 +1011,8 @@ def cancel_order(current_user, order_id):
 @token_required
 @require_idempotency
 def open_order_dispute(current_user, order_id):
+    if not _payments_enabled():
+        return _payments_disabled_resp(503)
     order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         return jsonify({"error": "Order not found."}), 404

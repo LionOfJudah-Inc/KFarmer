@@ -5,10 +5,10 @@
 {% endblock %}
 
 {% block content %}
-<div class="tabs">
+<div class="tabs" data-payments-enabled="{{ '1' if payments_enabled else '0' }}">
     <div class="tab active" onclick="switchTab('post-tab', this)">Post a New Product</div>
     <div class="tab" onclick="switchTab('active-tab', this); fetchMyProducts();">My Active Products</div>
-    <div class="tab" onclick="switchTab('analytics-tab', this); fetchSellerAnalytics();">Analytics &amp; Boost</div>
+    <div class="tab" onclick="switchTab('analytics-tab', this); fetchSellerAnalytics();">{% if payments_enabled %}Analytics &amp; Boost{% else %}Analytics{% endif %}</div>
 </div>
 
 <div id="post-tab" class="tab-content active">
@@ -123,12 +123,14 @@
                     </select>
                 </div>
 
+                {% if payments_enabled %}
                 <div class="field span-2">
                     <label class="kf-cod-toggle-row" for="prod-allow-cod">
                         <input type="checkbox" id="prod-allow-cod" checked>
                         <span>Accept Cash on Delivery (COD) in addition to KFarmer Credit, MTN MoMo &amp; Telecel Cash</span>
                     </label>
                 </div>
+                {% endif %}
             </div>
         </div>
 
@@ -151,9 +153,9 @@
 
 <div id="analytics-tab" class="tab-content">
     <section class="kf-dashboard form-card">
-        <p class="eyebrow">Seller Growth &amp; Monetization</p>
-        <h2 class="page-title">Analytics &amp; Featured Ad Boosts</h2>
-        <p class="page-sub">Track listing views, buyer saves, conversion rate, and boost your harvest to top search placement using your KFarmer Credit Wallet.</p>
+        <p class="eyebrow">Seller Growth</p>
+        <h2 class="page-title">{% if payments_enabled %}Analytics &amp; Featured Ad Boosts{% else %}Seller Analytics{% endif %}</h2>
+        <p class="page-sub">{% if payments_enabled %}Track listing views, buyer saves, conversion rate, and boost your harvest to top search placement using your KFarmer Credit Wallet.{% else %}Track listing views, buyer saves, orders, and conversion rate across your active produce listings.{% endif %}</p>
 
         <div class="kf-analytics-kpis" id="seller-analytics-kpis">
             <div class="kf-kpi-box">
@@ -176,10 +178,12 @@
                 <span class="kf-kpi-label">Completed Revenue</span>
                 <strong class="kf-kpi-val" id="an-gross-rev">-</strong>
             </div>
+            {% if payments_enabled %}
             <div class="kf-kpi-box">
                 <span class="kf-kpi-label">Wallet Credit</span>
                 <strong class="kf-kpi-val" id="an-wallet-bal">-</strong>
             </div>
+            {% endif %}
         </div>
 
         <div class="kf-analytics-regions-box">
@@ -188,7 +192,7 @@
         </div>
 
         <div class="kf-analytics-table-wrap">
-            <h3>Listing Performance &amp; Boost Control</h3>
+            <h3>{% if payments_enabled %}Listing Performance &amp; Boost Control{% else %}Listing Performance{% endif %}</h3>
             <table class="kf-analytics-table">
                 <thead>
                     <tr>
@@ -197,12 +201,14 @@
                         <th>Views</th>
                         <th>Saves</th>
                         <th>Orders</th>
+                        {% if payments_enabled %}
                         <th>Placement</th>
                         <th>Action</th>
+                        {% endif %}
                     </tr>
                 </thead>
                 <tbody id="an-listings-body">
-                    <tr><td colspan="7">Select this tab to load seller analytics.</td></tr>
+                    <tr><td colspan="{% if payments_enabled %}7{% else %}5{% endif %}">Select this tab to load seller analytics.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -269,12 +275,14 @@
         </select>
         <p class="edit-modal-help">Creates an active countdown timer on your marketplace listing.</p>
     </div>
+    {% if payments_enabled %}
     <div class="field edit-modal-field">
         <label class="kf-cod-toggle-row" for="edit-allow-cod">
             <input type="checkbox" id="edit-allow-cod" checked>
             <span>Accept Cash on Delivery (COD)</span>
         </label>
     </div>
+    {% endif %}
     <div class="form-actions edit-modal-actions">
         <button onclick="submitEdit()" class="btn-primary edit-save-btn">Save Changes</button>
         <button onclick="deleteProductFromModal()" class="btn-danger card-btn-danger">Delete Product</button>
@@ -282,6 +290,7 @@
     </div>
 </div>
 
+{% if payments_enabled %}
 <div id="kf-boost-modal-backdrop" class="dashboard-modal-backdrop hidden" onclick="closeBoostModal()"></div>
 <div id="kf-boost-modal" class="kf-modal dashboard-modal hidden">
     <h3>Boost Produce Listing</h3>
@@ -307,6 +316,7 @@
         <button type="button" onclick="closeBoostModal()" class="btn-secondary">Cancel</button>
     </div>
 </div>
+{% endif %}
 
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}

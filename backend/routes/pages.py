@@ -1,5 +1,5 @@
 import os
-from flask import Blueprint, jsonify, redirect, render_template, send_file
+from flask import Blueprint, current_app, jsonify, redirect, render_template, send_file
 
 from models import Category, Product, UserRole, db
 from security import get_current_user_optional
@@ -55,6 +55,8 @@ def orders_page():
 
 @pages_bp.route("/wallet")
 def wallet_page():
+    if not current_app.config.get("ENABLE_PAYMENTS", False):
+        return redirect("/orders")
     return render_template("wallet.html")
 
 

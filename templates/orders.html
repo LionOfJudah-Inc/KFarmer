@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="kf-orders-panel">
+<section class="kf-orders-panel" data-payments-enabled="{{ '1' if payments_enabled else '0' }}">
     <a href="/" class="back-link">&larr; Back to Catalog</a>
     <h2>Transaction History</h2>
     <p>View your purchases and manage your sales.</p>
@@ -44,6 +44,7 @@
     </div>
 </div>
 
+{% if payments_enabled %}
 <div id="kf-handover-modal" class="kf-modal kf-modal-dispatch hidden">
     <h3>Verify 6-Digit Handover Code</h3>
     <p>Ask the buyer for their 6-digit Delivery Code on delivery to complete this order and release Escrow into your KFarmer Credit Wallet.</p>
@@ -70,6 +71,7 @@
         <button type="button" onclick="closeDisputeModal()" class="kf-btn-cancel">Cancel</button>
     </div>
 </div>
+{% endif %}
 
 <script src="{{ url_for('static', filename='js/orders.js') }}"></script>
 {% endblock %}

@@ -111,6 +111,7 @@
                         <label for="ad-order-address">Drop-off / Pickup Point</label>
                         <input type="text" id="ad-order-address" placeholder="e.g. Kejetia Station / Farm gate">
                     </div>
+                    {% if payments_enabled %}
                     <div>
                         <label for="ad-order-payment-method">Payment Method</label>
                         <select id="ad-order-payment-method" onchange="toggleAdPagePaymentPhone()">
@@ -124,10 +125,15 @@
                         <label for="ad-order-phone">MoMo / Telecel Number (+233...)</label>
                         <input type="tel" id="ad-order-phone" placeholder="0244100201 or +233...">
                     </div>
+                    {% else %}
+                    <input type="hidden" id="ad-order-payment-method" value="cod">
+                    {% endif %}
                 </div>
                 <p id="ad-order-fee-summary" class="kf-order-fee-summary"></p>
-                <button type="button" id="ad-order-submit-btn" class="btn-primary kf-order-submit-btn" onclick="submitAdPageOrder()">Place Order</button>
+                <button type="button" id="ad-order-submit-btn" class="btn-primary kf-order-submit-btn" onclick="submitAdPageOrder()">Place Order (Cash on Delivery)</button>
+                {% if payments_enabled %}
                 <button type="button" id="ad-sandbox-approve-btn" class="btn-secondary kf-order-submit-btn ad-hidden" onclick="approveAdPageSandboxOrder()">Approve Sandbox Payment Now</button>
+                {% endif %}
                 <p id="ad-order-status" class="kf-ad-order-status"></p>
             </div>
 

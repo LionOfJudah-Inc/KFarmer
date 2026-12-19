@@ -53,7 +53,9 @@
             <a href="#" id="nav-verification" onclick="switchTab('verification')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Seller Approvals &amp; Badges</a>
             <a href="#" id="nav-moderation" onclick="switchTab('moderation')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Moderation &amp; Flags</a>
             <a href="#" id="nav-reported-accounts" onclick="switchTab('reported-accounts')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Reported Accounts</a>
+            {% if payments_enabled %}
             <a href="#" id="nav-disputes" onclick="switchTab('disputes'); loadAdminDisputes();" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Escrow Disputes</a>
+            {% endif %}
             <a href="#" id="nav-price-alerts" onclick="switchTab('price-alerts'); loadAdminPriceAlerts();" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Price Alerts</a>
             <a href="#" id="nav-support" onclick="switchTab('support')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Support Desk</a>
             <a href="#" id="nav-announcements" onclick="switchTab('announcements')" class="px-3.5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white">Broadcast Alerts</a>
@@ -84,10 +86,12 @@
                     <span>Open Reports</span>
                     <span id="side-stat-open-flags" class="font-extrabold text-red-300">-</span>
                 </button>
+                {% if payments_enabled %}
                 <button type="button" onclick="switchTab('disputes'); loadAdminDisputes();" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
                     <span>Open Disputes</span>
                     <span id="side-stat-open-disputes" class="font-extrabold text-amber-200">-</span>
                 </button>
+                {% endif %}
                 <button type="button" onclick="switchTab('price-alerts'); loadAdminPriceAlerts();" class="w-full flex items-center justify-between text-xs text-emerald-100/90 hover:text-white transition-colors">
                     <span>Price Alerts</span>
                     <span id="side-stat-pending-price-alerts" class="font-extrabold text-lime-300">-</span>
@@ -397,6 +401,7 @@
             </div>
         </section>
 
+        {% if payments_enabled %}
         <!-- 7. ESCROW DISPUTE CENTER TAB -->
         <section id="section-disputes" class="tab-section hidden space-y-4">
             <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
@@ -412,6 +417,7 @@
                 </div>
             </div>
         </section>
+        {% endif %}
 
         <!-- 8. PRICE DROP & INCREMENT ALERTS REVIEW TAB -->
         <section id="section-price-alerts" class="tab-section hidden space-y-4">

@@ -1085,6 +1085,8 @@ def delete_product(current_user, product_id):
 @token_required
 @require_idempotency
 def boost_product_ad(current_user, product_id):
+    if not current_app.config.get("ENABLE_PAYMENTS", False):
+        return jsonify({"error": "Ad boosts via wallet are disabled while online payments are turned off."}), 503
     if not current_user.seller_profile or not current_user.seller_profile.is_approved:
         return jsonify({"error": "Approved seller profile required to boost ads."}), 403
 

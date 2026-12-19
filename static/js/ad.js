@@ -144,11 +144,11 @@ function renderAd(p) {
             if (qtyEl) { qtyEl.max = String(stockQty); qtyEl.value = '1'; }
             if (methodEl) methodEl.value = p.logistics === 'seller_delivery' ? 'seller_delivery' : 'pickup';
             if (regEl && p.region) regEl.value = p.region;
-            if (codOpt) {
+            if (codOpt && payEl && payEl.tagName === 'SELECT') {
                 const codOk = p.allow_cod !== false;
                 codOpt.disabled = !codOk;
                 codOpt.innerText = codOk ? 'Cash on Delivery (COD)' : 'Cash on Delivery (Disabled by Seller)';
-                if (!codOk && payEl && payEl.value === 'cod') {
+                if (!codOk && payEl.value === 'cod') {
                     payEl.value = 'kfarmer_credit';
                 }
             }

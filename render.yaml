@@ -16,6 +16,8 @@ services:
         generateValue: true
       - key: REDIS_URL
         sync: false
+      - key: ENABLE_PAYMENTS
+        value: "0"
       - key: PAYSTACK_SECRET_KEY
         sync: false
       - key: ALLOWED_ORIGINS

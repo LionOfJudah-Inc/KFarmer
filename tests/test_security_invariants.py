@@ -349,3 +349,122 @@ def test_backend_and_frontend_rules_static_compliance(client):
             assert "cdn.tailwindcss.com" in html, "admin.html must keep Tailwind CSS"
         else:
             assert "tailwindcss" not in html, f"Tailwind must not appear outside admin.html ({fname})"
+
+
+def test_payments_and_escrow_disabled_by_default(tmp_path):
+    """When ENABLE_PAYMENTS is omitted (default off), wallet/escrow/boost UI & APIs stay disabled and COD works."""
+    import uuid
+    from werkzeug.security import generate_password_hash
+    from app import create_app
+    from crypto import blind_index, encrypt_text
+    from models import Category, Product, SellerProfile, SellerType, User, UserRole, db
+    from security import generate_tokens
+
+    disabled_app = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "ENABLE_OUTBOX_WORKER": False,
+        "DISABLE_RATE_LIMIT": "1",
+        "PRIVATE_UPLOAD_DIR": str(tmp_path / "private_uploads_disabled"),
+        "JWT_SECRET_KEY": "pytest_disabled_payments_jwt_secret_key_32bytes",
+    })
+    assert disabled_app.config["ENABLE_PAYMENTS"] is False
+    assert disabled_app.config["ALLOW_SANDBOX_PAYMENTS"] is False
+
+    with disabled_app.app_context():
+        cat = Category.query.first()
+        seller_u = User(
+            full_name="COD Seller",
+            email="codseller@kfarmer.test",
+            password_hash=generate_password_hash("TestPass123!"),
+            dob_enc=encrypt_text("1990-01-01", aad="user_dob:codseller@kfarmer.test"),
+            gender="Male",
+            region="Ashanti",
+            phone_enc=encrypt_text("+233244111222", aad="user_phone:codseller@kfarmer.test"),
+            phone_hash=blind_index("+233244111222", purpose="phone"),
+            terms_agreed=True,
+            role=UserRole.BUYER,
+            is_active=True,
+            is_deleted=False,
+            email_verified=True,
+        )
+        buyer_u = User(
+            full_name="COD Buyer",
+            email="codbuyer@kfarmer.test",
+            password_hash=generate_password_hash("TestPass123!"),
+            dob_enc=encrypt_text("1994-06-15", aad="user_dob:codbuyer@kfarmer.test"),
+            gender="Female",
+            region="Greater Accra",
+            phone_enc=encrypt_text("+233244333444", aad="user_phone:codbuyer@kfarmer.test"),
+            phone_hash=blind_index("+233244333444", purpose="phone"),
+            terms_agreed=True,
+            role=UserRole.BUYER,
+            is_active=True,
+            is_deleted=False,
+            email_verified=True,
+        )
+        db.session.add_all([seller_u, buyer_u])
+        db.session.flush()
+        sp = SellerProfile(
+            user_id=seller_u.id,
+            business_name="COD Farm",
+            seller_type=SellerType.FARMER,
+            region="Ashanti",
+            is_approved=True,
+            is_verified=True,
+        )
+        db.session.add(sp)
+        db.session.flush()
+        prod = Product(
+            seller_id=sp.id,
+            category_id=cat.id,
+            name="Fresh COD Yam",
+            description="Cash on delivery test listing",
+            price_pesewas=10000,
+            stock_quantity=5,
+            unit_label="3-Tuber Bundle",
+            commodity="Yam",
+            variety="Pona",
+            allow_cod=False,
+            is_active=True,
+        )
+        db.session.add(prod)
+        db.session.commit()
+
+        buyer_tok, _ = generate_tokens(buyer_u)
+        seller_tok, _ = generate_tokens(seller_u)
+        prod_id = prod.id
+
+    with disabled_app.test_client() as c:
+        b_hdrs = {"Authorization": f"Bearer {buyer_tok}", "Idempotency-Key": f"idem-{uuid.uuid4().hex}"}
+        s_hdrs = {"Authorization": f"Bearer {seller_tok}", "Idempotency-Key": f"idem-{uuid.uuid4().hex}"}
+
+        assert c.get("/wallet").status_code == 302
+        assert c.get("/api/wallet", headers=b_hdrs).status_code == 503
+        assert c.post("/api/wallet/topup", headers=b_hdrs, json={"amount_ghs": 50}).status_code == 503
+        assert c.post(f"/api/products/{prod_id}/boost", headers=s_hdrs, json={"tier": "24h"}).status_code == 503
+
+        for bad_pm in ("kfarmer_credit", "mtn_momo", "telecel_cash"):
+            r_bad = c.post(
+                "/api/orders",
+                headers={"Authorization": f"Bearer {buyer_tok}", "Idempotency-Key": f"idem-{uuid.uuid4().hex}"},
+                json={"product_id": prod_id, "quantity": 1, "delivery_method": "pickup", "payment_method": bad_pm},
+            )
+            assert r_bad.status_code == 400
+
+        r_cod = c.post(
+            "/api/orders",
+            headers={"Authorization": f"Bearer {buyer_tok}", "Idempotency-Key": f"idem-{uuid.uuid4().hex}"},
+            json={"product_id": prod_id, "quantity": 1, "delivery_method": "pickup", "payment_method": "cod"},
+        )
+        assert r_cod.status_code == 201, r_cod.get_json()
+
+        for page in ("/", f"/ad/{prod_id}", "/orders", "/dashboard"):
+            html = c.get(page).get_data(as_text=True)
+            assert "KFarmer Credit Wallet" not in html, page
+            assert "MTN MoMo (Escrow)" not in html, page
+            assert "Open Escrow Dispute" not in html, page
+
+    with disabled_app.app_context():
+        db.session.remove()
+        db.drop_all()

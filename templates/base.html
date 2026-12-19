@@ -261,6 +261,7 @@
                     Transactions & Activity
                 </div>
                 <div class="kf-drawer-list">
+                    {% if payments_enabled %}
                     <a href="/wallet" class="kf-drawer-item">
                         <div class="kf-drawer-item-icon">
                             <svg class="kf-svg-icon-sm" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
@@ -271,6 +272,7 @@
                         </div>
                         <span class="kf-drawer-chevron">→</span>
                     </a>
+                    {% endif %}
 
                     <a href="/orders" class="kf-drawer-item">
                         <div class="kf-drawer-item-icon">
@@ -352,7 +354,7 @@
                         </div>
                         <div class="kf-drawer-item-content">
                             <span class="kf-drawer-item-title">Push Alerts</span>
-                            <span class="kf-drawer-item-desc">Instant order, escrow &amp; price-drop alerts</span>
+                            <span class="kf-drawer-item-desc">Instant order &amp; price-drop alerts</span>
                         </div>
                         <span id="kf-pwa-push-status" class="kf-drawer-theme-pill">Off</span>
                     </button>
@@ -1476,11 +1478,11 @@
                         if (qtyEl) { qtyEl.max = String(stockQty); qtyEl.value = '1'; }
                         if (methodEl) methodEl.value = p.logistics === 'seller_delivery' ? 'seller_delivery' : 'pickup';
                         if (regionOrderEl && !regionOrderEl.value && p.region) regionOrderEl.value = p.region;
-                        if (codOptionEl) {
+                        if (codOptionEl && payMethodEl && payMethodEl.tagName === 'SELECT') {
                             const codOk = p.allow_cod !== false;
                             codOptionEl.disabled = !codOk;
                             codOptionEl.innerText = codOk ? 'Cash on Delivery (COD)' : 'Cash on Delivery (Disabled by Seller)';
-                            if (!codOk && payMethodEl && payMethodEl.value === 'cod') {
+                            if (!codOk && payMethodEl.value === 'cod') {
                                 payMethodEl.value = 'kfarmer_credit';
                             }
                         }
@@ -2070,6 +2072,7 @@
                             <label for="kf-order-address">Drop-off / Pickup Point</label>
                             <input type="text" id="kf-order-address" placeholder="e.g. Kejetia Station / Farm gate">
                         </div>
+                        {% if payments_enabled %}
                         <div>
                             <label for="kf-order-payment-method">Payment Method</label>
                             <select id="kf-order-payment-method" onchange="toggleAdModalPaymentPhone()">
@@ -2083,10 +2086,15 @@
                             <label for="kf-order-phone">MoMo / Telecel Number (+233...)</label>
                             <input type="tel" id="kf-order-phone" placeholder="0244100201 or +233...">
                         </div>
+                        {% else %}
+                        <input type="hidden" id="kf-order-payment-method" value="cod">
+                        {% endif %}
                     </div>
                     <p id="kf-order-fee-summary" class="kf-order-fee-summary"></p>
-                    <button type="button" id="kf-ad-order-submit" class="btn-primary kf-order-submit-btn" onclick="submitAdModalOrder()">Place Order</button>
+                    <button type="button" id="kf-ad-order-submit" class="btn-primary kf-order-submit-btn" onclick="submitAdModalOrder()">Place Order (Cash on Delivery)</button>
+                    {% if payments_enabled %}
                     <button type="button" id="kf-ad-sandbox-approve-btn" class="btn-secondary kf-order-submit-btn hidden" onclick="approveAdModalSandboxOrder()">Approve Sandbox Payment Now</button>
+                    {% endif %}
                     <p id="kf-ad-order-status" class="kf-ad-order-status"></p>
                 </div>
 

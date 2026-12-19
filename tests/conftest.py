@@ -26,6 +26,7 @@ def app(tmp_path):
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
         "ENABLE_OUTBOX_WORKER": False,
+        "ENABLE_PAYMENTS": True,
         "ALLOW_SANDBOX_PAYMENTS": "1",
         "OTP_TEST_MODE": "1",
         "DISABLE_RATE_LIMIT": "1",

@@ -7,6 +7,11 @@ function escOrdersHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
+function isOrdersPaymentsEnabled() {
+    const panel = document.querySelector('.kf-orders-panel');
+    return !!(panel && panel.getAttribute('data-payments-enabled') === '1');
+}
+
 document.addEventListener('DOMContentLoaded', loadOrders);
 
 const ORDER_STEPS = [
@@ -40,15 +45,22 @@ function renderOrderSummaryHtml(o, partnerLabel, partnerValue, isSale) {
     const unit = o.unit_label || 'units';
     const methodLabel = String(o.delivery_method || 'pickup').replace(/_/g, ' ').toUpperCase();
     const totalStr = typeof o.total_ghs === 'number' ? `GH₵ ${Number(o.total_ghs).toFixed(2)}` : '';
+    const payEnabled = isOrdersPaymentsEnabled();
     const payMethod = String(o.payment_method || 'cod').replace(/_/g, ' ').toUpperCase();
     const payStatus = String(o.payment_status || 'cod_pending').replace(/_/g, ' ').toUpperCase();
-    const codeHtml = (!isSale && o.delivery_code && o.status !== 'completed' && o.status !== 'cancelled')
+    const payRowHtml = payEnabled
+        ? `<div class="kf-order-pay-row">
+            <span class="kf-pay-pill">${escOrdersHtml(payMethod)}</span>
+            <span class="kf-pay-status-pill is-${escOrdersHtml(o.payment_status || 'cod_pending')}">${escOrdersHtml(payStatus)}</span>
+        </div>`
+        : `<div class="kf-order-pay-row"><span class="kf-pay-pill">CASH ON DELIVERY</span></div>`;
+    const codeHtml = (payEnabled && !isSale && o.delivery_code && o.status !== 'completed' && o.status !== 'cancelled')
         ? `<div class="kf-delivery-code-box"><span>Delivery Handover Code:</span> <strong>${escOrdersHtml(o.delivery_code)}</strong></div>`
         : '';
     const noteHtml = o.transport_note ? `<div class="kf-order-meta"><strong>Tracking:</strong> ${escOrdersHtml(o.transport_note)}</div>` : '';
     const addrHtml = o.delivery_address ? `<div class="kf-order-meta"><strong>Drop-off / Pickup:</strong> ${escOrdersHtml(o.delivery_address)}</div>` : '';
     let disputePill = '';
-    if (o.dispute) {
+    if (payEnabled && o.dispute) {
         const dMap = {
             open: { cls: 'is-open', txt: `Dispute Under Review: ${o.dispute.reason}` },
             resolved_refund: { cls: 'is-refunded', txt: 'Dispute Resolved: Buyer Refunded' },
@@ -63,10 +75,7 @@ function renderOrderSummaryHtml(o, partnerLabel, partnerValue, isSale) {
             <strong>${escOrdersHtml(o.product_name)}</strong>
             <span class="kf-order-code">${escOrdersHtml(orderCode)}</span>
         </div>
-        <div class="kf-order-pay-row">
-            <span class="kf-pay-pill">${escOrdersHtml(payMethod)}</span>
-            <span class="kf-pay-status-pill is-${escOrdersHtml(o.payment_status || 'cod_pending')}">${escOrdersHtml(payStatus)}</span>
-        </div>
+        ${payRowHtml}
         ${disputePill}
         <div class="kf-order-meta">${escOrdersHtml(partnerLabel)}: ${escOrdersHtml(partnerValue)}</div>
         <div class="kf-order-meta">Qty: <strong>${qty} ${escOrdersHtml(unit)}</strong> &bull; Logistics: <strong>${escOrdersHtml(methodLabel)}</strong>${totalStr ? ` &bull; Total: <strong>${escOrdersHtml(totalStr)}</strong>` : ''}</div>
@@ -89,16 +98,17 @@ async function loadOrders() {
         const response = await fetch('/api/orders', { headers: { 'Authorization': `Bearer ${token}` } });
         const data = await response.json();
         
+        const payEnabled = isOrdersPaymentsEnabled();
         // 1. RENDER PURCHASES
         purchaseList.innerHTML = '';
         if (!data.purchases || data.purchases.length === 0) purchaseList.innerHTML = '<p>No purchases yet.</p>';
         (data.purchases || []).forEach(o => {
             const orderCode = o.order_code || `Order:${parseInt(o.order_id)}`;
             let actionBtn = '';
-            if (o.payment_status === 'pending_payment' && o.payment_mode === 'sandbox' && o.payment_reference && o.status !== 'cancelled') {
+            if (payEnabled && o.payment_status === 'pending_payment' && o.payment_mode === 'sandbox' && o.payment_reference && o.status !== 'cancelled') {
                 actionBtn = `<div class="kf-order-actions"><button type="button" onclick="approveOrderSandboxPayment('${escOrdersHtml(o.payment_reference)}')" class="kf-btn-primary-sm">Approve Payment (Sandbox)</button></div>`;
             } else if (o.status === 'delivered') {
-                const btnLabel = o.payment_status === 'escrow_held' ? 'Confirm Delivery &amp; Release Escrow' : 'Confirm Delivery &amp; Complete';
+                const btnLabel = (payEnabled && o.payment_status === 'escrow_held') ? 'Confirm Delivery &amp; Release Escrow' : 'Confirm Delivery &amp; Complete';
                 actionBtn = `<div class="kf-order-actions"><button type="button" onclick="updateOrderStatus(${parseInt(o.order_id)}, 'completed')" class="kf-btn-success">${btnLabel}</button></div>`;
             } else if (o.status === 'completed') {
                 if (o.has_reviewed) {
@@ -108,7 +118,7 @@ async function loadOrders() {
                     actionBtn = `<div class="kf-order-actions"><a href="/review?order_code=${encodeURIComponent(orderCode)}" class="kf-btn-success kf-rate-seller-link">Rate Seller (1–5 ★)</a></div>`;
                 }
             }
-            if (o.payment_status === 'escrow_held' && !o.has_open_dispute && !o.dispute && o.status !== 'cancelled' && o.status !== 'completed') {
+            if (payEnabled && o.payment_status === 'escrow_held' && !o.has_open_dispute && !o.dispute && o.status !== 'cancelled' && o.status !== 'completed') {
                 actionBtn += `<div class="kf-order-actions"><button type="button" onclick="openDisputeModal(${parseInt(o.order_id)})" class="kf-btn-dispute">Open Dispute</button></div>`;
             }
             purchaseList.innerHTML += `
@@ -126,7 +136,7 @@ async function loadOrders() {
             const buyerLabel = o.buyer_name || o.buyer_email || o.seller_name || 'Customer';
             let buttons = '';
             const st = String(o.status || '').toLowerCase();
-            const isEscrow = o.payment_status === 'escrow_held';
+            const isEscrow = payEnabled && o.payment_status === 'escrow_held';
             const handoverBtn = `<button type="button" onclick="openHandoverModal(${parseInt(o.order_id)})" class="kf-btn-primary-sm">Enter 6-Digit Code</button>`;
             if (st === 'agreed' || st === 'negotiating') {
                 buttons = `

@@ -108,7 +108,10 @@ def load_runtime_config(overrides=None):
         pii_kek = DEV_PII_KEK
 
     paystack_key = str(cfg.get("PAYSTACK_SECRET_KEY", os.environ.get("PAYSTACK_SECRET_KEY", ""))).strip()
-    if prod:
+    enable_payments = str(
+        cfg.get("ENABLE_PAYMENTS", os.environ.get("ENABLE_PAYMENTS", "0"))
+    ).strip().lower() in ("1", "true", "yes")
+    if prod or not enable_payments:
         allow_sandbox = False
     else:
         allow_sandbox = (not paystack_key) and (
@@ -134,6 +137,7 @@ def load_runtime_config(overrides=None):
         "JWT_SECRET_KEY": jwt_secret,
         "PII_MASTER_KEY": pii_kek,
         "PAYSTACK_SECRET_KEY": paystack_key,
+        "ENABLE_PAYMENTS": enable_payments,
         "ALLOW_SANDBOX_PAYMENTS": allow_sandbox,
         "REDIS_URL": str(cfg.get("REDIS_URL", os.environ.get("REDIS_URL", ""))).strip(),
         "ALLOWED_ORIGINS": allowed_origins,

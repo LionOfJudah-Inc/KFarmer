@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadAdminUsers();
     loadAdminSellers();
     loadAdminFlags();
-    loadAdminDisputes();
+    if (document.getElementById('admin-disputes-list')) loadAdminDisputes();
     loadAdminPriceAlerts();
     loadSupportTickets();
     loadAdminAnnouncements();

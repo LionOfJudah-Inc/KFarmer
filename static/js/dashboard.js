@@ -6,6 +6,11 @@ let isSellerApproved = false;
 let KF_DASH_TAXONOMY = {};
 let KF_CAT_ID_TO_NAME = {};
 
+function isDashPaymentsEnabled() {
+    const tabsEl = document.querySelector('.tabs');
+    return !!(tabsEl && tabsEl.getAttribute('data-payments-enabled') === '1');
+}
+
 function getDashCatName(selectEl) {
     if (!selectEl || selectEl.selectedIndex < 0) return '';
     const opt = selectEl.options[selectEl.selectedIndex];
@@ -475,7 +480,7 @@ async function fetchMyProducts() {
             });
 
             actionsEl.appendChild(editBtn);
-            if (p.is_active !== false) actionsEl.appendChild(boostBtn);
+            if (isDashPaymentsEnabled() && p.is_active !== false) actionsEl.appendChild(boostBtn);
             actionsEl.appendChild(soldBtn);
             actionsEl.appendChild(delBtn);
             el.appendChild(actionsEl);
@@ -659,7 +664,8 @@ async function fetchSellerAnalytics() {
         document.getElementById('an-total-orders').innerText = data.total_orders ?? 0;
         document.getElementById('an-conv-rate').innerText = `${data.conversion_rate ?? 0}%`;
         document.getElementById('an-gross-rev').innerText = `GH₵ ${Number(data.gross_revenue_ghs || 0).toFixed(2)}`;
-        document.getElementById('an-wallet-bal').innerText = `GH₵ ${Number(data.wallet_balance_ghs || 0).toFixed(2)}`;
+        const walletEl = document.getElementById('an-wallet-bal');
+        if (walletEl) walletEl.innerText = `GH₵ ${Number(data.wallet_balance_ghs || 0).toFixed(2)}`;
 
         const regWrap = document.getElementById('an-regions-list');
         const regions = data.top_buyer_regions || [];
@@ -672,9 +678,10 @@ async function fetchSellerAnalytics() {
         }
 
         const tbody = document.getElementById('an-listings-body');
+        const payEnabled = isDashPaymentsEnabled();
         const listings = data.listings || [];
         if (listings.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7">No produce listings yet.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="${payEnabled ? 7 : 5}">No produce listings yet.</td></tr>`;
             return;
         }
         tbody.innerHTML = '';
@@ -692,8 +699,7 @@ async function fetchSellerAnalytics() {
                 <td>${p.view_count}</td>
                 <td>${p.saves}</td>
                 <td>${p.orders}</td>
-                <td>${badge}</td>
-                <td>${btnHtml}</td>
+                ${payEnabled ? `<td>${badge}</td><td>${btnHtml}</td>` : ''}
             `;
             const boostRowBtn = tr.querySelector('.btn-row-boost');
             if (boostRowBtn) {

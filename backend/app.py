@@ -237,6 +237,7 @@ def create_app(test_config=None):
             "ghana_regions": GHANA_REGIONS,
             "commodity_taxonomy": COMMODITY_TAXONOMY,
             "app_version": "2.0.0",
+            "payments_enabled": bool(app.config.get("ENABLE_PAYMENTS", False)),
             "guide_video_url": (os.environ.get("GUIDE_VIDEO_URL") or "").strip(),
         }
 
