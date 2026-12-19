@@ -25,6 +25,11 @@ from models import (
     db,
 )
 from routes.helpers import is_product_featured, notify_user_from_admin
+from webpush import (
+    get_configured_vapid_public_key,
+    is_web_push_configured,
+    send_web_push_to_user,
+)
 from security import (
     format_utc_iso,
     get_current_user_optional,
@@ -742,7 +747,7 @@ def get_seller_analytics(current_user):
 
 @market_bp.route("/api/push/public-key", methods=["GET"])
 def get_push_public_key():
-    key = (os.environ.get("VAPID_PUBLIC_KEY") or "").strip()
+    key = get_configured_vapid_public_key()
     return jsonify({"public_key": key, "configured": bool(key)}), 200
 
 
@@ -757,6 +762,8 @@ def subscribe_web_push(current_user):
     keys = data.get("keys") or {}
     p256dh = normalize_unicode(keys.get("p256dh") or data.get("p256dh") or "")[:255] or None
     auth = normalize_unicode(keys.get("auth") or data.get("auth") or "")[:255] or None
+    if not p256dh or not auth:
+        return jsonify({"error": "Push encryption keys (p256dh and auth) are required."}), 400
 
     existing = PushSubscription.query.filter_by(endpoint=endpoint).first()
     if existing:
@@ -777,6 +784,26 @@ def subscribe_web_push(current_user):
         )
     db.session.commit()
     return jsonify({"message": "Push notification alerts enabled."}), 201
+
+
+@market_bp.route("/api/push/test", methods=["POST"])
+@rate_limit(10, 300, "push_test")
+@token_required
+def test_web_push(current_user):
+    if not is_web_push_configured():
+        return jsonify({"error": "Web Push VAPID keys are not configured on the server."}), 503
+    active_sub = PushSubscription.query.filter_by(user_id=current_user.id, is_active=True).first()
+    if not active_sub:
+        return jsonify({"error": "No active push subscription found for this account."}), 400
+    ok = send_web_push_to_user(
+        current_user.id,
+        "KFarmer Push Test",
+        "Push notifications are active on this device!",
+        url="/",
+    )
+    if not ok:
+        return jsonify({"error": "Push delivery failed. Please re-enable push alerts."}), 502
+    return jsonify({"message": "Test push notification sent."}), 200
 
 
 @market_bp.route("/api/push/unsubscribe", methods=["POST"])
