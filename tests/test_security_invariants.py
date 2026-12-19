@@ -592,3 +592,40 @@ def test_web_push_crypto_and_vapid_pipeline(client, factories, monkeypatch):
         },
     )
     assert ok_res.status_code == 201
+
+
+def test_production_cache_revalidation_and_manifest_launch_handler(client, tmp_path):
+    from app import create_app
+    from models import db
+
+    prod_app = create_app({
+        "TESTING": True,
+        "APP_ENV": "production",
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "ENABLE_OUTBOX_WORKER": False,
+        "DISABLE_RATE_LIMIT": "1",
+        "PRIVATE_UPLOAD_DIR": str(tmp_path / "private_uploads_prod"),
+        "JWT_SECRET_KEY": "pytest_prod_jwt_secret_key_over_32_bytes_long_1234",
+        "PII_MASTER_KEY": "01" * 32,
+    })
+    with prod_app.test_client() as pc:
+        home_res = pc.get("/")
+        assert home_res.status_code == 200
+        assert "no-cache" in home_res.headers.get("Cache-Control", "")
+
+        js_res = pc.get("/static/js/chats.js")
+        assert js_res.status_code == 200
+        assert "no-cache" in js_res.headers.get("Cache-Control", "")
+
+        css_res = pc.get("/static/css/base.css")
+        assert css_res.status_code == 200
+        assert "no-cache" in css_res.headers.get("Cache-Control", "")
+
+    with prod_app.app_context():
+        db.session.remove()
+        db.drop_all()
+
+    manifest_res = client.get("/static/manifest.json")
+    assert manifest_res.status_code == 200
+    manifest_data = manifest_res.get_json()
+    assert manifest_data["launch_handler"]["client_mode"] == ["navigate-existing", "auto"]

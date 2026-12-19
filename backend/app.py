@@ -271,6 +271,12 @@ def create_app(test_config=None):
         )
         if app.config.get("IS_PRODUCTION"):
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            if (
+                request.path.startswith("/static/js/")
+                or request.path.startswith("/static/css/")
+                or "text/html" in (response.content_type or "")
+            ):
+                response.headers["Cache-Control"] = "no-cache"
         else:
             if request.path.startswith("/static/") or "text/html" in (response.content_type or ""):
                 response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
